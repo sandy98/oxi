@@ -90,7 +90,10 @@ def to_bytes(text, encoding='utf-8'):
 enctypes: tuple = (b"application/x-www-form-urlencoded", 
                    b"multipart/form-data", 
                    b"application/json",
-                   b"text/plain")
+                   b"text/plain",
+                   b"text/xml",
+                   b"application/xml",
+                   b"application/octet-stream")
 
 strftime_template = "%a, %d  %b %Y %X %Z"
 
@@ -695,7 +698,6 @@ class TinaHandler():
             return []
 
     @staticmethod
-    # async def form(scope: dict | bytes | str, body: bytes) -> dict:
     async def form(scope, body: bytes) -> dict:
         li = await TinaHandler.form_list(scope, body)
         if not len(li):
@@ -703,8 +705,17 @@ class TinaHandler():
         else:
             d = li[0]
             rest = li[1:]
+            # if isinstance(rest[0], list):
+            #     rest[0] = {'obj': rest[0]}
             for other_d in rest:
-                d.update(other_d)
+                if isinstance(other_d, dict):
+                    d.update(other_d)
+                elif isinstance(other_d, list):
+                    for other_d2 in other_d:
+                        if isinstance(other_d2, dict):
+                            d.update(other_d2)
+                        else:
+                            print(f"Unexpected type in form_list: {type(other_d2)}")
             # print(d)
             return d
 

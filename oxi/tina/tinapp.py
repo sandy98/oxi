@@ -711,9 +711,11 @@ class TinApp():
     async def next(self, scope: dict, receive: Callable, send: Callable) -> None:
         return await self._next(scope, receive, send)
     
-    async def error(self, code, phrase, scope, _, send):
+    async def error(self, code = 404, phrase = "Not Found", scope = {}, _ = None, send = None):
         # body = f'<p><span style="color: red;">{code}</span>&nbsp;<span>{phrase}</span></p>'
-        body = TinaHandler.get_error_template().format(code, code, self.scope.get('path'), phrase, tina_version) # type: ignore
+        rscope = self.scope or scope
+        rsend = self.send or send
+        body = TinaHandler.get_error_template().format(code, code, rscope.get('path', '/'), phrase, tina_version) # type: ignore
         headers = [(b'content-type', b'text/html; charset=utf-8'), (b'content-length', str(len(body)).encode('utf-8'))]
         startdict = {
             'type': 'http.response.start',
@@ -722,15 +724,15 @@ class TinApp():
         }
         bodydict = {
             'type': 'http.response.body',
-            'body': body.encode('utf-8    '),
+            'body': body.encode('utf-8'),
             'more_body': False
         }
         try:
-            await self.send(startdict) # type: ignore
+            await rsend(startdict) # type: ignore
         except Exception as exc:
             print(f"Ha ocurrido una excepción al enviar las cabeceras de un error previo: {exc}")
         try:    
-            return await self.send(bodydict) # type: ignore
+            return await rsend(bodydict) # type: ignore
         except Exception as exc:
             print(f"Ha ocurrido una excepción al enviar el contenido  de un error previo: {exc}")
 
