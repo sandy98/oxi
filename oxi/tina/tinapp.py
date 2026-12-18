@@ -61,12 +61,42 @@ global_session_lock = asyncio.Lock()
 ######################################################################################
 
 class Route:
-    """
-    Represents a path of execution along with the code to be executed.
+    """Represents a registered HTTP route and its URL matching pattern.
+
+    Each ``Route`` binds one or more HTTP methods and a URL path template
+    (optionally containing typed path parameters such as ``<id:int>``) to a
+    synchronous or asynchronous handler callable.
+
+    Attributes:
+        methods (list[str]): Allowed HTTP methods (e.g., ``["GET"]``).
+        path (str): Route path template as registered by the user.
+        func (Callable): View callable executed when the route matches.
+        args (list): Positional path parameter values extracted on the last match.
+        kwargs (dict): Keyword arguments passed to ``func``.
+        params_defaults (list): Default values parsed from parameter declarations.
+        content_type (str): Default ``Content-Type`` header for the response.
+        content_disposition (str): Default ``Content-Disposition`` header
+            (e.g., ``"inline"`` or ``"attachment"``).
+        pattern (re.Pattern): Compiled regular expression used to match paths.
+        pattern_str (str): Raw regular expression string for the route.
+        types (dict[str, type]): Mapping of parameter names to expected Python types.
     """
 
     def __init__(self, methods=["get"], path="/", func=lambda: b'', 
                  content_type="text/html", content_disposition: str = 'inline'):
+        """Initialize a ``Route`` instance and compile its URL pattern.
+
+        Args:
+            methods (list[str]): HTTP methods accepted by this route.
+                Defaults to ``["get"]``.
+            path (str): URL path or parameter template (e.g., ``"/users/<id:int>"``).
+                Defaults to ``"/"``.
+            func (Callable): Sync or async handler callable for the route.
+            content_type (str): Response ``Content-Type`` header value.
+                Defaults to ``"text/html"``.
+            content_disposition (str): Response ``Content-Disposition`` header
+                value. Defaults to ``"inline"``.
+        """
         self.methods = methods
         self.path = path
         self.func = func
@@ -82,6 +112,23 @@ class Route:
         return f"""< ROUTE / Methods: {self.methods} - Path: {self.path} - Pattern: {self.pattern_str} - Function: {self.func.__name__} - Type: {self.content_type} >"""
 
     def match(self, path):
+        """Match an incoming URL path against this route's compiled pattern.
+
+        When a match succeeds, captured path segments are converted to their
+        declared types (``int``, ``float``, or ``str``) and stored in
+        ``self.args``. For ``str`` parameters, numeric strings are
+        automatically coerced to ``int`` or ``float`` when possible. If the
+        regex does not match, an exact match against ``self.path`` still
+        succeeds with empty ``self.args`` (supporting optional/default handler
+        arguments).
+
+        Args:
+            path (str): Request URL path to test (e.g., ``"/users/42"``).
+
+        Returns:
+            bool: ``True`` if ``path`` matches this route and all parameter
+            type conversions succeed; ``False`` otherwise.
+        """
         m = re.match(self.pattern, path)
         if not m:
             if path == self.path:
@@ -121,6 +168,22 @@ class Route:
         return True
 
     def build_pattern(self):
+        """Compile the route path template into a regex and parameter type map.
+
+        Placeholders use the syntax ``<name>``, ``<name:type>``, or
+        ``<name:type=default>``, where ``type`` is one of ``str``, ``int``,
+        ``float``, or ``WebSocket``. If ``self.path`` contains no explicit
+        placeholders, parameter declarations are inferred automatically from
+        ``self.func``'s function signature and appended as ``/<param>``
+        segments.
+
+        Returns:
+            tuple[re.Pattern, dict[str, type]]: A two-tuple of the compiled
+            regular expression and a mapping of parameter names to Python types.
+
+        Raises:
+            ValueError: If a placeholder specifies an unsupported parameter type.
+        """
         # print(f"Building pattern for path: {self.path}, function: {self.func.__name__}")
 
         def regex_parser(m):
@@ -176,21 +239,51 @@ class Route:
     
     @property
     def accepted_param_types(self):
+        """list[str]: Supported route parameter type names (``str``, ``int``, ``float``, ``WebSocket``)."""
         return ['str', 'int', 'float', 'WebSocket']
 
     @property
     def param_regex(self):
+        """str: Regular expression used to parse ``<name:type=default>`` placeholders."""
         # return r"<\s*(?P<param_name>\w+)\s*(:\s*(?P<param_type>\w+))?\s*>"
         return r"<\s*(?P<param_name>\w+)\s*(:\s*(?P<param_type>\w+)(\s*=\s*(?P<param_default>\w+)\s*)?)?\s*>"
 
     @property
     def replace_regex(self):
+        """str: Format string turning a parameter name into a named capture group."""
         return r'(?P<{}>.+)'
 
 ######################################################################################
 
 class TinAException(Exception):
+    """HTTP error exception recognized by ``TinApp`` and ``OxiApp`` handlers.
+
+    Raising ``TinAException(status_code)`` inside any route handler aborts
+    request processing and triggers ``app.error()`` with the corresponding HTTP
+    status code and standard reason phrase.
+
+    Attributes:
+        status (HTTPStatus): Standard ``http.HTTPStatus`` enum member.
+        value (int): Numeric HTTP status code (e.g., ``404``).
+        phrase (str): Standard HTTP reason phrase (e.g., ``"Not Found"``).
+
+    Example:
+        .. code-block:: python
+
+            from oxi.tina.tinapp import TinAException
+
+            @app.get("/items/<item_id:int>")
+            async def get_item(item_id: int):
+                if item_id not in ITEMS:
+                    raise TinAException(404)
+                return ITEMS[item_id]
+    """
     def __init__(self, status_code: int = 500):
+        """Initialize the exception from a standard HTTP status code.
+
+        Args:
+            status_code (int): Valid HTTP status code. Defaults to ``500``.
+        """
         self.status = HTTPStatus(status_code)
         self.value = self.status.value
         self.phrase = self.status.phrase
@@ -204,6 +297,13 @@ class TinAException(Exception):
 ######################################################################################
 
 async def not_found_app(scope, receive, send):
+    """Default fallback ASGI application that returns a ``404 Not Found`` HTML response.
+
+    Args:
+        scope (dict): ASGI connection scope dictionary.
+        receive (Callable): ASGI receive coroutine.
+        send (Callable): ASGI send coroutine.
+    """
     # Send a 404 response
     await send({
         'type': 'http.response.start',
@@ -217,10 +317,21 @@ async def not_found_app(scope, receive, send):
     })
 
 class TinApp():
-    """
-    ASGI App class. Given the server/app scheme, TinaApp is the App, while TinaHandler
-    represents the server component.
-    Uses route handler functions much like Flask and Bottle style.
+    """Core ASGI micro-framework class providing routing, forms, sessions, cookies,
+    WebSockets, Server-Sent Events (SSE), and sub-application composition.
+
+    ``OxiApp`` inherits directly from ``TinApp``. Most developer-facing features
+    — including HTTP route decorators (``@app.get``, ``@app.post``, ``@app.put``,
+    ``@app.patch``, ``@app.delete``, ``@app.head``, ``@app.route``), real-time
+    decorators (``@app.websocket``, ``@app.sse``), request-scoped ``form`` and
+    ``forms`` parsing, SQLite-backed ``session`` storage, cookies, flash
+    messages, ``@app.login_required``, and ASGI/WSGI chaining — are implemented
+    here.
+
+    Per-request state (such as ``app.session``, ``app.form``, ``app.forms``,
+    ``app.scope``, ``app.method``, and ``app.path``) is stored in a
+    ``contextvars.ContextVar`` so concurrent asynchronous requests remain
+    isolated from one another.
     """
     
     def __init__(
@@ -230,6 +341,19 @@ class TinApp():
             sse_routes: list = [], 
             nextcall: Callable = not_found_app
         ):
+        """Initialize a ``TinApp`` instance and prepare its SQLite session store.
+
+        Args:
+            routes (list[Route]): Initial list of HTTP ``Route`` objects.
+                Defaults to an empty list.
+            ws_routes (list): Initial list of WebSocket route definitions.
+                Defaults to an empty list.
+            sse_routes (list): Initial list of Server-Sent Events route
+                definitions. Defaults to an empty list.
+            nextcall (Callable): Fallback ASGI or WSGI application invoked when
+                no local route matches the incoming request. WSGI callables are
+                automatically adapted to ASGI. Defaults to :func:`not_found_app`.
+        """
         self.routes = routes
         self.ws_routes = ws_routes
         self.sse_routes = sse_routes
@@ -244,10 +368,23 @@ class TinApp():
 
     @property
     def session(self):
+        """SmartDict: Request-scoped session dictionary persisted in SQLite.
+
+        Supports both dictionary access (``app.session["user"]``) and attribute
+        access (``app.session.user``). New sessions are automatically initialized
+        with ``user=None`` and a generated ``csrf_token``. Changes are saved at
+        the end of each request, or immediately via :meth:`set_session_value`,
+        :meth:`del_session_value`, or :meth:`save_session`.
+        """
         return current_session.get()['session_data'] # type: ignore
     
     @property
     def session_id(self):
+        """str: Unique hexadecimal session identifier for the current request.
+
+        Extracted from the incoming ``session_id`` cookie, or newly generated
+        via ``secrets.token_hex(16)`` when no cookie is present.
+        """
         return current_session.get()['session_id'] # type: ignore
     @session_id.setter
     def session_id(self, new_sid):
@@ -255,6 +392,11 @@ class TinApp():
 
     @property
     def cookies_set(self):
+        """list[tuple[bytes, bytes]]: Pending ``Set-Cookie`` response header tuples.
+
+        Populated by :meth:`set_cookie` and :meth:`del_cookie`, then flushed
+        onto the outgoing HTTP response headers.
+        """
         return current_session.get().get('cookies_set', []) # type: ignore
     @cookies_set.setter
     def cookies_set(self, new_cookies):
@@ -262,6 +404,16 @@ class TinApp():
 
     @property
     def form(self):
+        """dict: Parsed request parameters for the current request.
+
+        Combines URL query string parameters with parsed body fields for
+        ``POST``, ``PUT``, and ``PATCH`` requests supporting
+        ``application/x-www-form-urlencoded`` and ``application/json``.
+        For ``multipart/form-data`` requests, ``app.form`` holds the first
+        uploaded file entry (a dict containing ``filename``, ``content``,
+        ``content-length``, ``content-type``, and ``name``) or the first part
+        if no file was uploaded. Use :attr:`forms` to iterate over all parts.
+        """
         return current_session.get().get('form', {}) # type: ignore
     @form.setter
     def form(self, newform):
@@ -269,6 +421,15 @@ class TinApp():
 
     @property
     def forms(self):
+        """list[dict]: List of all parsed form parts for the current request.
+
+        For ``multipart/form-data`` uploads, the first element is a dictionary
+        of URL query string parameters and each subsequent element represents a
+        multipart field or file upload with keys such as ``name``, ``content``
+        (raw ``bytes``), ``content-length``, ``content-disposition``, and
+        (for files) ``filename`` and ``content-type``. For non-multipart
+        requests, this is a single-element list containing :attr:`form`.
+        """
         return current_session.get().get('forms', {}) # type: ignore
     @forms.setter
     def forms(self, newforms):
@@ -284,33 +445,47 @@ class TinApp():
     
     @property
     def scope(self):
+        """dict: Raw ASGI connection ``scope`` for the current request."""
         return current_session.get().get('scope') # type: ignore
 
     @property
     def receive(self):
+        """Callable: ASGI ``receive`` coroutine for the current request."""
         return current_session.get().get('receive', None) # type: ignore
 
     @property
     def send(self):
+        """Callable: ASGI ``send`` coroutine for the current request."""
         return current_session.get().get('send', None) # type: ignore
 
     @property
     def req_type(self):
+        """str: ASGI scope type for the current connection (e.g., ``"http"`` or ``"websocket"``)."""
         return current_session.get().get('scope', {}).get('type', 'http') # type: ignore
 
     @property
     def method(self):
+        """str: Lowercase HTTP request method for the current request (e.g., ``"get"``, ``"post"``)."""
         return current_session.get().get('scope', {}).get('method', 'GET').lower() # type: ignore
 
     @property
     def path(self):
+        """str: Normalized URL path for the current request (trailing slashes stripped except ``"/"``)."""
         return current_session.get().get('scope', {}).get('path', '/') # type: ignore
     @path.setter
     def path(self, new_path):    
         current_session.get()['scope']['path'] = new_path # type: ignore
 
     def get_session_id(self, scope):
-        """ Extracts session ID from cookies """
+        """Extract the ``session_id`` cookie from the ASGI scope, or generate a new one.
+
+        Args:
+            scope (dict): ASGI connection scope containing the ``headers`` list.
+
+        Returns:
+            str: Existing ``session_id`` cookie value, or a newly generated
+            32-character hexadecimal token if the cookie is absent.
+        """
         headers = dict(scope["headers"])
         cookies = headers.get(b"cookie", b"").decode()
         cookies = {k.strip(): v.strip() for k, v in (c.split("=") for c in cookies.split(";") if "=" in c)}
@@ -324,6 +499,11 @@ class TinApp():
         return session_id
     
     def create_session_db(self):
+            """Ensure the SQLite database file and ``sessions`` table exist.
+
+            Creates ``<session_directory>/sessions.sqlite`` with a ``sessions``
+            table storing JSON-serialized session dictionaries keyed by ``sid``.
+            """
             filename = f"{self.session_directory}{os.path.sep}sessions.sqlite"
             try:
                 # with open(filename, 'w') as sess_file:
@@ -342,6 +522,13 @@ class TinApp():
                 print(f"Couldn't save session file because of {exc}")
 
     async def save_session(self) -> None:
+        """Persist the current request's :attr:`session` dictionary to SQLite.
+
+        Serializes ``self.session`` as UTF-8 JSON and upserts it into
+        ``sessions.sqlite`` under :attr:`session_id`. Runs inside a thread pool
+        guarded by ``global_session_lock`` so database I/O does not block the
+        event loop.
+        """
         initial_session_data = current_session.get().get('initial_session_data') # type: ignore
         # if self.session == initial_session_data:
         #     pass
@@ -372,6 +559,18 @@ class TinApp():
             await coro
 
     async def get_session_data(self, session_id) -> SmartDict: # type: ignore
+        """Load session data for ``session_id`` from SQLite, creating a record if absent.
+
+        When ``session_id`` is not yet stored, a new :class:`SmartDict`
+        initialized with ``user=None`` and a freshly generated ``csrf_token``
+        is inserted into ``sessions.sqlite`` and returned.
+
+        Args:
+            session_id (str): Session identifier token.
+
+        Returns:
+            SmartDict: Loaded or newly initialized session dictionary.
+        """
         filename = f"{self.session_directory}{os.path.sep}sessions.sqlite"
         session =SmartDict(user=None, csrf_token=TinaHandler.generate_csrf_token()) # type: ignore
         def retrieve_func():
@@ -400,6 +599,12 @@ class TinApp():
             return await coro
 
     async def store_session_data(self, session_id: str, session_data: SmartDict) -> None: # type: ignore
+        """Explicitly store a session dictionary for an arbitrary ``session_id``.
+
+        Args:
+            session_id (str): Session identifier to insert or update.
+            session_data (SmartDict): JSON-serializable session mapping to persist.
+        """
         filename = f"{self.session_directory}{os.path.sep}sessions.sqlite"
         session = SmartDict(user=None, csrf_token=TinaHandler.generate_csrf_token()) # type: ignore
         def store_the_data():
@@ -425,10 +630,39 @@ class TinApp():
 
 
     async def set_session_value(self, key: str, value: Any) -> None:
+        """Set a key in the current request's session and persist immediately.
+
+        Args:
+            key (str): Session key name.
+            value (Any): JSON-serializable value to store.
+        """
         self.session[key] = value
         await self.save_session()
 
     async def __call__(self, scope: dict, receive: Callable, send: Callable)-> None:
+        """ASGI 3.0 callable entry point handling lifespan, HTTP, WebSocket, and SSE traffic.
+
+        For every incoming HTTP or WebSocket connection this method:
+
+        1. Resolves or creates a ``session_id`` cookie and loads session data
+           from SQLite into the request-scoped ``ContextVar``.
+        2. Dispatches WebSocket scopes to matching ``@app.websocket`` routes.
+        3. Dispatches SSE paths to matching ``@app.sse`` async-generator routes
+           with ``Content-Type: text/event-stream``.
+        4. Dispatches standard HTTP methods (``HEAD``, ``GET``, ``POST``,
+           ``PUT``, ``PATCH``, ``DELETE``) to matching routes, populating
+           :attr:`form` and :attr:`forms` before calling the handler (sync
+           handlers run in a worker thread via ``asyncio.to_thread``).
+        5. Streams async-generator return values as Server-Sent Events, sends
+           buffered/chunked responses for non-empty payloads, or delegates
+           unmatched requests to :meth:`next`.
+        6. Saves session state and resets the ``ContextVar`` token.
+
+        Args:
+            scope (dict): ASGI connection scope dictionary.
+            receive (Callable): ASGI receive coroutine.
+            send (Callable): ASGI send coroutine.
+        """
 
         if scope["type"].lower() == "lifespan":
             while True:
@@ -620,10 +854,27 @@ class TinApp():
                 return await self.error(500, f"{excname}: {exc}", scope) # type: ignore
     
     async def send_static(self):
+        """Serve the current request as a static file using TinA's built-in static handler.
+
+        Returns:
+            Any: Result of awaiting TinA's ``static_app`` for the active request.
+        """
         return await static_app(self.scope, self.receive, self.send, True) # type: ignore
     
     @classmethod
     def scaffold(cls, filename: str=None, menu_items: list[tuple[str, str]]=[]): # type: ignore
+        """Generate a starter TinApp Python source file with navigation and sample routes.
+
+        Args:
+            filename (str | None): Destination file path. If ``None``, writes
+                to ``sys.stdout``. When a path is provided, the generated file
+                is marked executable (``0o755``).
+            menu_items (list[tuple[str, str]]): Optional ``(label, path)`` pairs
+                to add to the generated navbar and route handlers.
+
+        Returns:
+            str: Generated Python source code.
+        """
         h1style = "'text-align: center; margin-top: 0.5em;'"
         lines = [
             "#!/usr/bin/env python3",
@@ -703,15 +954,48 @@ class TinApp():
 #################################################################################################################################
             
     def set_next(self, next_app):
+        """Register the fallback ASGI or WSGI application in the request chain.
+
+        When no route in this app matches an incoming request, execution is
+        forwarded to ``next_app``. WSGI callables (such as Flask or Django
+        applications) are automatically detected and wrapped with an ASGI
+        adapter.
+
+        Args:
+            next_app (Callable): Downstream ASGI or WSGI callable (for example,
+                ``oxi.static.static_app`` or another ``OxiApp``).
+        """
         if TinaHandler.is_wsgi(next_app): # type: ignore
             self._next = TinaHandler.wsgi2asgi(next_app) # type: ignore
         else:
             self._next = next_app
 
     async def next(self, scope: dict, receive: Callable, send: Callable) -> None:
+        """Delegate an unhandled ASGI request to the configured fallback app.
+
+        Args:
+            scope (dict): ASGI connection scope.
+            receive (Callable): ASGI receive coroutine.
+            send (Callable): ASGI send coroutine.
+        """
         return await self._next(scope, receive, send)
     
     async def error(self, code = 404, phrase = "Not Found", scope = {}, _ = None, send = None):
+        """Send an HTML HTTP error response.
+
+        Note:
+            :class:`oxi.app.OxiApp` overrides this method to render a styled
+            OxiServer error page with client IP, request info, and optional
+            custom ``msg`` detail.
+
+        Args:
+            code (int): HTTP status code. Defaults to ``404``.
+            phrase (str): Short error description or reason phrase.
+                Defaults to ``"Not Found"``.
+            scope (dict): ASGI connection scope (falls back to :attr:`scope`).
+            _ (Any): Unused ASGI ``receive`` placeholder for signature compatibility.
+            send (Callable | None): ASGI ``send`` callable (falls back to :attr:`send`).
+        """
         # body = f'<p><span style="color: red;">{code}</span>&nbsp;<span>{phrase}</span></p>'
         rscope = self.scope or scope
         rsend = self.send or send
@@ -737,12 +1021,37 @@ class TinApp():
             print(f"Ha ocurrido una excepción al enviar el contenido  de un error previo: {exc}")
 
     async def not_found(self, scope: SmartDict, _: Any = None, send: Callable = None): # type: ignore
+        """Send a ``404 Not Found`` HTML error response for the requested path.
+
+        Args:
+            scope (dict): ASGI connection scope.
+            _ (Any): Unused ASGI ``receive`` placeholder.
+            send (Callable | None): ASGI ``send`` coroutine.
+        """
         return await self.error(code=404, phrase=f'{scope.get("path")} not found.', scope=scope, send=send) # type: ignore
 
     async def internal_error(self, scope: SmartDict, _: Any = None, send: Callable = None): # type: ignore
+        """Send a ``500 Internal Server Error`` HTML error response.
+
+        Args:
+            scope (dict): ASGI connection scope.
+            _ (Any): Unused ASGI ``receive`` placeholder.
+            send (Callable | None): ASGI ``send`` coroutine.
+        """
         return await self.error(code=500, phrase='Internal server error.', scope=scope, send=send) # type: ignore
 
     async def redirect(self, where):
+        """Send an HTTP ``303 See Other`` redirect response to ``where``.
+
+        Flushes any pending cookies queued via :meth:`set_cookie` onto the
+        redirect response headers. Callers should typically return ``b""`` (or
+        ``return await app.redirect(...)``) after invoking this method so no
+        additional body is sent.
+
+        Args:
+            where (str | bytes): Target URL or relative path for the
+                ``Location`` header (e.g., ``"/login"``).
+        """
         response_headers = [(b'location', to_bytes(where))] # type: ignore
         if len(self.cookies_set):
             response_headers += self.cookies_set
@@ -753,6 +1062,11 @@ class TinApp():
         await self.send(body_dict) # type: ignore
 
     async def nocontent(self):
+        """Send an HTTP ``204 No Content`` response with any queued cookies.
+
+        Useful for ``DELETE``, ``PUT``, or background action endpoints that do
+        not return a response body.
+        """
         response_headers = [(b'content-length', b'0')]
         if len(self.cookies_set):
             response_headers += self.cookies_set
@@ -763,6 +1077,14 @@ class TinApp():
         await self.send(body_dict) # type: ignore
 
     async def reload(self, what):
+        """Redirect the client with ``303 See Other`` to reload a resource.
+
+        Functionally equivalent to :meth:`redirect`, flushing any pending
+        ``Set-Cookie`` headers before sending the empty response body.
+
+        Args:
+            what (str | bytes): Target URL or path to reload.
+        """
         response_headers = [(b'location', to_bytes(what))] # type: ignore
         if len(self.cookies_set):
             response_headers += self.cookies_set
@@ -773,6 +1095,19 @@ class TinApp():
         await self.send(body_dict) # type: ignore
 
     def add_route(self, route: Route, is_ws: bool = False) -> None:
+        """Attach a :class:`Route` instance to the application's routing table.
+
+        Binds ``route.app = self`` and ``route.func.app = self`` before
+        appending the route to ``self.ws_routes`` or ``self.routes``.
+
+        Args:
+            route (Route): Configured route object to register.
+            is_ws (bool): When ``True``, appends to ``self.ws_routes`` instead
+                of ``self.routes``. Defaults to ``False``.
+
+        Returns:
+            Route: The registered ``Route`` instance.
+        """
         route.app = self
         route.func.app = self
         if is_ws:
@@ -782,6 +1117,36 @@ class TinApp():
         return route # type: ignore
 
     def route(self, path, methods=['GET'], content_type="text/html; charset=utf-8", content_disposition="inline"):
+        """Register a handler function for one or more HTTP methods on ``path``.
+
+        Can be stacked multiple times on the same function to bind aliases or
+        optional path parameters. Both ``async def`` and regular ``def``
+        functions are supported (synchronous handlers are executed via
+        ``asyncio.to_thread``).
+
+        Args:
+            path (str): URL path or template with optional typed parameters
+                such as ``"/users/<id:int>"`` or ``"/greet/<name:str>"``.
+            methods (list[str]): Allowed HTTP methods (e.g., ``["GET", "POST"]``).
+                Defaults to ``["GET"]``.
+            content_type (str): ``Content-Type`` header returned by this route.
+                Defaults to ``"text/html; charset=utf-8"``.
+            content_disposition (str): ``Content-Disposition`` header (e.g.,
+                ``"inline"`` or ``'attachment; filename="report.pdf"'``).
+                Defaults to ``"inline"``.
+
+        Returns:
+            Callable: Decorator that registers and returns the handler function.
+
+        Example:
+            .. code-block:: python
+
+                @app.route("/contact", methods=["GET", "POST"])
+                async def contact():
+                    if app.method == "post":
+                        return f"Thanks, {app.form.get('name', 'guest')}!"
+                    return "<form method='POST'><input name='name'></form>"
+        """
         def route_adder(func):
             self.add_route(Route(methods=methods, path=path, func=func, 
                                  content_type=content_type, content_disposition=content_disposition))
@@ -789,12 +1154,68 @@ class TinApp():
         return route_adder
 
     def websocket(self, path):
+        """Register a WebSocket endpoint at ``path``.
+
+        The decorated coroutine receives a single
+        :class:`~oxi.tina.websocket.WebSocket` argument representing the client
+        connection. Call ``await ws.accept()`` to complete the handshake and
+        start the automatic ping/pong heartbeat, then exchange text, binary, or
+        JSON messages with ``receive_text()``, ``send_text()``,
+        ``receive_bytes()``, ``send_bytes()``, ``receive_json()``, and
+        ``send_json()``.
+
+        Args:
+            path (str): WebSocket URL path (e.g., ``"/ws/chat"``).
+
+        Returns:
+            Callable: Decorator that registers and returns the WebSocket handler.
+
+        Example:
+            .. code-block:: python
+
+                from oxi.tina.websocket import WebSocket
+
+                @app.websocket("/echo")
+                async def echo(ws: WebSocket):
+                    await ws.accept()
+                    while True:
+                        msg = await ws.receive_text()
+                        if msg:
+                            await ws.send_text(f"Echo: {msg}")
+        """
         def route_adder(func):
             self.ws_routes.append(SmartDict(path=path, func=func)) # type: ignore 
             return func
         return route_adder
    
     def sse(self, path):
+        """Register a Server-Sent Events (SSE) streaming endpoint at ``path``.
+
+        The decorated function must be an asynchronous generator
+        (``async def`` containing ``yield``). Each yielded string or ``bytes``
+        chunk is streamed immediately to the client with headers
+        ``Content-Type: text/event-stream``, ``Cache-Control: no-cache``, and
+        ``X-Accel-Buffering: no``. Yielding an empty chunk closes the stream
+        cleanly, and client disconnections trigger ``aclose()`` on the
+        generator.
+
+        Args:
+            path (str): SSE endpoint URL path (e.g., ``"/events"``).
+
+        Returns:
+            Callable: Decorator that registers the async generator endpoint.
+
+        Example:
+            .. code-block:: python
+
+                import asyncio, time
+
+                @app.sse("/clock")
+                async def clock_stream():
+                    while True:
+                        yield f"event: tick\\ndata: {time.strftime('%X')}\\n\\n"
+                        await asyncio.sleep(1)
+        """
         def route_adder(asyncgen_func):
             @wraps(asyncgen_func)
             async def asyncgen_wrapper(*args, **kwargs):
@@ -804,27 +1225,159 @@ class TinApp():
         return route_adder
          
     def head(self, path, methods=["HEAD"], content_type="text/plain; charset=utf-8", content_disposition="inline"):
+        """Register a handler for HTTP ``HEAD`` requests on ``path``.
+
+        Shorthand for :meth:`route` with ``methods=["HEAD"]`` and default
+        ``content_type="text/plain; charset=utf-8"``.
+
+        Args:
+            path (str): URL path or parameter template.
+            methods (list[str]): HTTP methods list. Defaults to ``["HEAD"]``.
+            content_type (str): Response ``Content-Type`` header.
+                Defaults to ``"text/plain; charset=utf-8"``.
+            content_disposition (str): Response ``Content-Disposition`` header.
+                Defaults to ``"inline"``.
+
+        Returns:
+            Callable: Route registration decorator.
+        """
         return self.route(path, methods=methods, content_type=content_type, content_disposition=content_disposition)
         
     def get(self, path, methods=["GET"], content_type="text/html; charset=utf-8", content_disposition="inline"):
+        """Register a handler for HTTP ``GET`` requests on ``path``.
+
+        Shorthand for :meth:`route` with ``methods=["GET"]``. Query string
+        parameters are available inside the handler via :attr:`form`.
+
+        Args:
+            path (str): URL path or parameter template (e.g., ``"/users/<id:int>"``).
+            methods (list[str]): HTTP methods list. Defaults to ``["GET"]``.
+            content_type (str): Response ``Content-Type`` header.
+                Defaults to ``"text/html; charset=utf-8"``.
+            content_disposition (str): Response ``Content-Disposition`` header
+                (e.g., ``"attachment"`` to trigger file download).
+                Defaults to ``"inline"``.
+
+        Returns:
+            Callable: Route registration decorator.
+        """
         return self.route(path, methods=methods, content_type=content_type, content_disposition=content_disposition)
         
     def post(self, path, methods=["POST"], content_type="text/html; charset=utf-8", content_disposition="inline"):
+        """Register a handler for HTTP ``POST`` requests on ``path``.
+
+        Shorthand for :meth:`route` with ``methods=["POST"]``. Request bodies
+        encoded as ``application/x-www-form-urlencoded``, ``application/json``,
+        or ``multipart/form-data`` are automatically parsed into :attr:`form`
+        and :attr:`forms`.
+
+        Args:
+            path (str): URL path or parameter template.
+            methods (list[str]): HTTP methods list. Defaults to ``["POST"]``.
+            content_type (str): Response ``Content-Type`` header.
+                Defaults to ``"text/html; charset=utf-8"``.
+            content_disposition (str): Response ``Content-Disposition`` header.
+                Defaults to ``"inline"``.
+
+        Returns:
+            Callable: Route registration decorator.
+        """
         return self.route(path, methods=methods, content_type=content_type, content_disposition=content_disposition)
         
     def put(self, path, methods=["PUT"], content_type="text/html; charset=utf-8", content_disposition="inline"):
+        """Register a handler for HTTP ``PUT`` requests on ``path``.
+
+        Shorthand for :meth:`route` with ``methods=["PUT"]``. Request bodies
+        are automatically parsed into :attr:`form` and :attr:`forms`.
+
+        Args:
+            path (str): URL path or parameter template.
+            methods (list[str]): HTTP methods list. Defaults to ``["PUT"]``.
+            content_type (str): Response ``Content-Type`` header.
+                Defaults to ``"text/html; charset=utf-8"``.
+            content_disposition (str): Response ``Content-Disposition`` header.
+                Defaults to ``"inline"``.
+
+        Returns:
+            Callable: Route registration decorator.
+        """
         return self.route(path, methods=methods, content_type=content_type, content_disposition=content_disposition)
         
     def patch(self, path, methods=["PATCH"], content_type="text/html; charset=utf-8", content_disposition="inline"):
+        """Register a handler for HTTP ``PATCH`` requests on ``path``.
+
+        Shorthand for :meth:`route` with ``methods=["PATCH"]``. Request bodies
+        are automatically parsed into :attr:`form` and :attr:`forms`.
+
+        Args:
+            path (str): URL path or parameter template.
+            methods (list[str]): HTTP methods list. Defaults to ``["PATCH"]``.
+            content_type (str): Response ``Content-Type`` header.
+                Defaults to ``"text/html; charset=utf-8"``.
+            content_disposition (str): Response ``Content-Disposition`` header.
+                Defaults to ``"inline"``.
+
+        Returns:
+            Callable: Route registration decorator.
+        """
         return self.route(path, methods=methods, content_type=content_type, content_disposition=content_disposition)
         
     def delete(self, path, methods=["DELETE"], content_type="text/html; charset=utf-8", content_disposition="inline"):
+        """Register a handler for HTTP ``DELETE`` requests on ``path``.
+
+        Shorthand for :meth:`route` with ``methods=["DELETE"]``.
+
+        Args:
+            path (str): URL path or parameter template.
+            methods (list[str]): HTTP methods list. Defaults to ``["DELETE"]``.
+            content_type (str): Response ``Content-Type`` header.
+                Defaults to ``"text/html; charset=utf-8"``.
+            content_disposition (str): Response ``Content-Disposition`` header.
+                Defaults to ``"inline"``.
+
+        Returns:
+            Callable: Route registration decorator.
+        """
         return self.route(path, methods=methods, content_type=content_type, content_disposition=content_disposition)
         
     def method_routes(self, method):
+        """Return all registered HTTP routes matching ``method``.
+
+        Args:
+            method (str): HTTP method name (case-insensitive, e.g., ``"get"``).
+
+        Returns:
+            list[Route]: Subset of ``self.routes`` accepting ``method``.
+        """
         return [r for r in self.routes if method.upper() in r.methods]
 
     def login_required(self, redirect_to: str= '/', failure_msg: str='Login required.', timeout:int=3):
+        """Decorator protecting a route so only authenticated sessions can access it.
+
+        Checks whether ``app.session.user`` is truthy and contains ``"fullname"``
+        plus either ``"username"`` or ``"email"``. If the check fails, stores a
+        warning flash message via :meth:`set_flash` and redirects the client to
+        ``redirect_to``.
+
+        Args:
+            redirect_to (str): Destination URL for unauthenticated requests.
+                Defaults to ``"/"``.
+            failure_msg (str): Warning flash message queued before redirecting.
+                Defaults to ``"Login required."``.
+            timeout (int): Display timeout in seconds stored in the flash
+                payload. Defaults to ``3``.
+
+        Returns:
+            Callable: Decorator wrapping the protected handler.
+
+        Example:
+            .. code-block:: python
+
+                @app.get("/dashboard")
+                @app.login_required(redirect_to="/login", failure_msg="Please sign in.")
+                async def dashboard():
+                    return f"Welcome back, {app.session.user['fullname']}!"
+        """
         def handle_login(func):
             @wraps(func)
             async def login_wrapper(*args, **kw):
@@ -841,6 +1394,12 @@ class TinApp():
         return handle_login
     
     def get_cookies(self) -> list[tuple[bytes, bytes]]:
+        """Parse and URL-decode all cookies sent in the current request.
+
+        Returns:
+            list[tuple[bytes, bytes]]: List of ``(name, value)`` byte tuples,
+            or an empty list if no ``Cookie`` header is present.
+        """
         if not self.scope:
             return []
         cookies_header = TinaHandler.get_request_header(self.scope, 'cookie') # type: ignore
@@ -853,6 +1412,14 @@ class TinApp():
         return list(map(lambda t: (to_bytes(unquote_plus(t[0])), to_bytes(unquote_plus(t[1].value))), sc.items())) # type: ignore
     
     def get_cookie(self, key: str):
+        """Retrieve a single request cookie value by name.
+
+        Args:
+            key (str): Cookie name to look up.
+
+        Returns:
+            str | None: Decoded cookie value if present, otherwise ``None``.
+        """
         cookies = self.get_cookies()
         for k, v in cookies:
             if k == key.encode():
@@ -860,6 +1427,18 @@ class TinApp():
         return None
     
     def set_cookie(self, key: str, value: str, max_age: int|None= None):
+        """Queue a ``Set-Cookie`` header to be sent with the current response.
+
+        Keys and values are URL-encoded using ``quote_plus``. The queued header
+        is automatically emitted on standard responses, :meth:`redirect`,
+        :meth:`nocontent`, and :meth:`reload`.
+
+        Args:
+            key (str): Cookie name.
+            value (str): Cookie value.
+            max_age (int | None): Lifetime in seconds (``max-age`` attribute).
+                Omit or pass ``None`` for a browser-session cookie.
+        """
         header_key = b"set-cookie"
         header_val = f"{quote_plus(key)}={quote_plus(value)};{'max-age=' if max_age else''}{max_age if max_age else ''}{';' if max_age else ''}".encode('utf-8    ')
         cookies_set = self.cookies_set
@@ -867,9 +1446,23 @@ class TinApp():
         current_session.get()['cookies_set'] = cookies_set # type: ignore
 
     def del_cookie(self, key: str):
+        """Expire a cookie on the client by setting its value to empty with ``max_age=0``.
+
+        Args:
+            key (str): Name of the cookie to delete.
+        """
         self.set_cookie(key, '', 0)
 
     async def get_flash(self) -> SmartDict: # type: ignore
+        """Consume and return the pending flash message stored in the session.
+
+        Reading a flash message removes it from the session and persists the
+        update so it is only displayed once.
+
+        Returns:
+            SmartDict | None: Dictionary with ``level``, ``msg``, and
+            ``timeout`` keys if a flash message exists; otherwise ``None``.
+        """
         if 'flash' in self.session:
             flash = self.session['flash']
             # del self.session['flash']
@@ -896,6 +1489,19 @@ class TinApp():
         #     return SmartDict(level='info', msg='OK', timeout=0)
         
     async def set_flash(self, level: str, msg: str, timeout: int = 5, time2sleep: int = 1): 
+        """Store a one-time flash notification in the user's session.
+
+        Typically paired with :meth:`redirect` and read on the next request via
+        :meth:`get_flash`.
+
+        Args:
+            level (str): Severity level: ``"info"``, ``"warning"``, or
+                ``"error"``. Unknown values default to ``"info"``.
+            msg (str): Notification message text.
+            timeout (int): Suggested client-side display duration in seconds.
+                Defaults to ``5``.
+            time2sleep (int): Reserved legacy parameter. Defaults to ``1``.
+        """
         if level not in ['info', 'warning', 'error']:
             level = 'info'
 
@@ -924,11 +1530,34 @@ class TinApp():
         # Ver si no hay que lanzar un thread que borre el flash
 
     async def del_session_value(self, key: str) -> None:
+        """Delete ``key`` from the current session (if present) and persist immediately.
+
+        Args:
+            key (str): Session key to remove.
+        """
         if key in self.session:
             del self.session[key]
             await self.save_session()
 
     def mount(self, app: Callable, mounted_path: str, src_path: str = "/") -> None:
+        """Mount an external ASGI or WSGI application at ``mounted_path``.
+
+        Registers a route at ``mounted_path`` that rewrites the request path to
+        ``src_path`` and forwards the request to ``app``. WSGI applications
+        (such as Flask or Bottle) are automatically wrapped with an ASGI
+        adapter.
+
+        Note:
+            :meth:`oxi.app.OxiApp.mount` extends this method to also
+            automatically mount secondary routes discovered on mounted
+            ``OxiApp`` or Flask applications when ``src_path == "/"``.
+
+        Args:
+            app (Callable): Target ASGI or WSGI application callable.
+            mounted_path (str): Path on this application where ``app`` will be
+                exposed (e.g., ``"/admin"``).
+            src_path (str): Internal path passed to ``app``. Defaults to ``"/"``.
+        """
         @self.route(mounted_path)
         async def mounted_func(*args):
             new_scope = self.scope.copy() # type: ignore
@@ -944,6 +1573,11 @@ class TinApp():
     
     @property
     def session_directory(self):
+        """str | None: Absolute filesystem path where ``sessions.sqlite`` is stored.
+
+        Defaults to ``./sessions`` (or ``TinaHandler.config["sessions-dir"]``)
+        and creates the directory automatically if it does not yet exist.
+        """
         directory = os.path.abspath(TinaHandler.config.get('sessions-dir', 'sessions')) # type: ignore
         if not directory:
             return None
@@ -953,42 +1587,52 @@ class TinApp():
     
     @property
     def head_routes(self):
+        """list[Route]: Registered routes accepting ``HEAD`` requests."""
         return self.method_routes('head')
 
     @property
     def get_routes(self):
+        """list[Route]: Registered routes accepting ``GET`` requests."""
         return self.method_routes('get')
 
     @property
     def post_routes(self):
+        """list[Route]: Registered routes accepting ``POST`` requests."""
         return self.method_routes('post')
 
     @property
     def put_routes(self):
+        """list[Route]: Registered routes accepting ``PUT`` requests."""
         return self.method_routes('put')
 
     @property
     def delete_routes(self):
+        """list[Route]: Registered routes accepting ``DELETE`` requests."""
         return self.method_routes('delete')
 
     @property
     def patch_routes(self):
+        """list[Route]: Registered routes accepting ``PATCH`` requests."""
         return self.method_routes('patch')
 
     @property
     def functions(self):
+        """list[str]: Names of all registered HTTP route handler functions."""
         return list(map(lambda r: r.func.__name__, self.routes))
 
     @property
     def patterns(self):
+        """list[str]: Compiled regex pattern strings for all registered HTTP routes."""
         return list(map(lambda r: r.pattern_str, self.routes))
 
     @property
     def paths(self):
+        """list[str]: Registered URL path templates for all HTTP routes."""
         return list(map(lambda r: r.path, self.routes))
 
     @property
     def routes_info(self):
+        """list[tuple[str, str, str]]: Tuples of ``(func_name, path, pattern_str)`` for all HTTP routes."""
         return list(zip(self.functions, self.paths, self.patterns))
 
 ######################################################################################

@@ -1,30 +1,66 @@
 # API Reference
 
-This section contains the automatically generated API documentation for the OxiServer framework. It is built directly from the Python docstrings in the `oxi` package.
+This section contains the automatically generated API documentation for the Oxi framework and OxiServer runtime, built directly from the Python docstrings in the `oxi` package.
 
-OxiApp
-------
+## OxiApp
+
+`OxiApp` inherits from `TinApp`. All inherited routing decorators, form parsers, session helpers, cookie helpers, and real-time decorators are listed below alongside `OxiApp`'s own lifespan and composition extensions.
+
 ```{eval-rst}
 .. autoclass:: oxi.app.OxiApp
    :members:
-   :undoc-members:
+   :inherited-members:
    :show-inheritance:
 ```
 
-OxiServer
----------
+## TinApp Core & Routing Primitives
+
 ```{eval-rst}
-.. autoclass:: oxi.server
+.. autoclass:: oxi.tina.tinapp.TinApp
    :members:
-   :undoc-members:
+   :show-inheritance:
+
+.. autoclass:: oxi.tina.tinapp.Route
+   :members:
+   :show-inheritance:
+
+.. autoclass:: oxi.tina.tinapp.TinAException
+   :members:
    :show-inheritance:
 ```
 
-Oxi Static
-----------
+## WebSockets
+
 ```{eval-rst}
-.. autoclass:: oxi.static
+.. autoclass:: oxi.tina.websocket.WebSocket
    :members:
-   :undoc-members:
    :show-inheritance:
+
+.. autoclass:: oxi.tina.websocket.WSDisconnection
+   :members:
+   :show-inheritance:
+```
+
+## Utilities
+
+```{eval-rst}
+.. autoclass:: oxi.tina.utils.SmartDict
+   :members:
+   :show-inheritance:
+```
+
+## OxiServer
+
+```{eval-rst}
+.. automodule:: oxi.server
+   :members: run, run_lifespan, run_standalone_server, run_worker_server, run_from_socket, load_application_target, LifespanStartupError
+   :undoc-members:
+```
+
+## Oxi Static
+
+```{eval-rst}
+.. automodule:: oxi.static
+   :members: static_app, load_config, save_config, get_mime_type, handle_cgi, handle_php
+   :undoc-members:
 ```

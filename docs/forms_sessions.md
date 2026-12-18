@@ -1,0 +1,264 @@
+# Forms, Sessions, Cookies, Auth & Templating
+
+`OxiApp` uses Python's `contextvars.ContextVar` to provide clean, Bottle/Flask-style access to per-request state directly on the `app` instance (`app.form`, `app.forms`, `app.session`, `app.scope`, `app.method`, `app.path`) while keeping every concurrent `async` request completely isolated.
+
+---
+
+## Request Context Properties
+
+Inside any route handler, the following request-scoped properties are populated automatically:
+
+| Property | Type | Description |
+| :--- | :--- | :--- |
+| `app.method` | `str` | Lowercase HTTP method (e.g., `"get"`, `"post"`). |
+| `app.path` | `str` | Normalized request URL path. |
+| `app.req_type` | `str` | ASGI scope type (`"http"` or `"websocket"`). |
+| `app.scope` | `dict` | Raw ASGI `scope` dictionary (client IP, headers, query string, protocol, etc.). |
+| `app.receive` | `Callable` | ASGI `receive` coroutine. |
+| `app.send` | `Callable` | ASGI `send` coroutine. |
+| `app.form` | `dict` | Merged query string + parsed body fields (or first uploaded file for multipart). |
+| `app.forms` | `list[dict]` | All parsed form parts (essential for `multipart/form-data` uploads). |
+| `app.session` | `SmartDict` | Persistent SQLite-backed session dictionary for the current client. |
+| `app.session_id` | `str` | Hex session token from the `session_id` cookie. |
+
+### Reading Request Headers
+
+Access HTTP request headers from `app.scope` using `TinaHandler.get_request_header()` (case-insensitive) or directly from the ASGI `headers` list:
+
+```python
+from oxi.tina.tinaserver import TinaHandler
+
+@app.get("/whoami", content_type="text/plain")
+async def whoami():
+    user_agent = TinaHandler.get_request_header(app.scope, "user-agent")
+    return f"User-Agent: {user_agent.decode('utf-8') if user_agent else 'unknown'}"
+```
+
+---
+
+## Form & File Upload Handling (`app.form` and `app.forms`)
+
+`OxiApp` automatically parses incoming query parameters and request bodies before invoking your route handler, supporting three encodings out of the box:
+
+1. **Query strings** (`GET`, `DELETE`, `HEAD`, and URLs with `?key=val` on any method)
+2. **`application/x-www-form-urlencoded`** (`POST`, `PUT`, `PATCH`)
+3. **`application/json`** (`POST`, `PUT`, `PATCH`)
+4. **`multipart/form-data`** (`POST`, `PUT`, `PATCH` — including binary file uploads)
+
+### URL-Encoded Forms, Query Strings & JSON (`app.form`)
+
+For query strings, `application/x-www-form-urlencoded`, and `application/json`, `app.form` is a flat Python `dict` combining URL query parameters with the parsed body payload:
+
+```python
+import json
+from oxi.app import OxiApp
+
+app = OxiApp("Form Demo")
+
+# GET /search?q=asgi&page=2
+@app.get("/search", content_type="application/json")
+async def search():
+    query = app.form.get("q", "")
+    page = int(app.form.get("page", 1))
+    return json.dumps({"query": query, "page": page})
+
+# Works identically for application/x-www-form-urlencoded AND application/json POST bodies
+@app.post("/subscribe", content_type="application/json")
+async def subscribe():
+    email = app.form.get("email", "").strip()
+    return json.dumps({"subscribed": bool(email), "email": email})
+```
+
+### Multipart Forms & File Uploads (`app.forms`)
+
+When a client submits a `multipart/form-data` form (such as an HTML form with `<input type="file">`), `OxiApp` parses every part into `app.forms`:
+
+- `app.forms[0]` is a `dict` of any URL query string parameters.
+- Each subsequent element in `app.forms` is a `dict` representing a multipart field with:
+  - `"name"`: Form field name (`str`).
+  - `"content"`: Raw field or file bytes (`bytes`).
+  - `"content-length"`: Byte length of `"content"` (`int`).
+  - `"content-disposition"`: Parsed disposition value (e.g., `"form-data"`).
+  - `"filename"`: Original uploaded filename (`str`, present only for file inputs).
+  - `"content-type"`: Uploaded file's MIME type (`str`, present for file inputs).
+- Meanwhile, `app.form` is set to the **first uploaded file entry** (the first dict containing `"filename"`), or `app.forms[0]` if no file was uploaded.
+
+```python
+import os
+from oxi.app import OxiApp
+from oxi.utils import safe_filename
+
+app = OxiApp("Uploader")
+
+@app.post("/upload")
+async def handle_upload():
+    summary = []
+    for part in app.forms:
+        if "filename" in part:
+            filename = safe_filename(part["filename"])
+            data: bytes = part["content"]
+            size: int = part["content-length"]
+            os.makedirs("uploads", exist_ok=True)
+            with open(os.path.join("uploads", filename), "wb") as fp:
+                fp.write(data)
+            summary.append(f"<p>Saved <b>{filename}</b> ({size} bytes)</p>")
+        elif "name" in part:
+            field_name = part["name"]
+            field_val = part["content"].decode("utf-8", errors="replace")
+            summary.append(f"<p><b>{field_name}</b> = {field_val}</p>")
+    return "".join(summary) or "<p>No form data received.</p>"
+```
+
+---
+
+## Built-in SQLite Sessions
+
+Every `OxiApp` comes with persistent server-side sessions backed by SQLite — no Redis or external middleware required.
+
+### How Sessions Work
+
+1. On every incoming request, `OxiApp` reads the `session_id` cookie (or generates a new cryptographically secure 32-character hex token via `secrets.token_hex(16)` and queues a `Set-Cookie` header with `max-age=3600`).
+2. Session data is loaded asynchronously from `<session_directory>/sessions.sqlite` (defaults to `./sessions/sessions.sqlite`, configurable via `TinaHandler.config["sessions-dir"]`).
+3. New sessions are initialized automatically as a `SmartDict` containing:
+   - `user`: `None`
+   - `csrf_token`: Auto-generated CSRF token
+4. Any updates are serialized as UTF-8 JSON and saved automatically at the end of the request (or immediately via `set_session_value()` / `del_session_value()` / `save_session()`).
+
+### Reading and Writing Session Values
+
+`app.session` is a `SmartDict`, so you can read keys with either dictionary syntax (`app.session.get("theme")`) or attribute syntax (`app.session.user`):
+
+```python
+@app.get("/counter")
+async def visit_counter():
+    visits = app.session.get("visits", 0) + 1
+    await app.set_session_value("visits", visits)
+    return f"<p>You have visited this page {visits} time(s). (SID: {app.session_id})</p>"
+
+@app.post("/reset-counter")
+async def reset_counter():
+    await app.del_session_value("visits")
+    await app.redirect("/counter")
+    return b""
+```
+
+```{important}
+Session values are persisted as JSON in SQLite. Store JSON-serializable types (`str`, `int`, `float`, `bool`, `None`, `list`, `dict` / `SmartDict`).
+```
+
+---
+
+## Cookies
+
+Use the built-in cookie helpers to read, set, and delete cookies cleanly (keys and values are URL-encoded/decoded automatically):
+
+- `app.get_cookie(key: str) -> str | None` — Returns a single cookie's decoded value or `None`.
+- `app.get_cookies() -> list[tuple[bytes, bytes]]` — Returns all request cookies as `(name_bytes, value_bytes)` tuples.
+- `app.set_cookie(key: str, value: str, max_age: int | None = None)` — Queues a `Set-Cookie` header on the response.
+- `app.del_cookie(key: str)` — Expires a cookie immediately (`max_age=0`).
+
+```python
+@app.get("/theme/<mode:str>")
+async def set_theme(mode: str):
+    app.set_cookie("theme", mode, max_age=86400 * 30)
+    await app.redirect("/")
+    return b""
+
+@app.get("/current-theme", content_type="text/plain")
+async def current_theme():
+    return app.get_cookie("theme") or "light"
+```
+
+---
+
+## Flash Messages
+
+Flash messages let you store a one-time notification in the session (typically before a redirect) and consume it on the next request:
+
+- `await app.set_flash(level: str, msg: str, timeout: int = 5)` — `level` may be `"info"`, `"warning"`, or `"error"`.
+- `await app.get_flash() -> SmartDict | None` — Returns `SmartDict(level=..., msg=..., timeout=...)` and deletes it from the session so it is displayed only once.
+
+```python
+@app.post("/save-profile")
+async def save_profile():
+    await app.set_flash("info", "Profile saved successfully!", timeout=4)
+    await app.redirect("/profile")
+    return b""
+
+@app.get("/profile")
+async def profile():
+    flash = await app.get_flash()
+    banner = f'<div class="flash {flash.level}">{flash.msg}</div>' if flash else ""
+    return f"{banner}<h1>Your Profile</h1>"
+```
+
+---
+
+## Route Protection with `@app.login_required`
+
+Protect routes with the built-in `@app.login_required` decorator. It verifies that `app.session.user` is present and contains `"fullname"` plus either `"username"` or `"email"`. Unauthenticated visitors automatically receive a warning flash message and a `303` redirect to `redirect_to`:
+
+```python
+from oxi.app import OxiApp
+
+app = OxiApp("Auth Demo")
+
+@app.post("/login")
+async def do_login():
+    username = app.form.get("username", "")
+    password = app.form.get("password", "")
+    if username == "alice" and password == "secret":
+        await app.set_session_value("user", {
+            "username": username,
+            "fullname": "Alice Example",
+            "email": "alice@example.com",
+        })
+        await app.set_flash("info", "Welcome back!")
+        await app.redirect("/dashboard")
+        return b""
+    await app.set_flash("error", "Invalid credentials.")
+    await app.redirect("/login")
+    return b""
+
+@app.get("/dashboard")
+@app.login_required(redirect_to="/login", failure_msg="Please sign in first.")
+async def dashboard():
+    user = app.session.user
+    return f"<h1>Dashboard</h1><p>Signed in as {user['fullname']} ({user['username']})</p>"
+
+@app.get("/logout")
+async def logout():
+    await app.del_session_value("user")
+    await app.redirect("/")
+    return b""
+```
+
+---
+
+## Built-in Templating (`TemplateLight`)
+
+`OxiApp` includes a zero-dependency, Jinja-like template engine in `oxi.tina.template` supporting variable interpolation (`{{ var }}`), attribute/index lookup (`{{ user.name }}`), conditionals (`{% if %} ... {% elif %} ... {% else %} ... {% endif %}`), loops (`{% for item in items %} ... {% endfor %}`), file includes (`{#include partial.html #}`), comments (`{# ... #}`), and built-in pipe filters (`title`, `capitalize`, `upper`, `lower`, `toJson`):
+
+```python
+from oxi.app import OxiApp
+from oxi.tina.template import render_template
+
+app = OxiApp("Templating Demo")
+
+TEMPLATE = """
+<h1>Hello, {{ name|title }}!</h1>
+<ul>
+{% for item in items %}
+    <li>{{ item|upper }}</li>
+{% endfor %}
+</ul>
+"""
+
+@app.get("/list")
+async def show_list():
+    return render_template(TEMPLATE, name="ernesto", items=["asgi", "websockets", "sse"])
+```
+
+To load template files from the `templates/` directory (configurable via `TinaHandler.config["template-dir"]`), pass the filename directly to `render_template("home.html", ...)` or load it asynchronously with `await load_template_async("home.html")`.
+
+For rapid prototyping, `oxi.tina.template` also provides composable HTML layout helpers (`HTMLApp`, `Head`, `Body`, `NavBar`, `DropdownMenu`, `MenuItem`, `MenuSep`).

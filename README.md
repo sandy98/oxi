@@ -104,25 +104,144 @@ make
 
 > **The Framework (`OxiApp`)**
 >
-> Built on top of the battle-tested **TinA** framework (Tiny Asynchronous).
+> Built on top of the battle-tested **TinA** (`TinApp` — *Tiny Asynchronous*) framework, `OxiApp` gives you Flask/Bottle ergonomics with full ASGI 3.0 `async`/`await` power and zero external dependencies:
 >
-> * **Flask-like routing** : `@app.get("/")`, `@app.post("/")`.
-> * **Built-in Sessions & Templating** .
-> * **App Mounting** : `app.mount(flask_app, "/admin")` seamlessly integrates WSGI apps inside your ASGI app.
+> * **Full HTTP Routing**: `@app.get`, `@app.post`, `@app.put`, `@app.patch`, `@app.delete`, `@app.head`, and multi-method `@app.route` with typed path parameters (`<id:int>`, `<price:float>`, `<name:str>`), automatic signature inference, and both `async def` and sync `def` handlers.
+> * **Real-Time Out of the Box**: Native **WebSockets** (`@app.websocket`) with automatic ping/pong heartbeats and **Server-Sent Events** (`@app.sse`) powered by Python async generators.
+> * **Unified Form & File Upload Parsing**: `app.form` and `app.forms` automatically parse query strings, `application/x-www-form-urlencoded`, `application/json`, and `multipart/form-data` binary uploads.
+> * **Built-in SQLite Sessions, Cookies, Flash & Auth**: Context-isolated `app.session` (`SmartDict`) persisted to SQLite, cookie helpers (`get_cookie`/`set_cookie`/`del_cookie`), one-time flash notifications (`set_flash`/`get_flash`), and `@app.login_required`.
+> * **Lifespan & App Composition**: `@app.on_startup` / `@app.on_shutdown` hooks, `app.mount()` for embedding ASGI/WSGI/Flask/FastAPI apps, and `app.set_next()` fallback chaining.
+
+---
+
+## ⚡ OxiApp at a Glance
+
+### 1. HTTP Routing, Path Parameters & Lifespan
 
 ```python
+import json
 from oxi.app import OxiApp
+from oxi.tina.tinapp import TinAException
 
 app = OxiApp("My API")
 
 @app.on_startup
 async def connect_db():
-  print("🚀 Connecting to database...")
+    print("🚀 Connecting to database...")
+
+@app.on_shutdown
+async def disconnect_db():
+    print("🔌 Closing database connection...")
 
 @app.get("/")
 async def index():
-  return "Hello from OxiApp!"
+    return "Hello from OxiApp!"
+
+# Stack decorators & typed path parameters (<int>, <float>, <str>)
+@app.get("/hello")
+@app.get("/hello/<name:str>")
+async def hello(name: str = "World"):
+    return f"<h1>Hello, {name}!</h1>"
+
+# Full REST verbs with custom Content-Type & TinAException status errors
+@app.get("/items/<item_id:int>", content_type="application/json")
+async def get_item(item_id: int):
+    if item_id <= 0:
+        raise TinAException(404)
+    return json.dumps({"id": item_id, "status": "ok"})
+
+@app.delete("/items/<item_id:int>")
+async def delete_item(item_id: int):
+    await app.nocontent()  # HTTP 204 No Content
+    return b""
 ```
+
+### 2. Real-Time: WebSockets (`@app.websocket`) & Server-Sent Events (`@app.sse`)
+
+```python
+import asyncio, time
+from oxi.tina.websocket import WebSocket, WSDisconnection
+
+# Bidirectional WebSocket endpoint (automatic ping/pong heartbeat on accept)
+@app.websocket("/echo")
+async def echo(ws: WebSocket):
+    await ws.accept()
+    try:
+        while True:
+            msg = await ws.receive_text()
+            if msg:
+                await ws.send_text(f"Echo: {msg}")
+    except WSDisconnection:
+        pass
+
+# Server-Sent Events (SSE) using a standard async generator
+@app.sse("/events/clock")
+async def clock_stream():
+    while True:
+        yield f"event: tick\ndata: {time.strftime('%X')}\n\n"
+        await asyncio.sleep(1)
+```
+
+### 3. Forms & Multipart File Uploads (`app.form` & `app.forms`)
+
+`app.form` automatically merges query string parameters with URL-encoded or JSON bodies, while `app.forms` gives structured access to every part of a `multipart/form-data` upload:
+
+```python
+@app.post("/login")
+async def login():
+    user = app.form.get("user", "")
+    pwd = app.form.get("pwd", "")
+    if user == "admin" and pwd == "secret":
+        await app.set_session_value("user", {"username": user, "fullname": "Admin"})
+        await app.set_flash("info", "Signed in!")
+        await app.redirect("/dashboard")
+        return b""
+    await app.redirect("/login")
+    return b""
+
+@app.post("/upload")
+async def upload():
+    files = [p["filename"] for p in app.forms if "filename" in p]
+    return f"Received {len(files)} file(s): {', '.join(files)}"
+```
+
+### 4. Built-in SQLite Sessions, Cookies & `@app.login_required`
+
+Every client automatically receives a `session_id` cookie backed by `./sessions/sessions.sqlite`, isolated per request via `contextvars`:
+
+```python
+@app.get("/dashboard")
+@app.login_required(redirect_to="/login", failure_msg="Please sign in.")
+async def dashboard():
+    flash = await app.get_flash()
+    banner = f"<p>{flash.msg}</p>" if flash else ""
+    app.set_cookie("last_seen", "dashboard", max_age=3600)
+    return f"{banner}<h1>Welcome, {app.session.user['fullname']}!</h1>"
+```
+
+### 5. Mounting ASGI/WSGI Apps & Fallback Chaining
+
+```python
+from flask import Flask
+from oxi.static import static_app
+
+flask_app = Flask(__name__)
+
+@flask_app.route("/")
+def flask_home():
+    return "Hello from mounted Flask!"
+
+app.mount(flask_app, "/flask")  # Mounts WSGI or ASGI apps seamlessly
+app.set_next(static_app)        # Fallback to static/CGI serving in pure-Python mode
+```
+
+📖 Dive deeper in the docs:
+[OxiApp Guide](https://oxi.readthedocs.io/en/latest/oxiapp.html) ·
+[WebSockets & SSE](https://oxi.readthedocs.io/en/latest/realtime.html) ·
+[Forms, Sessions & Auth](https://oxi.readthedocs.io/en/latest/forms_sessions.html) ·
+[API Reference](https://oxi.readthedocs.io/en/latest/api.html)
+
+---
 
 > **CGI & PHP (Out of the box)**
 >

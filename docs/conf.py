@@ -12,6 +12,14 @@ try:
 except ImportError:
     release = '1.4.11'
 
-extensions = ['myst_parser', 'sphinx.ext.autodoc', 'sphinx_autodoc_typehints']
+extensions = [
+    'myst_parser',
+    'sphinx.ext.autodoc',
+    'sphinx.ext.napoleon',
+    'sphinx_autodoc_typehints',
+]
+napoleon_google_docstring = True
+napoleon_numpy_docstring = True
+autodoc_member_order = 'bysource'
 html_theme = 'furo'
 exclude_patterns = ['_build', '.venv']

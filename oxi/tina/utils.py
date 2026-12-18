@@ -98,9 +98,26 @@ class FormElement:
         return response
 
 class SmartDict(dict):
-    """SmartDict class with attributes equating dict keys"""
+    """Dictionary subclass that also exposes keys as attributes.
+
+    Used throughout ``TinApp`` and ``OxiApp`` for session data
+    (``app.session``), flash notifications, and internal route metadata,
+    allowing both ``d["key"]`` and ``d.key`` access patterns.
+
+    Example:
+        .. code-block:: python
+
+            data = SmartDict(user="alice", role="admin")
+            assert data.user == data["user"] == "alice"
+    """
 
     def __init__(self, d: dict = None, **kw):
+        """Initialize a ``SmartDict`` from an optional mapping and keyword arguments.
+
+        Args:
+            d (dict | None): Optional initial mapping.
+            **kw: Additional key-value pairs to populate.
+        """
         super().__init__(d or {}, **kw)
 
     def __getattr__(self, attr):

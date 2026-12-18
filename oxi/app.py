@@ -30,10 +30,40 @@ except ImportError:
     from server import get_styled_date
 
 class OxiApp(TinApp):
-    """
-    Main App class of Oxi framework
+    """High-level ASGI web application class of the Oxi framework.
+
+    ``OxiApp`` extends :class:`~oxi.tina.tinapp.TinApp` with full ASGI Lifespan
+    hook management (:meth:`on_startup`, :meth:`on_shutdown`), styled HTML error
+    responses (:meth:`error`), automatic sub-route discovery when mounting
+    nested ``OxiApp`` or Flask applications (:meth:`mount`), and OxiServer
+    configuration metadata.
+
+    Because ``OxiApp`` inherits directly from ``TinApp``, all HTTP routing
+    decorators (``@app.get``, ``@app.post``, ``@app.put``, ``@app.patch``,
+    ``@app.delete``, ``@app.head``, ``@app.route``), real-time decorators
+    (``@app.websocket``, ``@app.sse``), request-scoped ``form``/``forms``,
+    SQLite-backed ``session`` storage, cookies, flash messages, and
+    ``@app.login_required`` are available directly on every ``OxiApp`` instance.
+
+    Attributes:
+        config (dict): Server and application configuration loaded from
+            ``oxi.__about__.__config__``.
+        version (str): Oxi package version string.
+        name (str): Human-readable application name.
+        private_state (dict | None): Application-scoped state dictionary
+            optionally shared with the ASGI lifespan ``state``.
     """
     def __init__(self, name:str|None=None,  *args , **kw):
+        """Initialize an ``OxiApp`` instance.
+
+        Args:
+            name (str | None): Optional display name for the application.
+                Defaults to the class name (``"OxiApp"``).
+            *args: Positional arguments forwarded to :class:`~oxi.tina.tinapp.TinApp`.
+            **kw: Keyword arguments forwarded to :class:`~oxi.tina.tinapp.TinApp`.
+                An optional ``state`` dictionary may also be passed to seed
+                ``self.private_state``.
+        """
         super(OxiApp, self).__init__(*args, **kw)
         self.config = CONFIG
         self.version = __version__
@@ -45,11 +75,18 @@ class OxiApp(TinApp):
         self._shutdown_funcs = []
 
     async def __call__(self, scope, receive, send):
-        """
-        ASGI callable interface for the OxiApp class.
-        This method handles incoming ASGI requests and manages the application lifecycle events.
-        It processes 'lifespan' messages for startup and shutdown events, and delegates other requests
-        to the parent class's __call__ method.
+        """ASGI 3.0 callable interface with full Lifespan protocol support.
+
+        Handles ``lifespan.startup`` and ``lifespan.shutdown`` events by
+        executing all hooks registered via :meth:`on_startup` and
+        :meth:`on_shutdown` (supporting both synchronous and ``async`` hooks)
+        and reporting completion or failure back to the server. All HTTP and
+        WebSocket connections are delegated to :meth:`TinApp.__call__`.
+
+        Args:
+            scope (dict): ASGI connection scope dictionary.
+            receive (Callable): ASGI receive coroutine.
+            send (Callable): ASGI send coroutine.
         """
         if scope['type'] == 'lifespan':
             # print("Received 'lifespan' message")
@@ -95,10 +132,30 @@ class OxiApp(TinApp):
         else: 
             await super(OxiApp, self).__call__(scope, receive, send)
 
-    async def error(self, code, phrase, scope, _, send, msg:str=""):
+    async def error(self, code=404, phrase="Not Found", scope=None, _=None, send=None, msg: str = ""):
+        """Send a styled HTML error page for an HTTP error status.
+
+        Overrides :meth:`TinApp.error` to include client IP, HTTP method/path,
+        server timestamp, and an optional detailed ``msg``. When ``scope`` or
+        ``send`` are omitted inside a route handler, they fall back to the
+        active request's :attr:`scope` and :attr:`send`.
+
+        Args:
+            code (int): HTTP status code (e.g., ``403``, ``404``, ``500``).
+                Defaults to ``404``.
+            phrase (str): Short HTTP status phrase (e.g., ``"Not Found"``).
+                Defaults to ``"Not Found"``.
+            scope (dict | None): ASGI connection scope dictionary. Defaults to
+                the active request's :attr:`scope`.
+            _ (Any): Unused ASGI ``receive`` placeholder for compatibility.
+                Defaults to ``None``.
+            send (Callable | None): ASGI ``send`` coroutine. Defaults to the
+                active request's :attr:`send`.
+            msg (str): Optional human-readable error message displayed in the
+                page body. Defaults to ``""``.
         """
-        Error handler for the OxiApp class. This method generates an HTML error page and sends it as a response.
-        """
+        rscope = scope or self.scope or {}
+        rsend = send or self.send
         html_error_payload = f"""
             <!DOCTYPE html>
             <html>
@@ -119,8 +176,8 @@ class OxiApp(TinApp):
                     <h1>{code} {phrase}</h1>
                     <p>{msg}</p>
                     <div class="details">
-                        <b>Client IP:</b> {to_bytes(scope.get('client', ['localhost', 0])[0]).decode('latin-1')}<br>
-                        <b>Request:</b> {scope.get('method', 'GET')} {scope.get('path', '/')} {scope.get('protocol', 'HTTP/1.1')}<br>
+                        <b>Client IP:</b> {to_bytes(rscope.get('client', ['localhost', 0])[0]).decode('latin-1')}<br>
+                        <b>Request:</b> {rscope.get('method', 'GET')} {rscope.get('path', '/')} {rscope.get('protocol', 'HTTP/1.1')}<br>
                         <b>Server Timestamp:</b> {get_styled_date()}
                     </div>
                 </div>
@@ -132,20 +189,23 @@ class OxiApp(TinApp):
         html_bytes = to_bytes(html_error_payload)
         payload_length = len(html_bytes)
 
+        if not rsend:
+            return
+
         try:
             headers = [
                 (b'content-type', b'text/html; charset=utf-8'),
                 (b'content-length', to_bytes(payload_length))
                 ]
             # 1. Send the ASGI response start event (Headers)
-            await send({
+            await rsend({
                 'type': 'http.response.start',
                 'status': code,
                 'headers': headers
             })
             
             # 2. Send the ASGI response body event
-            await send({
+            await rsend({
                 'type': 'http.response.body',
                 'body': html_bytes,
                 'more_body': False
@@ -156,19 +216,53 @@ class OxiApp(TinApp):
                 # Fail silently if the socket pipe was dropped by the client browser
 
     def on_startup(self, func):
-        """Adds startup logic contained in 'func'"""
+        """Register a hook to run during the ASGI ``lifespan.startup`` phase.
+
+        Accepts either an ``async def`` coroutine function or a regular
+        synchronous function. Startup hooks run in registration order before
+        OxiServer starts accepting network connections; if any hook raises an
+        exception, OxiApp sends ``lifespan.startup.failed`` and the server
+        aborts startup cleanly.
+
+        Args:
+            func (Callable): Zero-argument startup callable.
+
+        Returns:
+            Callable: The original ``func`` unchanged (decorator-friendly).
+        """
         self._startup_funcs.append(func)
         return func
 
     def on_shutdown(self, func):
-        """Adds shutdown logic contained in 'func'"""
+        """Register a hook to run during the ASGI ``lifespan.shutdown`` phase.
+
+        Accepts either an ``async def`` coroutine function or a regular
+        synchronous function. Shutdown hooks run in registration order when
+        OxiServer shuts down (for example on ``Ctrl+C`` or ``SIGTERM``).
+
+        Args:
+            func (Callable): Zero-argument shutdown callable.
+
+        Returns:
+            Callable: The original ``func`` unchanged (decorator-friendly).
+        """
         self._shutdown_funcs.append(func)
         return func
 
     def mount(self, app: Callable, mounted_path: str, src_path: str = "/") -> None:
-        """
-        Adds an external ASGI app to the OxiApp instance at the specified mounted_path, 
-        allowing composition of multiple ASGI applications within a single OxiApp instance.
+        """Mount an external ASGI or WSGI application under ``mounted_path``.
+
+        Extends :meth:`TinApp.mount`: in addition to mounting ``src_path`` at
+        ``mounted_path``, when ``src_path == "/"`` it automatically inspects
+        mounted ``OxiApp``/``TinApp`` instances (via ``app.routes``) and Flask
+        applications (via ``app.url_map``) and registers their non-conflicting
+        secondary routes as well.
+
+        Args:
+            app (Callable): External ASGI or WSGI application (such as another
+                ``OxiApp``, FastAPI/Starlette, or Flask).
+            mounted_path (str): Path on this app where ``app`` is exposed.
+            src_path (str): Entry path inside ``app``. Defaults to ``"/"``.
         """
         super(OxiApp, self).mount(app, mounted_path, src_path)
         if src_path == "/":
@@ -191,6 +285,12 @@ class OxiApp(TinApp):
                 super(OxiApp, self).mount(app, mounted_path=path.replace('{','<').replace('}', '>'), src_path=path)
 
     def links_list(self):
+        """Render an HTML snippet listing clickable links to all registered HTTP routes.
+
+        Returns:
+            str: Concatenated ``<p><a href="...">...</a></p>`` elements for
+            every route in ``self.routes``.
+        """
         return "".join([f'<p><a href="{link}">{link}</a></p>' for link in (r.path for r in self.routes)])
     
 

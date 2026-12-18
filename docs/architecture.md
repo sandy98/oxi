@@ -68,5 +68,3 @@ Why this Architecture?
 Most Python web servers (like Uvicorn or Gunicorn) are single-language. They do everything in Python, which means they are bottlenecked by the GIL and Python's memory management.
 
 OxiServer is different. It delegates the "heavy lifting" (networking, static file I/O, process spawning) to a compiled language, and only uses Python for what it is best at: writing your application logic.
-
----

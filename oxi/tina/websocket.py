@@ -14,14 +14,49 @@ DISCONNECTED = 2
 RESPONSE = 3
 
 class WSDisconnection(Exception):
+    """Exception raised when a WebSocket client disconnects.
+
+    Attributes:
+        code (int): WebSocket close status code (RFC 6455, e.g., ``1000`` for
+            normal closure or ``1006`` for abnormal closure).
+        reason (str): Optional human-readable close reason string.
+    """
     def __init__(self, code: int = 1000, reason= None) -> None:
+        """Initialize a ``WSDisconnection`` exception.
+
+        Args:
+            code (int): WebSocket close code. Defaults to ``1000``.
+            reason (str | None): Optional close reason.
+        """
         self.code = code
         self.reason = reason or ""
 
 class WebSocket:
-    """Server side counterpart of the client WebSocket object"""
+    """Server-side ASGI WebSocket connection wrapper passed to ``@app.websocket`` handlers.
+
+    Manages ASGI WebSocket state transitions (``CONNECTING``, ``CONNECTED``,
+    ``DISCONNECTED``, ``RESPONSE``), automatic ping/pong heartbeats, and
+    high-level helpers for exchanging text, binary, and JSON frames.
+
+    Attributes:
+        name (str): Optional connection identifier (customizable by application code).
+        username (str): Optional username metadata (useful in chat/presence apps).
+        color (str): Optional UI color metadata.
+        client_state (int): Current state of the remote client connection.
+        application_state (int): Current state of the server side of the connection.
+    """
 
     def __init__(self, scope: dict, receive: typing.Callable, send: typing.Callable, *, heartbeat_rate = 6):
+        """Initialize a ``WebSocket`` connection from ASGI primitives.
+
+        Args:
+            scope (dict): ASGI scope dictionary with ``scope["type"] == "websocket"``.
+            receive (typing.Callable): ASGI receive coroutine.
+            send (typing.Callable): ASGI send coroutine.
+            heartbeat_rate (int): Number of ping frames sent per minute once
+                accepted (interval is ``60 // heartbeat_rate`` seconds).
+                Defaults to ``6`` (one ping every 10 seconds).
+        """
         assert scope.get("type") == "websocket"
         self.name = "WebSocket"
         self.color = ""
@@ -40,6 +75,11 @@ class WebSocket:
         self.application_state = CONNECTING
 
     async def start_heartbeat(self):
+        """Periodically send WebSocket ping frames while the connection remains open.
+
+        Started automatically as a background task when :meth:`accept` succeeds.
+        Closes the socket automatically if sending a ping fails.
+        """
         async def do_heartbeating(interval: int):
             while True:
                 try:
@@ -158,6 +198,16 @@ class WebSocket:
         # headers: typing.Iterable[tuple[bytes, bytes]] | None = None,
         headers = None,
     ) -> None:
+        """Complete the WebSocket handshake and start the background heartbeat task.
+
+        Waits for the initial ``websocket.connect`` ASGI event if not already
+        received, sends ``websocket.accept``, and schedules :meth:`start_heartbeat`.
+
+        Args:
+            subprotocol (str | None): Optional negotiated WebSocket subprotocol.
+            headers (Iterable[tuple[bytes, bytes]] | None): Optional extra
+                response headers to include in the handshake.
+        """
         headers = headers or []
 
         if self.client_state == CONNECTING:
@@ -181,6 +231,18 @@ class WebSocket:
             raise WSDisconnection(message.get("code", 1000), message.get("reason", ''))
 
     async def receive_text(self) -> str:
+        """Receive the next UTF-8 text message from the client.
+
+        Returns an empty string ``""`` when a control frame (``ping``/``pong``)
+        is received so caller loops can safely ``continue``.
+
+        Returns:
+            str: Text payload sent by the client, or ``""`` for ping/pong frames.
+
+        Raises:
+            RuntimeError: If :meth:`accept` has not been called yet.
+            WSDisconnection: If the client disconnected.
+        """
         if self.application_state != CONNECTED:
             raise RuntimeError(
                 'WebSocket is not connected. Need to call "accept" first.'
@@ -195,6 +257,15 @@ class WebSocket:
         return typing.cast(str, message.get("text"))
 
     async def receive_bytes(self) -> bytes:
+        """Receive the next binary frame from the client.
+
+        Returns:
+            bytes: Binary payload sent by the client, or ``b""`` for ping/pong frames.
+
+        Raises:
+            RuntimeError: If :meth:`accept` has not been called yet.
+            WSDisconnection: If the client disconnected.
+        """
         if self.application_state != CONNECTED:
             raise RuntimeError(
                 'WebSocket is not connected. Need to call "accept" first.'
@@ -207,6 +278,20 @@ class WebSocket:
         return typing.cast(bytes, message.get("bytes"))
 
     async def receive_json(self, mode: str = "text") -> typing.Any:
+        """Receive and decode a JSON message from the client.
+
+        Args:
+            mode (str): Expected frame mode, either ``"text"`` or ``"binary"``.
+                Defaults to ``"text"``.
+
+        Returns:
+            Any: Deserialized JSON object, ``{}`` on ping/pong frames, or ``""``
+            if the payload is not valid JSON.
+
+        Raises:
+            RuntimeError: If ``mode`` is invalid or :meth:`accept` was not called.
+            WSDisconnection: If the client disconnected.
+        """
         if mode not in {"text", "binary"}:
             raise RuntimeError('The "mode" argument should be "text" or "binary".')
         if self.application_state != CONNECTED:
@@ -236,12 +321,32 @@ class WebSocket:
         return jsontxt
 
     async def send_text(self, data: str) -> None:
+        """Send a UTF-8 text frame to the client.
+
+        Args:
+            data (str): Text message to transmit.
+        """
         await self.send({"type": "websocket.send", "text": data})
 
     async def send_bytes(self, data: bytes) -> None:
+        """Send a binary frame to the client.
+
+        Args:
+            data (bytes): Raw binary payload to transmit.
+        """
         await self.send({"type": "websocket.send", "bytes": data})
 
     async def send_json(self, data: typing.Any, mode: str = "text") -> None:
+        """Serialize ``data`` to compact UTF-8 JSON and send it to the client.
+
+        Args:
+            data (Any): JSON-serializable Python object.
+            mode (str): Frame mode, ``"text"`` or ``"binary"``.
+                Defaults to ``"text"``.
+
+        Raises:
+            RuntimeError: If ``mode`` is neither ``"text"`` nor ``"binary"``.
+        """
         if mode not in {"text", "binary"}:
             raise RuntimeError('The "mode" argument should be "text" or "binary".')
         text = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
@@ -251,6 +356,7 @@ class WebSocket:
             await self.send({"type": "websocket.send", "bytes": text.encode("utf_8")})
 
     async def send_ping(self):
+        """Send a WebSocket ``ping`` control frame with a unique payload and record its timestamp."""
         # await asyncio.sleep(0.1)
         if not self._pings_sent:
             print("\nStarting hearbeat.")
@@ -271,6 +377,11 @@ class WebSocket:
             await self.close()
     
     async def send_pong(self, message):
+        """Reply to a client ``ping`` frame with a matching ``pong`` frame.
+
+        Args:
+            message (dict): Incoming ``websocket.ping`` ASGI event dictionary.
+        """
         if hasattr(message, 'get'):
             payload = message.get('bytes', b'')
         else:
@@ -279,6 +390,13 @@ class WebSocket:
 
     # async def close(self, code: int = 1000, reason: str | None = None) -> None:
     async def close(self, code: int = 1000, reason= None) -> None:
+        """Close the WebSocket connection cleanly.
+
+        Args:
+            code (int): RFC 6455 close status code. Defaults to ``1000``
+                (Normal Closure).
+            reason (str | None): Optional human-readable close reason.
+        """
         await self.send(
             {"type": "websocket.close", "code": code, "reason": reason or ""}
         )
@@ -286,4 +404,5 @@ class WebSocket:
 
     @property
     def closed(self):
+        """bool: ``True`` if either the server or client side of the socket is disconnected."""
         return self.application_state == DISCONNECTED or self.client_state == DISCONNECTED

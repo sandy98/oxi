@@ -1,3 +1,5 @@
+# Quickstart
+
 ## 1. Installation
 
 OxiServer is distributed as a standard Python package. It is highly recommended to install it inside a virtual environment.
@@ -91,5 +93,9 @@ oxiserver app:app --julia
 
 *   Read the {doc}`Architecture Guide <architecture>` to understand how the C++ and Python engines communicate.
     
-*   Learn how to use the {doc}`OxiApp Framework <oxiapp>` for routing http/websocket/sse requests, session handling, lifespan hooks, and mounting ASGI/WSGI apps, among a ton of out of the box built-in goodies.
+*   Learn how to use the {doc}`OxiApp Framework <oxiapp>` for HTTP routing, path parameters, lifespan hooks, and mounting ASGI/WSGI apps.
+
+*   Build interactive endpoints with {doc}`Real-Time: WebSockets & SSE <realtime>`.
+
+*   Work with forms, file uploads, SQLite sessions, cookies, flash messages, and `@app.login_required` in {doc}`Forms, Sessions, Cookies & Auth <forms_sessions>`.
 
