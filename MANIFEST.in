@@ -1,5 +1,6 @@
 include pyproject.toml
 include README.md
+include CHANGELOG.md
 include LICENSE
 include oxi/server.stub
 include oxi/server
@@ -22,4 +23,5 @@ global-exclude *.webp
 # Force re-include the critical build files
 include pyproject.toml
 include README.md
+include CHANGELOG.md
 include LICENSE

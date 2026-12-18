@@ -39,3 +39,10 @@ forms_sessions
 
 api
 ```
+
+```{toctree}
+:maxdepth: 2
+:caption: Project History
+
+changelog
+```
