@@ -22,6 +22,13 @@ uvloop = [
     "uvloop>=0.17.0"
 ]
 
+[project.urls]
+Homepage = "https://github.com/sandy98/oxi"
+Repository = "https://github.com/sandy98/oxi"
+Documentation = "https://oxi.readthedocs.io/"
+Changelog = "https://github.com/sandy98/oxi/blob/main/CHANGELOG.md"
+Issues = "https://github.com/sandy98/oxi/issues"
+
 [project.scripts]
 oxiserver = "oxi.__main__:main"
 oxibuild = "oxi.build_binary:main"

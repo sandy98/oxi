@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.6.09] - 2026-12-18 — PyPI Project Links Metadata
+
+### Added
+- **PyPI project URLs (`pyproject.toml`)**: Added `[project.urls]` metadata (`Homepage`, `Repository`, `Documentation`, `Changelog`, and `Issues`) so repository, docs, changelog, and issue tracker links appear in the PyPI project sidebar.
+
+---
+
 ## [1.6.08] - 2026-12-18 — Changelog, Packaging & Release Workflow
 
 ### Added
