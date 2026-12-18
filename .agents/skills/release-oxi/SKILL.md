@@ -23,8 +23,9 @@ Follow these steps in order whenever releasing a new version of `oxi`.
 1. **Review pending changes**
    - Run `git status` and `git diff --stat` (and `git diff` as needed) to understand all modifications since the last release and verify no temporary or ignored files will be committed unintentionally.
 
-2. **Bump the version in `oxi/_version.py`**
+2. **Bump the version in `oxi/_version.py` and `README.md`**
    - Read `oxi/_version.py` and increment the patch component by `+1`, preserving two-digit zero-padding (e.g., `1.6.07` -> `1.6.08`, `1.6.09` -> `1.6.10`), unless the user explicitly requested a minor or major bump.
+   - Update the `Current version: <strong>X.Y.ZZ</strong>` line near the top of `README.md` to match the new version.
    - Verify the resolved version with:
      ```bash
      ./showversion.sh

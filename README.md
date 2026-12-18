@@ -2,6 +2,24 @@
   <img src="https://raw.githubusercontent.com/sandy98/oxi/main/oxi/apps/static/img/oxi_1_rounded.jpg" alt="Oxi Logo" width="125px" />
 </p>
 
+<p align="center">
+  Current version: <strong>1.6.11</strong>
+</p>
+
+<p align="center">
+  <a href="https://pypi.org/project/oxi/" target="_blank" rel="nofollow">
+    <img alt="PyPI - Version" src="https://img.shields.io/pypi/v/oxi?color=%230cc000&label=oxi" />
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://pepy.tech/projects/oxi" target="_blank" rel="nofollow">
+    <img alt="PyPI Downloads" src="https://static.pepy.tech/personalized-badge/oxi?period=total&units=international_system&left_color=black&right_color=blue&left_text=Downloads" />
+  </a>
+  &nbsp;&nbsp;
+  <a href="https://oxi.readthedocs.io/en/latest/?badge=latest" target="_blank" rel="nofollow">
+    <img alt="Documentation Status" src="https://readthedocs.org/projects/oxi/badge/?version=latest" />
+  </a>
+</p>
+
 ## 🌍 Oxi: The evolution of the web
 
 ### 🚀 OxiServer: The Polyglot Python Web Engine

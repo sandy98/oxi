@@ -6,7 +6,7 @@ Whenever you finish a meaningful code or documentation modification in this repo
 
 1. **Offer to run the release workflow** (do not push to GitHub or upload to PyPI without confirmation unless the user explicitly asked to release/publish in their request).
 2. When the user confirms—or explicitly asks to **release**, **publish**, or **bump & release**—follow the `release-oxi` skill (`.agents/skills/release-oxi/SKILL.md`):
-   - Increment the patch version by `+1` in `oxi/_version.py` (preserving two-digit zero-padding, e.g. `1.6.07` -> `1.6.08`).
+   - Increment the patch version by `+1` in `oxi/_version.py` (preserving two-digit zero-padding, e.g. `1.6.07` -> `1.6.08`) and sync `Current version` in `README.md`.
    - Prepend a dated Keep a Changelog entry to `CHANGELOG.md` describing the changes made.
    - Sync with GitHub via `./update_git.sh`.
    - Build and upload to PyPI via `./setup.sh`.

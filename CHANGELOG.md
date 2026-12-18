@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.6.11] - 2026-12-18 — README Version Header & Badges
+
+### Added
+- **README version & status badges (`README.md`)**: Added the `Current version` display along with PyPI version, Pepy total downloads, and Read the Docs status badges under the project header.
+
+### Changed
+- **Release workflow (`.agents/skills/release-oxi/SKILL.md`, `AGENTS.md`)**: Updated the release checklist to keep `Current version` in `README.md` synchronized with `oxi/_version.py` on every release.
+
+---
+
 ## [1.6.10] - 2026-12-18 — Rename `oxi/app.py` to `oxi/oxiapp.py` & Fix `sys.path` Priority
 
 ### Added
