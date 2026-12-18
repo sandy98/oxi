@@ -4,18 +4,14 @@ from pathlib import Path
 from inspect import iscoroutinefunction
 
 filepath = Path(__file__)
-# print(str(filepath))
 parentpath = filepath.parent
-# print(str(parentpath))
 grandparentpath = parentpath.parent
-# print(str(grandparentpath))
-sys.path.insert(0, str(parentpath))
-sys.path.insert(0, str(grandparentpath))
-
-# from tina.tinapp import TinApp
+for _p in (str(parentpath), str(grandparentpath)):
+    if _p not in sys.path:
+        sys.path.append(_p)
 
 try:
-    # When imported as a package (e.g., `import oxi.app`)
+    # When imported as a package (e.g., `import oxi.oxiapp`)
     from .config import __config__ as CONFIG
     from ._version import __version__
     from .tina.tinapp import TinApp

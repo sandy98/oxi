@@ -56,7 +56,7 @@ def main():
 
     # 1. Main App
     write_file(target_dir / "app.py", f'''# app.py
-from oxi.app import OxiApp
+from oxi.oxiapp import OxiApp
 
 app = OxiApp("My Oxi App")
 
@@ -100,7 +100,7 @@ nav a { margin-right: 1rem; text-decoration: none; color: #2563eb; }
     # 4. Demo app (optional)
     if args.with_demo:
         write_file(target_dir / "apps" / "demo.py", '''# apps/demo.py
-from oxi.app import OxiApp
+from oxi.oxiapp import OxiApp
 
 app = OxiApp("Demo")
 

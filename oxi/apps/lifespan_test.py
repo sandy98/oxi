@@ -1,5 +1,5 @@
 # apps/lifespan_test.py
-from app import OxiApp
+from oxiapp import OxiApp
 
 visitors = 0
 

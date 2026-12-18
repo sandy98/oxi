@@ -984,7 +984,7 @@ class TinApp():
         """Send an HTML HTTP error response.
 
         Note:
-            :class:`oxi.app.OxiApp` overrides this method to render a styled
+            :class:`oxi.oxiapp.OxiApp` overrides this method to render a styled
             OxiServer error page with client IP, request info, and optional
             custom ``msg`` detail.
 
@@ -1548,7 +1548,7 @@ class TinApp():
         adapter.
 
         Note:
-            :meth:`oxi.app.OxiApp.mount` extends this method to also
+            :meth:`oxi.oxiapp.OxiApp.mount` extends this method to also
             automatically mount secondary routes discovered on mounted
             ``OxiApp`` or Flask applications when ``src_path == "/"``.
 

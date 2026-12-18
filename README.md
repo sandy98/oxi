@@ -43,7 +43,7 @@ All three engines:
 
 The standard installation gives you the complete OxiServer Python suite:
 
-- The **OxiApp** framework (`app.py`).
+- The **OxiApp** framework (`oxiapp.py`).
 - The **Python** ASGI/WSGI server (`server.py`).
 - The **Julia** ASGI/WSGI server (`server.jl`).
 - The **C++ source code** (`src/`, `Makefile`), ready to be compiled for maximum performance.
@@ -124,7 +124,7 @@ make
 
 ```python
 import json
-from oxi.app import OxiApp
+from oxi.oxiapp import OxiApp  # or: from oxi import OxiApp
 from oxi.tina.tinapp import TinAException
 
 app = OxiApp("My API")

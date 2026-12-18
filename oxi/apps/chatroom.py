@@ -12,7 +12,7 @@ sys.path.insert(0, str(appspath))
 sys.path.insert(0, str(oxipath))
 
 # from oxi import server
-from oxi.app import OxiApp
+from oxi.oxiapp import OxiApp
 from oxi.static import static_app
 from oxi.tina.websocket import WebSocket, CONNECTED
 # from tinaserver import TinaHandler, run_server, static_app, tina_port

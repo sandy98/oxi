@@ -7,7 +7,7 @@ This section contains the automatically generated API documentation for the Oxi 
 `OxiApp` inherits from `TinApp`. All inherited routing decorators, form parsers, session helpers, cookie helpers, and real-time decorators are listed below alongside `OxiApp`'s own lifespan and composition extensions.
 
 ```{eval-rst}
-.. autoclass:: oxi.app.OxiApp
+.. autoclass:: oxi.oxiapp.OxiApp
    :members:
    :inherited-members:
    :show-inheritance:

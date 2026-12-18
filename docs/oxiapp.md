@@ -11,7 +11,7 @@ Because `OxiApp` inherits from `TinApp` (`oxi.tina.tinapp.TinApp`), every routin
 Instantiate `OxiApp` with an optional human-readable name (and an optional initial `state` dictionary):
 
 ```python
-from oxi.app import OxiApp
+from oxi.oxiapp import OxiApp
 
 app = OxiApp("My Awesome App")
 
@@ -53,7 +53,7 @@ Every HTTP routing decorator also accepts:
 
 ```python
 import json
-from oxi.app import OxiApp
+from oxi.oxiapp import OxiApp
 from oxi.tina.tinapp import TinAException
 
 app = OxiApp("Books API")
@@ -232,7 +232,7 @@ Compose complex applications by mounting other ASGI or WSGI applications (such a
 
 ```python
 from flask import Flask
-from oxi.app import OxiApp
+from oxi.oxiapp import OxiApp
 
 app = OxiApp("Main App")
 
@@ -265,7 +265,7 @@ While `app.mount()` binds a sub-application to a specific URL prefix, `app.set_n
 A common pattern is chaining `oxi.static.static_app` so static assets and CGI/PHP scripts are served even when running exclusively on the pure Python engine:
 
 ```python
-from oxi.app import OxiApp
+from oxi.oxiapp import OxiApp
 from oxi.static import static_app
 
 app = OxiApp("Oxi Demo App")

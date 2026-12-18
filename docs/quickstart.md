@@ -43,7 +43,7 @@ cd my_app
 The generated `app.py` is a standard ASGI application:
 
 ```python
-from oxi.app import OxiApp
+from oxi.oxiapp import OxiApp
 
 app = OxiApp("My Oxi App")
 

@@ -58,8 +58,10 @@ except ImportError:
     uvloop_available = False
     # print(f"{CYAN}[Python Worker]{RESET} Uvloop not available.")
 
-sys.path.insert(0, str(parentpath))
-sys.path.insert(0, str(grandparentpath))
+if str(grandparentpath) not in sys.path:
+    sys.path.insert(0, str(grandparentpath))
+if str(parentpath) not in sys.path:
+    sys.path.append(str(parentpath))
 
 __package__ = "oxi"
 
@@ -351,10 +353,12 @@ def load_application_target(target_str):
     if target_str == "none" or len(target_str) == 0:
         return None
     try:
-        # 🚀 Ensure CWD is in sys.path (in case called without __main__)
+        # 🚀 Ensure CWD is always first in sys.path so user modules (e.g. app.py)
+        # take priority over internal oxi package modules.
         cwd = os.getcwd()
-        if cwd not in sys.path:
-            sys.path.insert(0, cwd)
+        if cwd in sys.path:
+            sys.path.remove(cwd)
+        sys.path.insert(0, cwd)
         
         module_name, app_name = target_str.split(":")
         module = importlib.import_module(module_name)

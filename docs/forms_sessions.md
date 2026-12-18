@@ -51,7 +51,7 @@ For query strings, `application/x-www-form-urlencoded`, and `application/json`, 
 
 ```python
 import json
-from oxi.app import OxiApp
+from oxi.oxiapp import OxiApp
 
 app = OxiApp("Form Demo")
 
@@ -85,7 +85,7 @@ When a client submits a `multipart/form-data` form (such as an HTML form with `<
 
 ```python
 import os
-from oxi.app import OxiApp
+from oxi.oxiapp import OxiApp
 from oxi.utils import safe_filename
 
 app = OxiApp("Uploader")
@@ -199,7 +199,7 @@ async def profile():
 Protect routes with the built-in `@app.login_required` decorator. It verifies that `app.session.user` is present and contains `"fullname"` plus either `"username"` or `"email"`. Unauthenticated visitors automatically receive a warning flash message and a `303` redirect to `redirect_to`:
 
 ```python
-from oxi.app import OxiApp
+from oxi.oxiapp import OxiApp
 
 app = OxiApp("Auth Demo")
 
@@ -240,7 +240,7 @@ async def logout():
 `OxiApp` includes a zero-dependency, Jinja-like template engine in `oxi.tina.template` supporting variable interpolation (`{{ var }}`), attribute/index lookup (`{{ user.name }}`), conditionals (`{% if %} ... {% elif %} ... {% else %} ... {% endif %}`), loops (`{% for item in items %} ... {% endfor %}`), file includes (`{#include partial.html #}`), comments (`{# ... #}`), and built-in pipe filters (`title`, `capitalize`, `upper`, `lower`, `toJson`):
 
 ```python
-from oxi.app import OxiApp
+from oxi.oxiapp import OxiApp
 from oxi.tina.template import render_template
 
 app = OxiApp("Templating Demo")

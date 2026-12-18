@@ -12,7 +12,7 @@ Decorate an `async def` coroutine with `@app.websocket(path)` to register a WebS
 
 ```python
 from datetime import datetime
-from oxi.app import OxiApp
+from oxi.oxiapp import OxiApp
 from oxi.tina.websocket import WebSocket, WSDisconnection
 
 app = OxiApp("Echo Service")
@@ -57,7 +57,7 @@ Because `WebSocket` automatically responds to `ping`/`pong` control frames insid
 Every `WebSocket` instance includes convenient metadata attributes (`ws.name`, `ws.username`, `ws.color`) that make chat and presence systems clean to write:
 
 ```python
-from oxi.app import OxiApp
+from oxi.oxiapp import OxiApp
 from oxi.tina.websocket import WebSocket, WSDisconnection, CONNECTED
 
 app = OxiApp("Chatroom")
@@ -129,7 +129,7 @@ For server-to-client push streams (live clocks, progress bars, stock tickers, ac
 ```python
 import asyncio
 import time
-from oxi.app import OxiApp
+from oxi.oxiapp import OxiApp
 
 app = OxiApp("Live Clock")
 

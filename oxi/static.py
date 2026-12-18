@@ -31,9 +31,9 @@ if Path(options_virtual_env_path).is_dir() and  not options_virtual_env_path in 
 elif Path(examples_virtual_env_path).is_dir() and not examples_virtual_env_path in sys.path and not Path(options_virtual_env_path).is_dir():
     sys.path.insert(0, options_virtual_env_path)
 if not str(parentpath) in sys.path:
-    sys.path.insert(0, str(parentpath))
-if not str(grandparentpath )in sys.path:
-    sys.path.insert(0, str(grandparentpath))
+    sys.path.append(str(parentpath))
+if not str(grandparentpath) in sys.path:
+    sys.path.append(str(grandparentpath))
 
 try:
     from server import get_styled_date, log_msg

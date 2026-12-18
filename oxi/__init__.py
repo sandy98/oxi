@@ -1,11 +1,19 @@
 # -*- coding: utf-8 -*-
 
+import sys as _sys
+
 if __name__ == "__main__" and not __package__:
     __package__ = "oxi"
 
 from ._version import __version__
 from .config import __config__
-from . import config, server, static, app, utils, tina, apps
+from . import config, server, static, oxiapp, utils, tina, apps
+from .oxiapp import OxiApp
+
+# Backwards-compatible namespace alias for `from oxi.app import OxiApp`
+# without keeping an `oxi/app.py` file on disk that could collide with user `app.py`.
+app = oxiapp
+_sys.modules.setdefault("oxi.app", oxiapp)
 
 __author__ = "Domingo E. Savoretti"
 __email__ = "esavoretti@gmail.com"
@@ -17,15 +25,15 @@ __oxi_port__ = 8086
 __oxi_host__ = "0.0.0.0"
 
 __all__ = [
-    "__version__", 
-    "__config__", 
+    "__version__",
+    "__config__",
+    "OxiApp",
     "config",
-    "tina", 
-    "server", 
-    "static", 
-    "app", 
-    "utils", 
-    "apps"
+    "tina",
+    "server",
+    "static",
+    "oxiapp",
+    "app",
+    "utils",
+    "apps",
 ]
-
-# print(f"This is all Oxi has to offer: {__all__}")
