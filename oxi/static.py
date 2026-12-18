@@ -63,30 +63,21 @@ if not (basedir in sys.path):
 
 def load_config():
     """
-    Reads the config.json file and transforms it into a global dictionary.
-    If the file does not exist, it provides a secure default environment.
+    Loads OxiServer defaults merged with ``config.json`` in the current
+    working directory.
     """
-    ruta_config = os.path.join(os.getcwd(), "config.json")
-    
-    # Valores por defecto idénticos a tu especificación JSON
-    from _version import __version__ as pyversion
-    from config import __config__ as default_config
-    default_config["version"] = pyversion  # Aseguramos que la versión sea un string
+    try:
+        from .config import load_config as _load_base_config
+    except ImportError:
+        from config import load_config as _load_base_config
+    return _load_base_config()
 
-    if os.path.isfile(ruta_config):
-        try:
-            # JSON.parsefile abre el archivo y genera un Dict{String, Any} nativo
-            with open(ruta_config, 'r', encoding='utf-8') as fd:
-                config_data = json.load(fd)
-                config_data["version"] = pyversion  # Aseguramos que la versión sea un string
-                return config_data
-        except Exception as e:
-            print(f"⚠️ Error leyendo config.json, usando valores por defecto: {e}", file=sys.stderr, flush=True)
-            return default_config
-    else:
-        return default_config
+try:
+    from .config import CONFIG as _base_config
+except ImportError:
+    from config import CONFIG as _base_config
 
-CONFIG = load_config()
+CONFIG = _base_config.copy()
 
 staticdir = CONFIG.get("static_dir", "static")
 if not os.path.isdir(staticdir):

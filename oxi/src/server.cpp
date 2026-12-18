@@ -340,18 +340,24 @@ extern "C" void set_lifespan_fatal() {
 }
 
 void init_python_objs() {
-    CwdGuard* cwd_guard = new CwdGuard(); // Ensure CWD is restored on scope exit;
     std::filesystem::path exe_dir = get_executable_directory();
-    std::filesystem::current_path(exe_dir); // Change CWD to the executable's directory
     
     log_msg(CYAN, "[Python Worker]", RESET, " Initializing global asyncio loop...");
     
     PyGILState_STATE gstate = PyGILState_Ensure();
 
+    // Add exe_dir to sys.path without changing CWD so config.py reads CWD/config.json
+    PyObject* py_sys_path = PySys_GetObject("path"); // borrowed reference
+    if (py_sys_path && PyList_Check(py_sys_path)) {
+        PyObject* py_exe_dir = PyUnicode_FromString(exe_dir.string().c_str());
+        if (py_exe_dir) {
+            PyList_Insert(py_sys_path, 0, py_exe_dir);
+            Py_DECREF(py_exe_dir);
+        }
+    }
+
     PyRun_SimpleString(
         "import asyncio\n"
-        "import sys\n"
-        "sys.path.insert(0, '.')\n"
         "import server\n" 
         "global_loop = asyncio.new_event_loop()\n"
         "asyncio.set_event_loop(global_loop)\n"
@@ -440,9 +446,6 @@ void init_python_objs() {
             VERSION = PyUnicode_AsUTF8AndSize(py_server_version, &size);
             log_msg(CYAN, "[Python Worker]", RESET, " Server global VERSION successfully cached in C++: ", VERSION);
         }
-
-//      std::filesystem::current_path(cwd_guard.original_path); // Restore CWD after Python initialization
-        delete cwd_guard; // Explicitly delete to restore CWD before proceeding
 
         if (has_application_target) {
             log_msg(CYAN, "[Python Worker]", RESET, " Preloading application target: ", app_target_string,  "...");

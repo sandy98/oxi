@@ -64,13 +64,18 @@ sys.path.insert(0, str(grandparentpath))
 __package__ = "oxi"
 
 try:
-    from _version import __version__ as version
-    from config import __config__ as config
-    from utils import to_bytes #, bytes_to_human_readable
-except Exception as exc:
-    excname = exc.__class__.__name__
-    print(f"{excname} exception: {exc}")
-    raise
+    from ._version import __version__ as version
+    from .config import __config__ as config
+    from .utils import to_bytes #, bytes_to_human_readable
+except ImportError:
+    try:
+        from _version import __version__ as version
+        from config import __config__ as config
+        from utils import to_bytes #, bytes_to_human_readable
+    except Exception as exc:
+        excname = exc.__class__.__name__
+        print(f"{excname} exception: {exc}")
+        raise
 
 VERSION = version
 CONFIG = config

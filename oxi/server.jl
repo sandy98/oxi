@@ -183,9 +183,9 @@ function load_config()
         try
             # JSON.parsefile abre el archivo y genera un Dict{String, Any} nativo
             config_data = JSON.parsefile(ruta_config)
-            config_data["version"] = string(oxiversion)  # Aseguramos que la versión sea un string
-            # println("Se cargó correctamente la configuración de archivo con la versión: $tempversion")
-            return config_data
+            merged = merge(default_config, config_data)
+            merged["version"] = string(oxiversion)  # Aseguramos que la versión sea un string
+            return merged
         catch e
             println(stderr, "⚠️ Error leyendo config.json, usando valores por defecto: $e")
             return default_config
