@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-__version__ = "1.6.01"
+__version__ = "1.6.03"
 __config__ = {
     "allow_cgi": True,
     "allow_dirlisting": True,

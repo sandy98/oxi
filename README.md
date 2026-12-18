@@ -67,7 +67,11 @@ oxibuild clean
 ```
 🚀 Upon install, you can get an immediate feel of what Oxi can do, both the server and the app part, by running:
 ```bash
+# Default port (8086)
 rundemo
+
+# Or specify a custom port
+rundemo -p 9000      # or: rundemo --port 9000  /  rundemo 9000
 ```
 
 🚀 Or, you can scaffold a new ASGI by running:

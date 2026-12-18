@@ -24,10 +24,14 @@ pip install "oxi[uvloop]"
 The fastest way to see what OxiServer can do is to run the built-in demo. This command creates an isolated temporary workspace, launches a fully functional application (with ASGI routing, CGI, and static files), and cleans up after you stop it.
 
 ```bash
+# Run on the default port (8086)
 rundemo
+
+# Or choose a custom port
+rundemo -p 9000      # equivalent to: rundemo --port 9000  or  rundemo 9000
 ```
 
-Open your browser and navigate to http://localhost:8086. Press Ctrl+C in your terminal to stop the server.
+Open your browser and navigate to `http://localhost:8086` (or the custom port you specified). Press Ctrl+C in your terminal to stop the server.
 
 ## 3. Create your own project.
 
