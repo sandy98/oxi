@@ -69,8 +69,8 @@ def load_config():
     ruta_config = os.path.join(os.getcwd(), "config.json")
     
     # Valores por defecto idénticos a tu especificación JSON
-    from __about__ import __version__ as pyversion
-    from __about__ import __config__ as default_config
+    from _version import __version__ as pyversion
+    from config import __config__ as default_config
     default_config["version"] = pyversion  # Aseguramos que la versión sea un string
 
     if os.path.isfile(ruta_config):

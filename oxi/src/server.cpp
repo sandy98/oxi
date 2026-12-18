@@ -1836,24 +1836,26 @@ std::filesystem::path get_executable_dir() {
 }
 
 std::string get_py_version() {
-    // 1. Try current directory first (for dev mode)
-    std::ifstream file("__about__.py");
-    
-    // 2. If not found, try the executable's directory
-    if (!file.is_open()) {
-        fs::path exe_dir = get_executable_dir();
-        file.open(exe_dir / "__about__.py");
-    }
-    
-    if (!file.is_open()) return "";
+    fs::path exe_dir = get_executable_dir();
+    const std::vector<fs::path> candidates = {
+        "_version.py",
+        exe_dir / "_version.py",
+        "__about__.py",
+        exe_dir / "__about__.py"
+    };
 
-    std::string line;
     std::regex version_regex(R"(__version__\s*=\s*['"]([^'"]+)['"])");
     std::smatch match;
 
-    while (std::getline(file, line)) {
-        if (std::regex_search(line, match, version_regex)) {
-            return match[1].str();
+    for (const auto& candidate : candidates) {
+        std::ifstream file(candidate);
+        if (!file.is_open()) continue;
+
+        std::string line;
+        while (std::getline(file, line)) {
+            if (std::regex_search(line, match, version_regex)) {
+                return match[1].str();
+            }
         }
     }
     return "";

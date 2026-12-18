@@ -3,8 +3,9 @@
 if __name__ == "__main__" and not __package__:
     __package__ = "oxi"
 
-from .__about__ import __version__, __config__
-from . import server, static, app, utils, tina, apps
+from ._version import __version__
+from .config import __config__
+from . import config, server, static, app, utils, tina, apps
 
 __author__ = "Domingo E. Savoretti"
 __email__ = "esavoretti@gmail.com"
@@ -18,6 +19,7 @@ __oxi_host__ = "0.0.0.0"
 __all__ = [
     "__version__", 
     "__config__", 
+    "config",
     "tina", 
     "server", 
     "static", 

@@ -64,8 +64,8 @@ sys.path.insert(0, str(grandparentpath))
 __package__ = "oxi"
 
 try:
-    from __about__ import __version__ as version
-    from __about__ import __config__ as config
+    from _version import __version__ as version
+    from config import __config__ as config
     from utils import to_bytes #, bytes_to_human_readable
 except Exception as exc:
     excname = exc.__class__.__name__

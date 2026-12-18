@@ -76,9 +76,11 @@ async def about():
     return HTML_PREFIX + "<h1>About</h1><p>Built with OxiServer.</p>" + HTML_SUFFIX
 ''')
 
-    # 2. About (version metadata)
-    write_file(target_dir / "__about__.py", '''# __about__.py
+    # 2. Version & Configuration
+    write_file(target_dir / "_version.py", '''# _version.py
 __version__ = "0.1.0"
+''')
+    write_file(target_dir / "config.py", '''# config.py
 __config__ = {
     "static_dir": "static",
     "cgi_dir": "cgi-bin",

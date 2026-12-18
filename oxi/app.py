@@ -16,15 +16,15 @@ sys.path.insert(0, str(grandparentpath))
 
 try:
     # When imported as a package (e.g., `import oxi.app`)
-    from .__about__ import __config__ as CONFIG
-    from .__about__ import  __version__
+    from .config import __config__ as CONFIG
+    from ._version import __version__
     from .tina.tinapp import TinApp
     from .utils import to_bytes
     from .server import get_styled_date
 except ImportError:
     # When run as a script or dynamically loaded
-    from __about__ import __config__ as CONFIG
-    from __about__ import  __version__
+    from config import __config__ as CONFIG
+    from _version import __version__
     from tina.tinapp import TinApp
     from utils import to_bytes
     from server import get_styled_date
@@ -47,7 +47,7 @@ class OxiApp(TinApp):
 
     Attributes:
         config (dict): Server and application configuration loaded from
-            ``oxi.__about__.__config__``.
+            ``oxi.config.__config__``.
         version (str): Oxi package version string.
         name (str): Human-readable application name.
         private_state (dict | None): Application-scoped state dictionary

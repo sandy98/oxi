@@ -31,7 +31,7 @@ mp4parser = "oxi.tina.mp4parser:main"
 
 
 [tool.setuptools.dynamic]
-version = {attr = "oxi.__about__.__version__"}
+version = {attr = "oxi._version.__version__"}
 readme = {file = ["README.md"], content-type = "text/markdown"}
 
 [tool.setuptools.packages.find]

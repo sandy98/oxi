@@ -284,7 +284,7 @@ This hybrid approach means you get the raw network speed of C++ for static files
 
 ## 🛠️ Configuration
 
-Customize OxiServer in  `__about__.py`:
+Customize OxiServer defaults in `oxi/config.py` (or override per-project with a `config.json` in your working directory):
 
 ```python
 __config__ = {

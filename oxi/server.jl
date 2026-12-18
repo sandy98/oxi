@@ -1630,9 +1630,9 @@ function julia_main()::Cint
                 return 1
             end
         elseif arg == "-v" || arg == "--version"
-            # Read version from Python's __about__ if available
+            # Read version from Python's _version module if available
             try
-                oxipy = pyimport("__about__")
+                oxipy = pyimport("_version")
                 ver = pyconvert(String, oxipy.__version__)
                 println("OxiServer $ver (Julia ASGI/WSGI Engine)")
             catch

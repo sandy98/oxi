@@ -7,10 +7,10 @@ copyright = '2026, Domingo E. Savoretti'
 author = 'Domingo E. Savoretti'
 
 try:
-    from oxi.__about__ import __version__
+    from oxi._version import __version__
     release = __version__
 except ImportError:
-    release = '1.4.11'
+    release = '1.6.03'
 
 extensions = [
     'myst_parser',

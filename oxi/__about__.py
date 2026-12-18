@@ -1,14 +1,15 @@
 # -*- coding: utf-8 -*-
-__version__ = "1.6.03"
-__config__ = {
-    "allow_cgi": True,
-    "allow_dirlisting": True,
-    "cgi_dir": "cgi-bin",
-    "chunk_size": 8192,
-    "index_files": ["index.html", "index.htm", "index.php"],
-    "log_dir": "logs",
-    "static_dir": "static",
-    "template_dir": "templates",
-    "uploads_dir": "uploads",
-    "max_body_size": 104857600,
-}
+"""Backwards-compatibility shim for legacy imports from ``oxi.__about__``.
+
+New code should import ``__version__`` from :mod:`oxi._version` (or :mod:`oxi`)
+and ``__config__`` from :mod:`oxi.config` (or :mod:`oxi`).
+"""
+
+try:
+    from ._version import __version__
+    from .config import __config__
+except ImportError:
+    from _version import __version__
+    from config import __config__
+
+__all__ = ["__version__", "__config__"]
