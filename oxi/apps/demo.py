@@ -241,9 +241,9 @@ async def echo(ws:WebSocket):
         await asyncio.sleep(0.01)
 
 
-@app.get("/nada", content_type="text/plain")
+@app.get("/nada", content_type="text/html; charset=utf-8")
 async def nada():
-    return "Ex nihilo nihil fit."
+    return """<h1 style="text-align: center; font-family: Arial, sans-serif; color: steelblue;">Ex nihilo nihil fit.</h1>"""
 
 @app.get("/visitors", content_type="text/plain")
 async def get_visitors():

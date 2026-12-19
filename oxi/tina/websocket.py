@@ -1,27 +1,36 @@
-#-*- coding: utf_8  -*-
+# -*- coding: utf-8 -*-
 
-import typing, json, asyncio
-from time import time, strftime
+import asyncio
+import json
+import logging
+import typing
+from time import time
 from uuid import uuid4
+
 try:
     from tina import __version__ as tina_version
-except:
+except Exception:
     from __init__ import __version__ as tina_version
-       
+
+logger = logging.getLogger("oxi.websocket")
+logger.addHandler(logging.NullHandler())
+
 CONNECTING = 0
 CONNECTED = 1
 DISCONNECTED = 2
 RESPONSE = 3
 
+
 class WSDisconnection(Exception):
-    """Exception raised when a WebSocket client disconnects.
+    """Exception raised when a WebSocket client disconnects or the connection breaks.
 
     Attributes:
         code (int): WebSocket close status code (RFC 6455, e.g., ``1000`` for
             normal closure or ``1006`` for abnormal closure).
         reason (str): Optional human-readable close reason string.
     """
-    def __init__(self, code: int = 1000, reason= None) -> None:
+
+    def __init__(self, code: int = 1000, reason: typing.Optional[str] = None) -> None:
         """Initialize a ``WSDisconnection`` exception.
 
         Args:
@@ -31,12 +40,38 @@ class WSDisconnection(Exception):
         self.code = code
         self.reason = reason or ""
 
+
+def _server_supports_asgi_ping(scope: dict) -> bool:
+    """Return True when the ASGI server supports Oxi/TinA ``websocket.ping`` events.
+
+    Standard ASGI 3.0 servers (Uvicorn, Hypercorn, Daphne) handle WebSocket
+    ping/pong frames natively at the transport layer and reject non-standard
+    ``websocket.ping`` send events. OxiServer and TinA expose custom ping/pong
+    events via the ASGI ``send``/``receive`` channels.
+    """
+    if "_oxi_version" in scope:
+        return True
+    server_name = str(scope.get("server_name", ""))
+    if server_name.startswith(("OxiServer", "TinA")):
+        return True
+    extensions = scope.get("extensions")
+    if isinstance(extensions, dict) and "websocket.ping" in extensions:
+        return True
+    return False
+
+
 class WebSocket:
-    """Server-side ASGI WebSocket connection wrapper passed to ``@app.websocket`` handlers.
+    """Server-side ASGI 3.0 WebSocket connection wrapper passed to ``@app.websocket`` handlers.
 
     Manages ASGI WebSocket state transitions (``CONNECTING``, ``CONNECTED``,
-    ``DISCONNECTED``, ``RESPONSE``), automatic ping/pong heartbeats, and
-    high-level helpers for exchanging text, binary, and JSON frames.
+    ``DISCONNECTED``, ``RESPONSE``) and provides high-level helpers for
+    exchanging text, binary, and JSON frames across any compliant ASGI server
+    (OxiServer, Uvicorn, Hypercorn, Daphne).
+
+    Broken connections raise :class:`WSDisconnection`; all other application
+    or protocol exceptions propagate cleanly to the ASGI server. No output is
+    written to ``stdout``; optional diagnostics are emitted via the
+    ``oxi.websocket`` Python logger.
 
     Attributes:
         name (str): Optional connection identifier (customizable by application code).
@@ -46,16 +81,28 @@ class WebSocket:
         application_state (int): Current state of the server side of the connection.
     """
 
-    def __init__(self, scope: dict, receive: typing.Callable, send: typing.Callable, *, heartbeat_rate = 6):
+    def __init__(
+        self,
+        scope: dict,
+        receive: typing.Callable,
+        send: typing.Callable,
+        *,
+        heartbeat_rate: typing.Optional[int] = None,
+    ):
         """Initialize a ``WebSocket`` connection from ASGI primitives.
 
         Args:
             scope (dict): ASGI scope dictionary with ``scope["type"] == "websocket"``.
             receive (typing.Callable): ASGI receive coroutine.
             send (typing.Callable): ASGI send coroutine.
-            heartbeat_rate (int): Number of ping frames sent per minute once
-                accepted (interval is ``60 // heartbeat_rate`` seconds).
-                Defaults to ``6`` (one ping every 10 seconds).
+            heartbeat_rate (int | None): Number of app-level ``websocket.ping``
+                frames sent per minute once accepted (interval is
+                ``60 // heartbeat_rate`` seconds). When ``None`` (the default),
+                heartbeats are automatically enabled at ``6`` pings/minute on
+                servers supporting ``websocket.ping`` (OxiServer/TinA) and
+                disabled (``0``) on standard ASGI 3.0 servers such as Uvicorn
+                that handle ping/pong natively at the transport layer. Pass
+                ``0`` to disable app-level heartbeats explicitly.
         """
         assert scope.get("type") == "websocket"
         self.name = "WebSocket"
@@ -64,45 +111,44 @@ class WebSocket:
         self._scope = scope
         self._receive = receive
         self._send = send
-        self._heartbeat_rate  = heartbeat_rate
+        if heartbeat_rate is None:
+            self._heartbeat_rate = 6 if _server_supports_asgi_ping(scope) else 0
+        else:
+            self._heartbeat_rate = heartbeat_rate
         self._pings_sent = 0
-        self._ping_time = 0
-        self._pong_time = 0
-        self._pings = {}
-        self._pongs = {}
-        self._roundtrips = {}
+        self._ping_time = 0.0
+        self._pong_time = 0.0
+        self._pings: dict[str, float] = {}
+        self._pongs: dict[str, float] = {}
+        self._roundtrips: dict[str, float] = {}
         self._heartbeat_task: typing.Optional[asyncio.Task] = None
         self.client_state = CONNECTING
         self.application_state = CONNECTING
 
-    async def start_heartbeat(self):
+    async def start_heartbeat(self) -> None:
         """Periodically send WebSocket ping frames while the connection remains open.
 
-        Started automatically as a background task when :meth:`accept` succeeds.
-        Stops cleanly on task cancellation or disconnection, and closes the
-        socket if sending a ping fails.
+        Started automatically as a background task when :meth:`accept` succeeds
+        and ``heartbeat_rate > 0``. Exits silently on task cancellation or
+        connection closure.
         """
-        async def do_heartbeating(interval: int):
-            while True:
-                try:
-                    await asyncio.sleep(interval)
-                    if self.application_state != CONNECTED or self.client_state != CONNECTED:
-                        break
-                    await self.send_ping()
-                    if self.application_state != CONNECTED or self.client_state != CONNECTED:
-                        break
-                except asyncio.CancelledError:
-                    break
-                except Exception:
-                    if not self.closed:
-                        try:
-                            await self.close()
-                        except Exception:
-                            pass
-                    break
+        if not self._heartbeat_rate or self._heartbeat_rate <= 0:
+            return
 
-        heartbeat_interval = 60 // self._heartbeat_rate
-        await do_heartbeating(heartbeat_interval)
+        interval = max(1, 60 // self._heartbeat_rate)
+        while True:
+            try:
+                await asyncio.sleep(interval)
+                if self.application_state != CONNECTED or self.client_state != CONNECTED:
+                    break
+                await self.send_ping()
+                if self.application_state != CONNECTED or self.client_state != CONNECTED:
+                    break
+            except (asyncio.CancelledError, WSDisconnection, OSError):
+                break
+            except Exception as exc:
+                logger.debug("Stopping WebSocket heartbeat: %r", exc)
+                break
 
     def _cancel_heartbeat(self) -> None:
         """Cancel the background heartbeat task if it is still running."""
@@ -117,11 +163,23 @@ class WebSocket:
                 task.cancel()
 
     async def receive(self) -> dict:
-        """
-        Receive ASGI websocket messages.
+        """Receive the next raw ASGI WebSocket event.
+
+        Returns:
+            dict: Incoming ASGI event dictionary.
+
+        Raises:
+            RuntimeError: If called in an invalid connection state or if an
+                unexpected ASGI message type is received.
+            WSDisconnection: If the underlying socket breaks during receive.
         """
         if self.client_state == CONNECTING:
-            message = await self._receive()
+            try:
+                message = await self._receive()
+            except OSError as exc:
+                self.client_state = DISCONNECTED
+                self._cancel_heartbeat()
+                raise WSDisconnection(code=1006) from exc
             message_type = message.get("type")
             if message_type != "websocket.connect":
                 raise RuntimeError(
@@ -131,7 +189,12 @@ class WebSocket:
             self.client_state = CONNECTED
             return message
         elif self.client_state == CONNECTED:
-            message = await self._receive()
+            try:
+                message = await self._receive()
+            except OSError as exc:
+                self.client_state = DISCONNECTED
+                self._cancel_heartbeat()
+                raise WSDisconnection(code=1006) from exc
             message_type = message.get("type", "websocket.receive")
             if message_type not in {"websocket.receive", "websocket.disconnect", "websocket.ping", "websocket.pong"}:
                 raise RuntimeError(
@@ -140,17 +203,18 @@ class WebSocket:
                 )
             if message_type == "websocket.disconnect":
                 self.client_state = DISCONNECTED
+                self._cancel_heartbeat()
             elif message_type == "websocket.ping":
                 await self.send_pong(message)
-            elif message_type =="websocket.pong":
-                payload = message.get('bytes').decode('utf_8')
-                if payload in self._pings.keys():
-                    start_time = self._pings.get(payload)
+            elif message_type == "websocket.pong":
+                raw_bytes = message.get("bytes") or b""
+                payload = raw_bytes.decode("utf-8", errors="replace") if isinstance(raw_bytes, bytes) else str(raw_bytes)
+                if payload in self._pings:
+                    start_time = self._pings[payload]
                     end_time = time()
                     self._pongs[payload] = end_time
-                    roundtrip_time = end_time - start_time
-                    self._roundtrips[payload] = roundtrip_time
-                    # print(f"Roundtrip time for ping-pong '{payload}' is: {roundtrip_time} secs.") 
+                    self._roundtrips[payload] = end_time - start_time
+                    logger.debug("WebSocket pong RTT for %s: %.4fs", payload, end_time - start_time)
             return message
         else:
             raise RuntimeError(
@@ -158,8 +222,18 @@ class WebSocket:
             )
 
     async def send(self, message: dict) -> None:
-        """
-        Send ASGI websocket messages, ensuring valid state transitions.
+        """Send an ASGI WebSocket event, enforcing valid state transitions.
+
+        Broken network writes (``OSError``) are translated to
+        :class:`WSDisconnection` with code ``1006``. All other exceptions
+        propagate untouched to the caller / ASGI server.
+
+        Args:
+            message (dict): Outgoing ASGI WebSocket event dictionary.
+
+        Raises:
+            RuntimeError: On invalid ASGI state transitions or message types.
+            WSDisconnection: If the peer socket broke while sending.
         """
         if self.application_state == CONNECTING:
             message_type = message.get("type")
@@ -169,8 +243,8 @@ class WebSocket:
                 "websocket.http.response.start",
             }:
                 raise RuntimeError(
-                    'Expected ASGI message "websocket.accept",'
-                    '"websocket.close" or "websocket.http.response.start",'
+                    'Expected ASGI message "websocket.accept", '
+                    '"websocket.close" or "websocket.http.response.start", '
                     f"but got {message_type!r}"
                 )
             if message_type == "websocket.close":
@@ -179,25 +253,27 @@ class WebSocket:
                 self.application_state = RESPONSE
             else:
                 self.application_state = CONNECTED
-                # await self.start_heartbeat()
-            await self._send(message)
+            try:
+                await self._send(message)
+            except OSError as exc:
+                self.application_state = DISCONNECTED
+                self._cancel_heartbeat()
+                raise WSDisconnection(code=1006) from exc
         elif self.application_state == CONNECTED:
             message_type = message.get("type")
             if message_type not in {"websocket.send", "websocket.close", "websocket.ping", "websocket.pong"}:
                 raise RuntimeError(
-                    'Expected ASGI message "websocket.send" or "websocket.close" or "websocket.ping" or "websocket.pong"'
-                    f"but got {message_type!r}"
+                    'Expected ASGI message "websocket.send", "websocket.close", '
+                    f'"websocket.ping" or "websocket.pong", but got {message_type!r}'
                 )
             if message_type == "websocket.close":
                 self.application_state = DISCONNECTED
             try:
                 await self._send(message)
-            except OSError:
+            except OSError as exc:
                 self.application_state = DISCONNECTED
-                raise WSDisconnection(code=1006)
-            except Exception as exc:
-                self.application_state = DISCONNECTED
-                print(f"Exception inf {__file__}, line 115: {repr(exc)}")
+                self._cancel_heartbeat()
+                raise WSDisconnection(code=1006) from exc
         elif self.application_state == RESPONSE:
             message_type = message["type"]
             if message_type != "websocket.http.response.body":
@@ -207,49 +283,51 @@ class WebSocket:
                 )
             if not message.get("more_body", False):
                 self.application_state = DISCONNECTED
-            await self._send(message)
+            try:
+                await self._send(message)
+            except OSError as exc:
+                self.application_state = DISCONNECTED
+                raise WSDisconnection(code=1006) from exc
         else:
-            print(f"""{RuntimeError('Cannot call "send" once a close message has been sent.')}""")
             raise RuntimeError('Cannot call "send" once a close message has been sent.')
 
     async def accept(
         self,
-        subprotocol= None,
-        # headers: typing.Iterable[tuple[bytes, bytes]] | None = None,
-        headers = None,
+        subprotocol: typing.Optional[str] = None,
+        headers: typing.Optional[typing.Iterable[tuple[bytes, bytes]]] = None,
     ) -> None:
-        """Complete the WebSocket handshake and start the background heartbeat task.
+        """Complete the WebSocket handshake and optionally start the heartbeat task.
 
         Waits for the initial ``websocket.connect`` ASGI event if not already
-        received, sends ``websocket.accept``, and schedules :meth:`start_heartbeat`.
+        received, sends ``websocket.accept``, and starts :meth:`start_heartbeat`
+        when ``heartbeat_rate > 0``.
 
         Args:
             subprotocol (str | None): Optional negotiated WebSocket subprotocol.
             headers (Iterable[tuple[bytes, bytes]] | None): Optional extra
                 response headers to include in the handshake.
         """
-        headers = headers or []
+        headers_list = list(headers) if headers is not None else []
 
         if self.client_state == CONNECTING:
-            # If we haven't yet seen the 'connect' message, then wait for it first.
-            recvd = await self.receive()
-            print(f"Received: {repr(recvd)}")
-        await self.send(
-            {"type": "websocket.accept", "subprotocol": subprotocol, "headers": headers}
-        )
-        try:
+            await self.receive()
+
+        accept_event: dict[str, typing.Any] = {
+            "type": "websocket.accept",
+            "subprotocol": subprotocol,
+            "headers": headers_list,
+        }
+        await self.send(accept_event)
+
+        if self._heartbeat_rate and self._heartbeat_rate > 0:
             self._heartbeat_task = asyncio.create_task(self.start_heartbeat())
-        except Exception as exc:
-            print(f"Exception {exc} happened in heartbeat coroutine.")
 
     def raise_disconnection(self, message: dict) -> None:
+        """Raise :class:`WSDisconnection` if ``message`` is a ``websocket.disconnect`` event."""
         message_type = message.get("type")
-        if not message_type:
-            return
         if message_type == "websocket.disconnect":
-            # self.application_state = DISCONNECTED
             self._cancel_heartbeat()
-            raise WSDisconnection(message.get("code", 1000), message.get("reason", ''))
+            raise WSDisconnection(message.get("code", 1000), message.get("reason", ""))
 
     async def receive_text(self) -> str:
         """Receive the next UTF-8 text message from the client.
@@ -270,12 +348,10 @@ class WebSocket:
             )
         message = await self.receive()
         msg_type = message.get("type")
-        if msg_type== "websocket.ping" or msg_type == "websocket.pong":
-            return ''
+        if msg_type in {"websocket.ping", "websocket.pong"}:
+            return ""
         self.raise_disconnection(message)
-        # if self.application_state == DISCONNECTED:
-        #     return ''
-        return typing.cast(str, message.get("text"))
+        return typing.cast(str, message.get("text") or "")
 
     async def receive_bytes(self) -> bytes:
         """Receive the next binary frame from the client.
@@ -293,13 +369,16 @@ class WebSocket:
             )
         message = await self.receive()
         msg_type = message.get("type")
-        if msg_type== "websocket.ping" or msg_type == "websocket.pong":
-            return b''
+        if msg_type in {"websocket.ping", "websocket.pong"}:
+            return b""
         self.raise_disconnection(message)
-        return typing.cast(bytes, message.get("bytes"))
+        return typing.cast(bytes, message.get("bytes") or b"")
 
     async def receive_json(self, mode: str = "text") -> typing.Any:
         """Receive and decode a JSON message from the client.
+
+        Compatible with both standard ASGI 3.0 servers (where ``bytes`` may be
+        present with value ``None`` on text frames) and OxiServer.
 
         Args:
             mode (str): Expected frame mode, either ``"text"`` or ``"binary"``.
@@ -321,25 +400,34 @@ class WebSocket:
             )
         message = await self.receive()
         msg_type = message.get("type")
-        if msg_type== "websocket.ping" or msg_type == "websocket.pong":
+        if msg_type in {"websocket.ping", "websocket.pong"}:
             return {}
 
         self.raise_disconnection(message)
-        if not hasattr(message, 'get'):
-            return
-        keys = message.keys()
-        if 'bytes' in keys:
-            text = message.get('bytes', b'').decode('utf_8')
-        elif 'text' in keys:
-            text = message.get('text', '')
+        if not hasattr(message, "get"):
+            return None
+
+        raw_text = message.get("text")
+        raw_bytes = message.get("bytes")
+        if mode == "text":
+            if raw_text is not None:
+                text = raw_text
+            elif raw_bytes is not None:
+                text = raw_bytes.decode("utf-8")
+            else:
+                return None
         else:
-            return
-        
+            if raw_bytes is not None:
+                text = raw_bytes.decode("utf-8")
+            elif raw_text is not None:
+                text = raw_text
+            else:
+                return None
+
         try:
-            jsontxt = json.loads(text)
-        except:
-            jsontxt = ''
-        return jsontxt
+            return json.loads(text)
+        except (json.JSONDecodeError, ValueError):
+            return ""
 
     async def send_text(self, data: str) -> None:
         """Send a UTF-8 text frame to the client.
@@ -374,49 +462,32 @@ class WebSocket:
         if mode == "text":
             await self.send({"type": "websocket.send", "text": text})
         else:
-            await self.send({"type": "websocket.send", "bytes": text.encode("utf_8")})
+            await self.send({"type": "websocket.send", "bytes": text.encode("utf-8")})
 
-    async def send_ping(self):
+    async def send_ping(self) -> None:
         """Send a WebSocket ``ping`` control frame with a unique payload and record its timestamp."""
-        # await asyncio.sleep(0.1)
         if not self._pings_sent:
-            print("\nStarting hearbeat.")
-            print()
+            logger.debug("Starting WebSocket heartbeat for %s.", self.name)
         self._pings_sent += 1
         self._ping_time = time()
-        payload = uuid4().hex.encode('utf_8')
-        # payload = b''
-        # print(f"Sending ping number {self._pings_sent} at {strftime('%X')} with payload: '{payload.decode()}'")
+        payload = uuid4().hex.encode("utf-8")
         if len(self._pings) > 10:
-            self._pings = {}
-            self._pongs = {}
-            self._roundtrips = {}
-        self._pings[payload.decode('utf_8')] = time()    
-        try:
-            await self.send({"type": "websocket.ping", "bytes": payload})
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            if not self.closed:
-                try:
-                    await self.close()
-                except Exception:
-                    pass
-    
-    async def send_pong(self, message):
+            self._pings.clear()
+            self._pongs.clear()
+            self._roundtrips.clear()
+        self._pings[payload.decode("utf-8")] = self._ping_time
+        await self.send({"type": "websocket.ping", "bytes": payload})
+
+    async def send_pong(self, message: dict) -> None:
         """Reply to a client ``ping`` frame with a matching ``pong`` frame.
 
         Args:
             message (dict): Incoming ``websocket.ping`` ASGI event dictionary.
         """
-        if hasattr(message, 'get'):
-            payload = message.get('bytes', b'')
-        else:
-            payload = b''
-        await self.send({"type": "websocket.pong", "bytes": payload})
+        payload = message.get("bytes", b"") if hasattr(message, "get") else b""
+        await self.send({"type": "websocket.pong", "bytes": payload or b""})
 
-    # async def close(self, code: int = 1000, reason: str | None = None) -> None:
-    async def close(self, code: int = 1000, reason= None) -> None:
+    async def close(self, code: int = 1000, reason: typing.Optional[str] = None) -> None:
         """Close the WebSocket connection cleanly.
 
         Cancels any active background heartbeat task and sends a
@@ -430,14 +501,17 @@ class WebSocket:
         self._cancel_heartbeat()
         if self.application_state == DISCONNECTED:
             return
+        close_event: dict[str, typing.Any] = {"type": "websocket.close", "code": code}
+        if reason:
+            close_event["reason"] = reason
         try:
-            await self.send(
-                {"type": "websocket.close", "code": code, "reason": reason or ""}
-            )
+            await self.send(close_event)
+        except WSDisconnection:
+            pass
         finally:
             self.application_state = DISCONNECTED
 
     @property
-    def closed(self):
+    def closed(self) -> bool:
         """bool: ``True`` if either the server or client side of the socket is disconnected."""
         return self.application_state == DISCONNECTED or self.client_state == DISCONNECTED

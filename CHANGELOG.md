@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.6.17] - 2026-12-19 — ASGI 3.0 WebSocket Compliance & Clean Exception Handling
+
+### Changed
+- **ASGI 3.0 heartbeat auto-detection (`oxi/tina/websocket.py`)**: `WebSocket(..., heartbeat_rate=None)` now enables app-level `websocket.ping` heartbeats only when running under servers that support it (OxiServer, TinA, or servers advertising a `websocket.ping` ASGI extension) and defaults to disabled (`0`) on standard ASGI 3.0 servers (Uvicorn, Hypercorn, Daphne) that manage RFC 6455 ping/pong at the transport layer.
+- **Isolated WebSocket logging (`oxi/tina/websocket.py`)**: Removed all `print()` statements from `WebSocket` and added an isolated `oxi.websocket` logger with a `NullHandler` so application logs never bleed into server stdout.
+- **Proper exception propagation (`oxi/tina/websocket.py`)**: Removed broad `except Exception` swallowing in `WebSocket.send()`; broken-socket `OSError`s translate cleanly to `WSDisconnection(code=1006)` while unexpected application exceptions bubble up to the ASGI server.
+
+### Fixed
+- **Uvicorn / ASGI 3.0 JSON frame compatibility (`oxi/tina/websocket.py`)**: Fixed `receive_json()` crashing with `AttributeError: 'NoneType' object has no attribute 'decode'` when standard ASGI servers include `"bytes": None` alongside `"text"` in `websocket.receive` events, and replaced bare `except:` with `(json.JSONDecodeError, ValueError)`.
+- **WebSocket route dispatch & teardown (`oxi/tina/tinapp.py`)**: Switched WebSocket route matching from prefix (`startswith`) to exact normalized path matching, rejected unmatched WebSocket paths with `websocket.close` (code `1000`), silently unwound `(WSDisconnection, BrokenPipeError, ConnectionResetError)` while letting real application exceptions propagate, and guaranteed heartbeat cancellation, session saving, and `ContextVar` reset in `finally:`.
+- **ASGI `websocket.close` payload (`oxi/tina/websocket.py`)**: Omitted empty `reason` keys from `websocket.close` events for broader ASGI 3.0 server compatibility.
+
+---
+
 ## [1.6.16] - 2026-12-19 — Clean WebSocket Shutdown & `oxiserver --dev` Live Reload
 
 ### Added

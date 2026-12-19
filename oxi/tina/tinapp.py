@@ -31,14 +31,14 @@ except:
 try:
     from tina.utils import SmartDict, FormElement
     from tina.tinaserver import static_app, demo_app, TinaHandler, run_dev_server, to_bytes, strftime_template, tina_port
-    from tina.websocket import WebSocket, CONNECTING, CONNECTED, DISCONNECTED, RESPONSE
+    from tina.websocket import WebSocket, WSDisconnection, CONNECTING, CONNECTED, DISCONNECTED, RESPONSE
     from tina.context import current_session
     # from tina.template import load_template, render_template
 except Exception as exc:
     try:
         from utils import SmartDict, FormElement # type: ignore
         from tinaserver import static_app, demo_app, TinaHandler, run_dev_server, to_bytes, strftime_template, tina_port
-        from websocket import WebSocket, CONNECTING, CONNECTED, DISCONNECTED, RESPONSE
+        from websocket import WebSocket, WSDisconnection, CONNECTING, CONNECTED, DISCONNECTED, RESPONSE
         from context import current_session
         # from template import load_template, render_template
     except Exception as exc:
@@ -698,13 +698,28 @@ class TinApp():
         response_body = b''
         target_routes = []
         if self.req_type == 'websocket':
+            req_ws_path = self.path.rstrip('/') or '/'
             for routedict in self.ws_routes:
-                if routedict.path.startswith(self.path):
+                route_ws_path = routedict.path.rstrip('/') or '/'
+                if route_ws_path == req_ws_path:
                     ws = WebSocket(scope, receive, send) # type: ignore
-                    await routedict.func(ws)
-                    await self.save_session()
-                    current_session.reset(session_token) # type: ignore
+                    try:
+                        await routedict.func(ws)
+                    except (WSDisconnection, BrokenPipeError, ConnectionResetError):
+                        pass
+                    finally:
+                        ws._cancel_heartbeat()
+                        await self.save_session()
+                        current_session.reset(session_token) # type: ignore
                     return
+            # No matching WebSocket route: reject cleanly per ASGI WebSocket spec
+            try:
+                await send({"type": "websocket.close", "code": 1000})
+            except OSError:
+                pass
+            finally:
+                current_session.reset(session_token) # type: ignore
+            return
         elif self.path in map(lambda entry: entry.get('path'), self.sse_routes):
             target_routes = self.sse_routes
         elif self.method == 'head':
