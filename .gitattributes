@@ -1,9 +1,19 @@
-# Count only Python, C++, and Julia in GitHub language statistics
-* linguist-detectable=false
+# Exclude demo static assets & C/shell test fixtures from GitHub language stats
+oxi/apps/static/** linguist-vendored
+oxi/tests/** linguist-vendored
 
-*.py linguist-detectable=true
-*.cpp linguist-detectable=true
-*.hpp linguist-detectable=true
-*.jl linguist-detectable=true
+# Explicitly disable detectability for all non-Python/C++/Julia file types
+*.html linguist-detectable=false
+*.htm linguist-detectable=false
+*.css linguist-detectable=false
+*.js linguist-detectable=false
+*.php linguist-detectable=false
+*.c linguist-detectable=false
+*.java linguist-detectable=false
+*.rb linguist-detectable=false
+*.pl linguist-detectable=false
+*.sh linguist-detectable=false
+*.stub linguist-detectable=false
+Makefile linguist-detectable=false
 
 *.md linguist-documentation
