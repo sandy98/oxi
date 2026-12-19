@@ -1212,7 +1212,7 @@ function handle_send_dir(client_socket, web_path::AbstractString, client_ip::Abs
         # Append closing layout wrappers and signature metrics
         html_payload *= """
             </ul>
-            <div class="footer">OxiServer/$(CONFIG["version"]) (C++/Julia Powered static/ASGI/WSGI Server)</div>
+            <div class="footer">OxiServer/$(CONFIG["version"]) (C++/Julia Powered ASGI Engine)</div>
         </body>
         </html>
         """

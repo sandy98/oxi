@@ -109,6 +109,7 @@ std::string which(const std::string&);
 
 std::string get_rfc_date();
 void handle_sendfile(int client_fd, const Request& request, const std::string& local_path, const std::string& web_path);
+void handle_send_dir_old_style(int client_fd, const Request& request, const std::string& local_path, const std::string& web_path);
 void handle_send_dir_cpp(int client_fd, const Request& request, const std::string& local_path, const std::string& web_path);
 void handle_send_dir(int client_fd, const Request& request, const std::string& local_path, const std::string& web_path);
 void handle_cgi(int client_fd, const Request& request, const std::string& local_path, const std::string& web_path);

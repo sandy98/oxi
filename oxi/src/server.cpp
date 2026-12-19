@@ -1008,7 +1008,7 @@ std::string url_encode(const std::string& str) {
     return escaped.str();
 }
 
-void handle_send_dir_cpp(int client_fd, const Request& request, const std::string& local_path, const std::string& web_path) {
+void handle_send_dir_old_style(int client_fd, const Request& request, const std::string& local_path, const std::string& web_path) {
     std::error_code ec;
     fs::path dir_path(local_path);
 
@@ -1035,7 +1035,7 @@ void handle_send_dir_cpp(int client_fd, const Request& request, const std::strin
     });
 
     std::string base_path = web_path;
-    if (base_path.back() != '/') base_path += '/';
+    if (base_path.empty() || base_path.back() != '/') base_path += '/';
 
     std::ostringstream html;
     html << "<!DOCTYPE html>\n<html>\n<head>\n"
@@ -1091,6 +1091,116 @@ void handle_send_dir_cpp(int client_fd, const Request& request, const std::strin
 
     size_t total_bytes = headers.length() + body.length();
     
+    if (write_all(client_fd, headers.c_str(), headers.length()) &&
+        write_all(client_fd, body.c_str(), body.length())) {
+        // Success
+    }
+
+    shutdown(client_fd, SHUT_RDWR);
+    close(client_fd);
+
+    log_access(request, 200, total_bytes);
+}
+
+void handle_send_dir_cpp(int client_fd, const Request& request, const std::string& local_path, const std::string& web_path) {
+    std::error_code ec;
+    fs::path dir_path(local_path);
+
+    if (!fs::exists(dir_path, ec) || !fs::is_directory(dir_path, ec)) {
+        send_error_html(client_fd, request, 404, "Not Found (Directory does not exist)");
+        return;
+    }
+
+    std::vector<fs::directory_entry> entries;
+    for (const auto& entry : fs::directory_iterator(dir_path, ec)) {
+        if (ec) break;
+        entries.push_back(entry);
+    }
+
+    if (ec) {
+        send_error_html(client_fd, request, 500, "Internal Server Error (Directory read failure)");
+        return;
+    }
+
+    // Sort: directories first, then files alphabetically
+    std::sort(entries.begin(), entries.end(), [](const fs::directory_entry& a, const fs::directory_entry& b) {
+        if (a.is_directory() != b.is_directory()) return a.is_directory();
+        return a.path().filename().string() < b.path().filename().string();
+    });
+
+    // Normalize display_path to always end with '/' (matching static.py & server.jl)
+    std::string display_path = web_path.empty() ? "/" : web_path;
+    while (display_path.size() > 1 && display_path.back() == '/') {
+        display_path.pop_back();
+    }
+    if (display_path != "/") {
+        display_path += '/';
+    }
+
+    std::ostringstream html;
+    html << "<!DOCTYPE html>\n"
+         << "<html>\n"
+         << "<head>\n"
+         << "    <meta charset=\"UTF-8\">\n"
+         << "    <title>Index of " << display_path << "</title>\n"
+         << "    <style>\n"
+         << "        body { font-family: 'monospace', sans-serif; margin: 2rem; background: #fafafa; color: #111; }\n"
+         << "        h1 { border-bottom: 1px solid #ccc; padding-bottom: 0.5rem; font-size: 1.5rem; }\n"
+         << "        ul { list-style: none; padding-left: 0; }\n"
+         << "        li { margin: 0.4rem 0; }\n"
+         << "        a { color: #0066cc; text-decoration: none; font-size: 1.1rem; }\n"
+         << "        a:hover { text-decoration: underline; }\n"
+         << "        .footer { margin-top: 2rem; border-top: 1px solid #ccc; padding-top: 0.5rem; font-size: 0.9rem; color: #555; }\n"
+         << "    </style>\n"
+         << "</head>\n"
+         << "<body>\n"
+         << "    <h1>Index of " << display_path << "</h1>\n"
+         << "    <ul>\n";
+
+    // Parent directory link when inside a subfolder
+    if (display_path != "/") {
+        std::string trimmed = display_path.substr(0, display_path.size() - 1);
+        std::size_t slash_pos = trimmed.rfind('/');
+        std::string parent_path = (slash_pos == std::string::npos || slash_pos == 0)
+            ? "/"
+            : trimmed.substr(0, slash_pos + 1);
+        html << "        <li><a href=\"" << parent_path << "\">📁 .. (Parent Directory)</a></li>\n";
+    }
+
+    for (const auto& entry : entries) {
+        std::string filename = entry.path().filename().string();
+        // Skip hidden files starting with a dot (like .git, .env) for basic security
+        if (filename.empty() || filename[0] == '.') {
+            continue;
+        }
+
+        bool is_dir = entry.is_directory();
+        std::string icon = is_dir ? "📁" : "📄";
+        std::string encoded_link = url_encode(filename);
+        if (is_dir) {
+            encoded_link += "/";
+        }
+
+        html << "        <li>" << icon << " <a href=\"" << display_path << encoded_link << "\">"
+             << filename << "</a></li>\n";
+    }
+
+    html << "    </ul>\n"
+         << "    <div class=\"footer\">OxiServer/" << VERSION << " (C++/Julia Powered ASGI Engine)</div>\n"
+         << "</body>\n"
+         << "</html>\n";
+
+    std::string body = html.str();
+    std::string headers =
+        "HTTP/1.1 200 OK\r\n"
+        "Date: " + get_rfc_date() + "\r\n"
+        "Server: OxiServer/" + VERSION + "\r\n"
+        "Content-Type: text/html; charset=utf-8\r\n"
+        "Content-Length: " + std::to_string(body.length()) + "\r\n"
+        "Connection: close\r\n\r\n";
+
+    size_t total_bytes = headers.length() + body.length();
+
     if (write_all(client_fd, headers.c_str(), headers.length()) &&
         write_all(client_fd, body.c_str(), body.length())) {
         // Success

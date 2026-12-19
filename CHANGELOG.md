@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.6.12] - 2026-12-19 — Unified Directory Listing Style Across All Engines
+
+### Added
+- **Preserved legacy C++ directory listing renderer (`oxi/src/server.cpp`, `oxi/src/server.hpp`)**: Retained the previous C++ directory listing style as `handle_send_dir_old_style` to support future pluggable listing themes.
+
+### Changed
+- **Unified directory listing UI (`oxi/src/server.cpp`, `oxi/server.jl`)**: Updated `handle_send_dir_cpp` in the C++ engine to match `oxi/static.py`'s monospace Nginx-style HTML/CSS, parent directory navigation, and footer, and aligned the Julia engine's footer text so all three engines deliver an identical look.
+
+### Fixed
+- **Hidden file filtering in C++ directory listings (`oxi/src/server.cpp`)**: Skipped dot-prefixed entries (such as `.git` and `.env`) in `handle_send_dir_cpp`, matching `oxi/static.py` and `oxi/server.jl`.
+
+---
+
 ## [1.6.11] - 2026-12-18 — README Version Header & Badges
 
 ### Added
