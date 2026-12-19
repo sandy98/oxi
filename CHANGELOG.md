@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.6.15] - 2026-12-19 — Nested CGI Directory Protection in `static.py` & GitHub Language Stats
+
+### Fixed
+- **Nested `cgi-bin` directory listing protection (`oxi/static.py`)**: Added exact path-segment helper `in_cgi_dir()` and wired it into `handle_send_dir()` and `is_cgi_app()` so listing any CGI directory at any depth (e.g., `/img/cgi-bin/`, `/cgi-bin/other/`) returns `403 Forbidden`, matching `server.cpp` and `server.jl` without falsely blocking names like `/mycgi-bindata/`.
+- **Non-directory 400 error formatting (`oxi/static.py`)**: Fixed a stray `$(web_path)` string interpolation typo in `handle_send_dir()`.
+
+### Changed
+- **GitHub Linguist rules (`.gitattributes`)**: Switched to an explicit allowlist so GitHub language statistics count only Python (`.py`), C++ (`.cpp`, `.hpp`), and Julia (`.jl`).
+
+---
+
 ## [1.6.14] - 2026-12-19 — Clean Cross-Platform Wheel Packaging Safeguard
 
 ### Fixed

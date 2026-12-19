@@ -250,6 +250,17 @@ def is_static_file(ruta_web:str):
     local_route = os.path.join(os.getcwd(), CONFIG["static_dir"], ruta_web.lstrip('/'))
     return os.path.isfile(local_route)
 
+def in_cgi_dir(web_path: str) -> bool:
+    """
+    Returns True if any path segment of ``web_path`` matches the configured
+    ``cgi_dir`` (at root or at any nested depth).
+    """
+    cgi_dir_name = CONFIG.get("cgi_dir", "cgi-bin").strip("/")
+    if not cgi_dir_name:
+        return False
+    segments = [seg for seg in web_path.replace("\\", "/").split("/") if seg]
+    return cgi_dir_name in segments
+
 def is_cgi_app(ruta_web: str):
     """
     b2-1) Determines if the file is a CGI application based on extension or path.
@@ -257,15 +268,14 @@ def is_cgi_app(ruta_web: str):
     local_route = os.path.join(os.getcwd(), CONFIG["static_dir"], ruta_web.lstrip('/'))
     # print(f"RUTA_LOCAL: {local_route}")
     
-    # ✅ CORRECCIÓN: Construimos el segmento y validamos si está presente en la ruta física
-    cgi_folder_segment = "/" + CONFIG.get("cgi_dir", "cgi-bin").strip("/") + "/"
-    has_cgi_directory = cgi_folder_segment in local_route
+    # Validamos si cualquier segmento de la ruta pertenece al directorio CGI configurado
+    has_cgi_directory = in_cgi_dir(ruta_web)
     
     # Extensiones ejecutables
     ext = os.path.splitext(local_route)[1].lower()
     is_cgi_extension = ext in (".py", ".sh", ".cgi", ".pl", ".rb", ".java")
     
-    # Solo es una app CGI si está dentro de la carpeta cgi-bin O tiene una extensión CGI legítima
+    # Solo es una app CGI si está dentro de una carpeta cgi-bin O tiene una extensión CGI legítima
     return os.path.isfile(local_route) and (has_cgi_directory or is_cgi_extension)
 
 def is_static_resource(ruta_web:str):
@@ -643,16 +653,13 @@ async def handle_send_dir(scope, send):
 
     if not os.path.isdir(local_dir_path):
         await send_error_response(400, scope, send,
-        msg="<strong>$(web_path)</strong> is not a directory.")
+        msg=f"<strong>{web_path}</strong> is not a directory.")
         return
 
     try:
         # --- EXPLICIT SECURITY FIREWALL (CGI Directory Protection) ---
-        # Aseguramos que cgi_dir tenga un valor por defecto consistente
-        cgi_dir_name = CONFIG.get("cgi_dir", "cgi-bin").strip("/")
-        
-        # Si la ruta web apunta exactamente al directorio CGI o empieza con él seguido de una barra
-        if web_path.strip("/") == cgi_dir_name or web_path.startswith(f"/{cgi_dir_name}/"):
+        # Bloquea el listado de cualquier directorio CGI (o subdirectorio dentro de él) sin importar la profundidad
+        if in_cgi_dir(web_path):
             
             # Corrección del log_msg: Evitamos el .decode() si scope['client'][0] ya viene como string
             client_data = scope.get('client')

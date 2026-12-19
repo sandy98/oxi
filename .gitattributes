@@ -1,6 +1,9 @@
-*.html linguist-detectable=false
-*.rb linguist-detectable=false
-*.pl linguist-detectable=false
-*.sh linguist-detectable=false
+# Count only Python, C++, and Julia in GitHub language statistics
+* linguist-detectable=false
+
+*.py linguist-detectable=true
+*.cpp linguist-detectable=true
+*.hpp linguist-detectable=true
+*.jl linguist-detectable=true
 
 *.md linguist-documentation
