@@ -13,8 +13,8 @@
 # pyright: reportAssignmentType=false
 
 
-import sqlite3, asyncio, re, inspect, json, os, time, random, contextlib, io
-import multiprocessing, threading, sqlite3
+import sqlite3, asyncio, re, inspect, json, os, time, random, contextlib, io, logging
+import multiprocessing, threading
 import argparse, secrets
 from functools import reduce, wraps
 from typing import Callable, Any
@@ -22,6 +22,9 @@ from http import HTTPStatus
 from http.cookies import SimpleCookie
 from uuid import uuid4
 from urllib.parse import quote_plus, unquote_plus
+
+logger = logging.getLogger("oxi.app")
+logger.addHandler(logging.NullHandler())
 
 try:
     from tina import __version__ as tina_version
@@ -42,8 +45,7 @@ except Exception as exc:
         from context import current_session
         # from template import load_template, render_template
     except Exception as exc:
-        # pass
-        print(f"Error importing: {exc}")
+        logger.warning("Error importing local tina modules: %s", exc)
 
 ######################################################################################
 
@@ -140,7 +142,7 @@ class Route:
         type_values = list(self.types.values())
         arg_values = list(d.values())
         if len(type_values) != len(arg_values):
-            print(f"type/value mismatch in path {self.path}")
+            logger.debug("Type/value mismatch in path %s", self.path)
             return False
         for index, t in enumerate(type_values):
             kind = t
@@ -505,9 +507,8 @@ class TinApp():
             table storing JSON-serialized session dictionaries keyed by ``sid``.
             """
             filename = f"{self.session_directory}{os.path.sep}sessions.sqlite"
+            conn = None
             try:
-                # with open(filename, 'w') as sess_file:
-                #     json.dump(session, sess_file)
                 conn = sqlite3.connect(filename)
                 create_session_table = f"""
     CREATE TABLE IF NOT EXISTS `sessions` (
@@ -517,9 +518,14 @@ class TinApp():
     """
                 conn.execute(create_session_table)
                 conn.commit()
-                
             except Exception as exc:
-                print(f"Couldn't save session file because of {exc}")
+                logger.warning("Couldn't initialize session database '%s': %s", filename, exc)
+            finally:
+                if conn is not None:
+                    try:
+                        conn.close()
+                    except Exception as exc:
+                        logger.debug("Couldn't close session connection: %s", exc)
 
     async def save_session(self) -> None:
         """Persist the current request's :attr:`session` dictionary to SQLite.
@@ -530,29 +536,26 @@ class TinApp():
         event loop.
         """
         initial_session_data = current_session.get().get('initial_session_data') # type: ignore
-        # if self.session == initial_session_data:
-        #     pass
-        #print(f"Saving session {self.session_id}")
         filename = f"{self.session_directory}{os.path.sep}sessions.sqlite"
         dumped_session = json.dumps(self.session, ensure_ascii=False)
         def save_sess_data():
+            conn = None
             try:
                 conn = sqlite3.connect(filename)
                 cur = conn.execute('select count(*) from sessions where sid = ?;', [self.session_id])
                 if not cur.fetchone()[0]:
-                    #print(f"Inserting new session {self.session_id}")
                     conn.execute('insert into sessions (sid, session) values (?, ?);', [self.session_id, dumped_session])
                 else:
-            #       print(f"Updating session {self.session_id}")
                     conn.execute('update sessions set session = ? where sid = ?;', [dumped_session, self.session_id])
                 conn.commit()
             except Exception as exc:
-                print(f"{exc.__class__.__name__}: Couldn't save session because of {exc}")
+                logger.warning("%s: Couldn't save session: %s", exc.__class__.__name__, exc)
             finally:
-                try:
-                    conn.close() # type: ignore
-                except Exception as exc:
-                    print(f"Couldn't close session connection because of {exc}")
+                if conn is not None:
+                    try:
+                        conn.close()
+                    except Exception as exc:
+                        logger.debug("Couldn't close session connection: %s", exc)
 
         async with global_session_lock:
             coro = asyncio.to_thread(save_sess_data)
@@ -574,6 +577,7 @@ class TinApp():
         filename = f"{self.session_directory}{os.path.sep}sessions.sqlite"
         session =SmartDict(user=None, csrf_token=TinaHandler.generate_csrf_token()) # type: ignore
         def retrieve_func():
+            conn = None
             try:
                 conn = sqlite3.connect(filename)
                 cur = conn.execute('select count(*) from sessions where sid = ?;', [session_id])
@@ -586,13 +590,14 @@ class TinApp():
                     oldSession = SmartDict(json.loads(cur.fetchone()[0])) # type: ignore
                     return oldSession
             except Exception as exc:
-                print(f"Couldn't load session {session_id} because of {exc}")
+                logger.warning("Couldn't load session %s: %s", session_id, exc)
                 return session
             finally:
-                try:
-                    conn.close() # type: ignore
-                except Exception as exc:
-                    print(f"Couldn't close session connection because of {exc}")
+                if conn is not None:
+                    try:
+                        conn.close()
+                    except Exception as exc:
+                        logger.debug("Couldn't close session connection: %s", exc)
 
         async with global_session_lock:
             coro = asyncio.to_thread(retrieve_func)
@@ -608,6 +613,7 @@ class TinApp():
         filename = f"{self.session_directory}{os.path.sep}sessions.sqlite"
         session = SmartDict(user=None, csrf_token=TinaHandler.generate_csrf_token()) # type: ignore
         def store_the_data():
+            conn = None
             try:
                 conn = sqlite3.connect(filename)
                 cur = conn.execute('select count(*) from sessions where sid = ?;', [session_id])
@@ -618,12 +624,13 @@ class TinApp():
                     conn.execute('update sessions set session = ? where sid = ?;', [json.dumps(session_data), session_id]) # type: ignore
                     conn.commit()
             except Exception as exc:
-                print(f"Couldn't save session {session_id} because of {exc}")
+                logger.warning("Couldn't save session %s: %s", session_id, exc)
             finally:
-                try:
-                    conn.close() # type: ignore
-                except Exception as exc:
-                    print(f"Couldn't close session connection because of {exc}")
+                if conn is not None:
+                    try:
+                        conn.close()
+                    except Exception as exc:
+                        logger.debug("Couldn't close session connection: %s", exc)
         async with global_session_lock:
             coro = asyncio.to_thread(store_the_data)
             await coro
@@ -668,13 +675,14 @@ class TinApp():
             while True:
                 message = await receive()
                 if message["type"].lower() == "lifespan.startup":
-                        print("Starting up TinaApp ASGI application...")
-                        await send({"type": "lifespan.startup.complete"})
+                    logger.info("Starting up TinApp ASGI application...")
+                    await send({"type": "lifespan.startup.complete"})
                 elif message["type"].lower() == "lifespan.shutdown":
-                        print("Shutting down TinaApp ASGI application...")
-                        await send({"type": "lifespan.shutdown.complete"})
+                    logger.info("Shutting down TinApp ASGI application...")
+                    await send({"type": "lifespan.shutdown.complete"})
+                    return
                 else:
-                        raise ValueError(f"Unexpected message: {message}")
+                    raise ValueError(f"Unexpected message: {message}")
 
         session_id = self.get_session_id(scope)
         session_data = await self.get_session_data(session_id)
@@ -784,7 +792,7 @@ class TinApp():
                         await self.save_session()
                         return current_session.reset(session_token) # type: ignore
                     except Exception as exc:
-                        print(f"Exception occurred: {exc} while handling path: {self.path}")
+                        logger.exception("Exception occurred while handling path %s", self.path)
                         await self.error(code=500, phrase=str(exc), scope=scope, _= receive, send=send)
                         await self.save_session()
                         return current_session.reset(session_token) # type: ignore
@@ -807,18 +815,35 @@ class TinApp():
                             break
                         bodydict = SmartDict(type='http.response.body', body=to_bytes(item), more_body=True) # type: ignore
                         await send(bodydict)
-                    except:
-                        await response_body.asend("stop") # type: ignore
+                    except (BrokenPipeError, ConnectionResetError, OSError):
+                        with contextlib.suppress(StopAsyncIteration, GeneratorExit, Exception):
+                            await response_body.asend("stop") # type: ignore
                         break
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception:
+                        with contextlib.suppress(StopAsyncIteration, GeneratorExit, Exception):
+                            await response_body.asend("stop") # type: ignore
+                        break
+            except (BrokenPipeError, ConnectionResetError, OSError):
+                pass
+            except asyncio.CancelledError:
+                raise
             except Exception as exc:
-                print(f"Exception occurred while sending asyncgen content to client on route '{scope.get('path')}': {exc}")
+                logger.warning(
+                    "Exception occurred while sending asyncgen content to client on route '%s': %s",
+                    scope.get('path'),
+                    exc,
+                )
                 task = asyncio.create_task(response_body.__anext__())
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await task
             finally:
-                await response_body.aclose()
-                print("Async generator closed.")
+                with contextlib.suppress(Exception, asyncio.CancelledError):
+                    await response_body.aclose()
+                logger.debug("Async generator closed for path '%s'.", scope.get('path'))
+                current_session.reset(session_token) # type: ignore
 
         elif len(response_body):
             total_len = 0
@@ -847,7 +872,6 @@ class TinApp():
                 await send(bodydict)
             except:
                 pass
-            #print(f"\n(PID {os.getpid()}) {self.method.upper()} {self.path} request from {scope.get('client',['unknown', 'unknown'])[0]} {time.strftime('%Y-%m-%d %H:%M:%S')} - {200}")
             await self.save_session()
             current_session.reset(session_token) # type: ignore
         else:
@@ -856,17 +880,29 @@ class TinApp():
                     scope['protocol'] = 'HTTP/1.1'
                 await asyncio.create_task(self.next(scope, receive, send))
                 await asyncio.sleep(0.01)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            except asyncio.CancelledError:
+                raise
             except Exception as exc:
                 excname = exc.__class__.__name__
-                print(f"{excname}: something went wrong while managing next handler of ASGI app: {exc}")
+                logger.exception(
+                    "%s: something went wrong while managing next handler of ASGI app: %s",
+                    excname,
+                    exc,
+                )
                 return await self.error(500, f"{excname}: {exc}", scope) # type: ignore
-            # await self.save_session()
-            try:
-                current_session.reset(session_token) # type: ignore
-            except Exception as exc:
-                excname = exc.__class__.__name__
-                print(f"{excname}: something went wrong while restoring current_session with token: {session_token}: {exc}")
-                return await self.error(500, f"{excname}: {exc}", scope) # type: ignore
+            finally:
+                try:
+                    current_session.reset(session_token) # type: ignore
+                except Exception as exc:
+                    excname = exc.__class__.__name__
+                    logger.warning(
+                        "%s: something went wrong while restoring current_session with token %s: %s",
+                        excname,
+                        session_token,
+                        exc,
+                    )
     
     async def send_static(self):
         """Serve the current request as a static file using TinA's built-in static handler.
@@ -1029,11 +1065,11 @@ class TinApp():
         try:
             await rsend(startdict) # type: ignore
         except Exception as exc:
-            print(f"Ha ocurrido una excepción al enviar las cabeceras de un error previo: {exc}")
+            logger.debug("Exception sending error-response headers: %s", exc)
         try:    
             return await rsend(bodydict) # type: ignore
         except Exception as exc:
-            print(f"Ha ocurrido una excepción al enviar el contenido  de un error previo: {exc}")
+            logger.debug("Exception sending error-response body: %s", exc)
 
     async def not_found(self, scope: SmartDict, _: Any = None, send: Callable = None): # type: ignore
         """Send a ``404 Not Found`` HTML error response for the requested path.

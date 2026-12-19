@@ -144,7 +144,7 @@ async def do_some_chat(ws: WebSocket):
                     dirty_list = True
             except Exception as exc:
                 msg = f"\nCouldn't send message to client {conn.name} due to error: {exc.__class__.__name__}: {exc}"
-                print(msg)
+                # print(msg)
                 try:
                     conn.close()
                 except:
@@ -168,7 +168,7 @@ async def do_some_chat(ws: WebSocket):
         ws.name = f"Conn-{str(num_connected.value).zfill(5)}"
     with tlock:
         connections.append(ws)
-        print(f"\nConnection {ws.name} accepted.")
+        # print(f"\nConnection {ws.name} accepted.")
         # with mlock:
         for msg in messages[-100:]:
             try:
@@ -184,12 +184,12 @@ async def do_some_chat(ws: WebSocket):
         try:
             msg =await ws.receive_json()
         except:
-            print(f"\nError receiving message in {ws.name}")
+            # print(f"\nError receiving message in {ws.name}")
             # ws.close()
             connections.remove(ws)
             return await send_connected_list()
 
-        print(f"Received {repr(msg)} from {ws.name}")
+        # print(f"Received {repr(msg)} from {ws.name}")
         if hasattr(msg, 'get'):
             msg_type = msg.get('type', None)
             if not msg_type:
@@ -208,7 +208,7 @@ async def do_some_chat(ws: WebSocket):
             try:
                 await ws.send_json(msg)
             except:
-                print(f"\nError sending message in {ws.name}")
+                # print(f"\nError sending message in {ws.name}")
                 # ws.close()
                 connections.remove(ws)
                 return await send_connected_list()
@@ -219,13 +219,14 @@ async def do_some_chat(ws: WebSocket):
             try:
                 await ws.send_json(msg)
             except:
-                print(f"\nError sending message in {ws.name}")
+                # print(f"\nError sending message in {ws.name}")
                 # ws.close()
                 connections.remove(ws)
                 return await send_connected_list()
-            print(f"Register color change for {ws.name}/{ws.username} to {ws.color}")
+            # print(f"Register color change for {ws.name}/{ws.username} to {ws.color}")
         else:
-            print(f"Received a message type I don't know: '{msg_type}'\nSending it to the bin.")
+            pass
+            # print(f"Received a message type I don't know: '{msg_type}'\nSending it to the bin.")
             # await ws.send_json(msg)
 
 @app.websocket("/echo")

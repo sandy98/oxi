@@ -1,7 +1,11 @@
+import logging
 import sys
 from typing import Callable, Any
 from pathlib import Path
 from inspect import iscoroutinefunction
+
+logger = logging.getLogger("oxi.app")
+logger.addHandler(logging.NullHandler())
 
 filepath = Path(__file__)
 parentpath = filepath.parent
@@ -100,8 +104,7 @@ class OxiApp(TinApp):
                         await send({'type': 'lifespan.startup.complete'})
                     except Exception as exc:
                         # If startup fails, we MUST tell the server
-                        import traceback
-                        traceback.print_exc()
+                        logger.exception("Lifespan startup hook failed")
                         await send({
                             'type': 'lifespan.startup.failed',
                             'message': str(exc)
@@ -118,8 +121,7 @@ class OxiApp(TinApp):
                         return
                     except Exception as exc:
                         # If shutdown fails, we MUST tell the server
-                        import traceback
-                        traceback.print_exc()
+                        logger.exception("Lifespan shutdown hook failed")
                         await send({
                             'type': 'lifespan.shutdown.failed',
                             'message': str(exc)

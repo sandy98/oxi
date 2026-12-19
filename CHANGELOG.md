@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.6.18] - 2026-12-19 — Silent App Runtime & Isolated `oxi.app` / `oxi.form` Logging
+
+### Changed
+- **Isolated `oxi.app` logging (`oxi/tina/tinapp.py`, `oxi/oxiapp.py`)**: Replaced all runtime `print(...)` calls in `TinApp` (route matching, SQLite session persistence, ASGI lifespan, HTTP error handling, SSE streaming, fallback delegation, and `error()`) and `traceback.print_exc()` calls in `OxiApp` lifespan failure handlers with an isolated `oxi.app` logger (`NullHandler` by default) so application diagnostics never pollute server stdout/stderr.
+- **Isolated `oxi.form` logging (`oxi/tina/tinaserver.py`)**: Replaced `print(...)` calls in `TinaHandler.form_list()` and `TinaHandler.form()` with an isolated `oxi.form` logger (`NullHandler`).
+- **Demo chatroom console cleanup (`oxi/apps/demo.py`)**: Silenced verbose chatroom WebSocket debug `print(...)` statements in the demo app.
+
+### Fixed
+- **Clean lifecycle & resource teardown (`oxi/tina/tinapp.py`)**: Returned immediately after `lifespan.shutdown.complete` in `TinApp.__call__`, guarded `conn.close()` in all SQLite session helpers (including closing the connection in `create_session_db()`), suppressed expected client disconnect errors (`BrokenPipeError`, `ConnectionResetError`, `OSError`) during SSE streaming and `self.next` delegation while propagating `asyncio.CancelledError`, and ensured `current_session.reset(session_token)` always runs in `finally:`.
+
+---
+
 ## [1.6.17] - 2026-12-19 — ASGI 3.0 WebSocket Compliance & Clean Exception Handling
 
 ### Changed

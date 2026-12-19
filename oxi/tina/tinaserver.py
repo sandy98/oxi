@@ -13,7 +13,10 @@
 # pyright: reportAssignmentType=false
 
 
-import os, sys, signal, asyncio, io, time, json, socket, re, io, errno, gzip, inspect #, contextlib
+import os, sys, signal, asyncio, io, time, json, socket, re, errno, gzip, inspect, logging #, contextlib
+
+form_logger = logging.getLogger("oxi.form")
+form_logger.addHandler(logging.NullHandler())
 import struct, hashlib, base64
 from urllib.parse import urlparse, unquote, parse_qsl #, quote, parse_qs, urlencode, urlunparse
 from http import HTTPStatus
@@ -656,7 +659,7 @@ class TinaHandler():
             content_type, boundary = await TinaHandler.get_content_type(scope)
             # print(f"Content-Type: {content_type} - Boundary: {boundary}")
             if content_type not in enctypes:
-                print(f"{content_type} is not a valid form encoding")
+                form_logger.debug("%s is not a valid form encoding", content_type)
                 return []
             if content_type == enctypes[0]:
                 response = [query_dict, dict(parse_qsl(body.decode('latin-1'), keep_blank_values=True))]
@@ -694,7 +697,11 @@ class TinaHandler():
             return response
         except Exception as exc:
             _, _, tb = os.sys.exc_info()
-            print(f"Exception '{exc}' occurred while processing form at line {tb.tb_lineno}.")
+            form_logger.warning(
+                "Exception '%s' occurred while processing form at line %s.",
+                exc,
+                tb.tb_lineno if tb else "?",
+            )
             return []
 
     @staticmethod
@@ -715,7 +722,7 @@ class TinaHandler():
                         if isinstance(other_d2, dict):
                             d.update(other_d2)
                         else:
-                            print(f"Unexpected type in form_list: {type(other_d2)}")
+                            form_logger.debug("Unexpected type in form_list: %s", type(other_d2))
             # print(d)
             return d
 
