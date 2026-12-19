@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.6.14] - 2026-12-19 — Clean Cross-Platform Wheel Packaging Safeguard
+
+### Fixed
+- **Prevented bundling compiled C++ binaries into `py3-none-any` wheels**: Added an automatic packaging safeguard in the release workflow (`.agents/skills/release-oxi/SKILL.md` and `setup.sh`) that temporarily swaps `oxi/server` with `oxi/server.stub` during `python3 -m build` and restores any locally compiled binary on exit. Republished clean stub-only distributions replacing `1.6.13`.
+
+---
+
 ## [1.6.13] - 2026-12-19 — Unified Error Page Style Across All Engines
 
 ### Changed

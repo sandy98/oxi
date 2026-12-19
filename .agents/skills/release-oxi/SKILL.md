@@ -16,6 +16,7 @@ Follow these steps in order whenever releasing a new version of `oxi`.
 ## Safety Pre-Checks
 
 - Never commit, print, or log secrets from `setup.sh` (it is gitignored and contains the PyPI upload token).
+- Ensure `oxi/server` is the lightweight `oxi/server.stub` placeholder (`<= 4096` bytes) during `python3 -m build` so a platform-specific compiled ELF binary is never bundled into the `py3-none-any` wheel (`setup.sh` handles this automatically by stashing and restoring any locally compiled binary via an `EXIT` trap).
 - Confirm with the user before running `./update_git.sh` and `./setup.sh` unless the user explicitly requested a release in the current turn (PyPI versions are immutable once uploaded).
 
 ## Steps
