@@ -83,6 +83,9 @@ OxiServer is a polyglot engine. You can force the server to run on a specific en
 # Run using the default engine (defaults to C++ engine if it is built, otherwise executes Python engine)
 oxiserver app:app
 
+# Run in development mode with live auto-reload on .py and config.json edits (alias: --reload)
+oxiserver app:app --dev
+
 # Run using the C++ engine (requires `oxibuild` first)
 oxiserver app:app --cpp
 

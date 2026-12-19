@@ -71,6 +71,7 @@ class WebSocket:
         self._pings = {}
         self._pongs = {}
         self._roundtrips = {}
+        self._heartbeat_task: typing.Optional[asyncio.Task] = None
         self.client_state = CONNECTING
         self.application_state = CONNECTING
 
@@ -78,23 +79,42 @@ class WebSocket:
         """Periodically send WebSocket ping frames while the connection remains open.
 
         Started automatically as a background task when :meth:`accept` succeeds.
-        Closes the socket automatically if sending a ping fails.
+        Stops cleanly on task cancellation or disconnection, and closes the
+        socket if sending a ping fails.
         """
         async def do_heartbeating(interval: int):
             while True:
                 try:
                     await asyncio.sleep(interval)
+                    if self.application_state != CONNECTED or self.client_state != CONNECTED:
+                        break
                     await self.send_ping()
-                    if self.application_state != CONNECTED:
+                    if self.application_state != CONNECTED or self.client_state != CONNECTED:
                         break
-                    if self.client_state != CONNECTED:
-                        break
-                except:
-                    await self.close()
+                except asyncio.CancelledError:
+                    break
+                except Exception:
+                    if not self.closed:
+                        try:
+                            await self.close()
+                        except Exception:
+                            pass
                     break
 
         heartbeat_interval = 60 // self._heartbeat_rate
         await do_heartbeating(heartbeat_interval)
+
+    def _cancel_heartbeat(self) -> None:
+        """Cancel the background heartbeat task if it is still running."""
+        task = self._heartbeat_task
+        self._heartbeat_task = None
+        if task is not None and not task.done():
+            try:
+                current = asyncio.current_task()
+            except RuntimeError:
+                current = None
+            if task is not current:
+                task.cancel()
 
     async def receive(self) -> dict:
         """
@@ -218,7 +238,7 @@ class WebSocket:
             {"type": "websocket.accept", "subprotocol": subprotocol, "headers": headers}
         )
         try:
-            asyncio.create_task(self.start_heartbeat())
+            self._heartbeat_task = asyncio.create_task(self.start_heartbeat())
         except Exception as exc:
             print(f"Exception {exc} happened in heartbeat coroutine.")
 
@@ -228,6 +248,7 @@ class WebSocket:
             return
         if message_type == "websocket.disconnect":
             # self.application_state = DISCONNECTED
+            self._cancel_heartbeat()
             raise WSDisconnection(message.get("code", 1000), message.get("reason", ''))
 
     async def receive_text(self) -> str:
@@ -373,8 +394,14 @@ class WebSocket:
         self._pings[payload.decode('utf_8')] = time()    
         try:
             await self.send({"type": "websocket.ping", "bytes": payload})
-        except:
-            await self.close()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            if not self.closed:
+                try:
+                    await self.close()
+                except Exception:
+                    pass
     
     async def send_pong(self, message):
         """Reply to a client ``ping`` frame with a matching ``pong`` frame.
@@ -392,15 +419,23 @@ class WebSocket:
     async def close(self, code: int = 1000, reason= None) -> None:
         """Close the WebSocket connection cleanly.
 
+        Cancels any active background heartbeat task and sends a
+        ``websocket.close`` frame if the connection has not already been closed.
+
         Args:
             code (int): RFC 6455 close status code. Defaults to ``1000``
                 (Normal Closure).
             reason (str | None): Optional human-readable close reason.
         """
-        await self.send(
-            {"type": "websocket.close", "code": code, "reason": reason or ""}
-        )
-        self.application_state = DISCONNECTED
+        self._cancel_heartbeat()
+        if self.application_state == DISCONNECTED:
+            return
+        try:
+            await self.send(
+                {"type": "websocket.close", "code": code, "reason": reason or ""}
+            )
+        finally:
+            self.application_state = DISCONNECTED
 
     @property
     def closed(self):

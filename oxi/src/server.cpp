@@ -1926,7 +1926,7 @@ void signal_worker() {
                 server_fd = -1;
             }
 
-            // Safely stop the Python loop
+            // Safely stop the Python loop (lifespan shutdown + drain active WebSocket/SSE tasks)
             PyGILState_STATE gstate = PyGILState_Ensure();
             PyRun_SimpleString(
                 "import asyncio\n"
@@ -1934,8 +1934,12 @@ void signal_worker() {
                 "async def _stop_server():\n"
                 "    if hasattr(server, '_lifespan_q'):\n"
                 "        await server._lifespan_q.put({'type': 'lifespan.shutdown'})\n"
-                "        await server._lifespan_ev.wait()\n"
-                "        await server._lifespan_task\n"
+                "        try:\n"
+                "            await asyncio.wait_for(server._lifespan_ev.wait(), timeout=5.0)\n"
+                "            await server._lifespan_task\n"
+                "        except Exception:\n"
+                "            pass\n"
+                "    await server.cancel_pending_tasks(server._embedded_global_loop)\n"
                 "    server._embedded_global_loop.stop()\n"
                 "asyncio.run_coroutine_threadsafe(_stop_server(), server._embedded_global_loop)\n"
             );
@@ -2000,6 +2004,7 @@ void print_usage(const char* prog_name) {
               << "  -h, --host HOST        Bind socket to HOST (default: 0.0.0.0)\n"
               << "  -p, --port PORT        Bind socket to PORT (default: 8086)\n"
               << "  -w, --workers N        Number of workers (reserved for future use)\n"
+              << "      --dev, --reload    Auto-reload on .py and config.json changes (via oxiserver)\n"
               << "      --version          Show version and exit\n"
               << "      --help             Show this help message and exit\n"
               << "\n"

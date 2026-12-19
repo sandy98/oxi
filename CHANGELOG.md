@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.6.16] - 2026-12-19 — Clean WebSocket Shutdown & `oxiserver --dev` Live Reload
+
+### Added
+- **Live auto-reload dev mode (`oxi/__main__.py`)**: Added `--dev` (and `--reload` alias) to `oxiserver`, powered by a lightweight cross-platform parent supervisor that recursively watches `.py` files and `config.json`, gracefully restarts the server on changes (triggering `lifespan.shutdown`), and survives syntax errors until fixed.
+- **Pending-task shutdown helper (`oxi/server.py`)**: Added `cancel_pending_tasks()` to cancel and drain active WebSocket, heartbeat, and SSE tasks before closing the event loop.
+- **CLI & documentation updates (`oxi/server.py`, `oxi/src/server.cpp`, `README.md`, `docs/quickstart.md`)**: Documented `--dev` / `--reload` in `--help` output and quickstart guides.
+
+### Fixed
+- **Clean WebSocket & heartbeat teardown (`oxi/tina/websocket.py`, `oxi/server.py`, `oxi/src/server.cpp`)**: Tracked and cancelled `WebSocket._heartbeat_task` on disconnect/close, stopped bare `except:` blocks from calling `await self.close()` on `CancelledError` / closed loops, handled `CancelledError` in `websocket_handler()` with a best-effort `1001 Going Away` frame, and added a 5-second lifespan timeout plus pending-task cancellation in C++'s `_stop_server()`.
+
+---
+
 ## [1.6.15] - 2026-12-19 — Nested CGI Directory Protection in `static.py` & GitHub Language Stats
 
 ### Fixed

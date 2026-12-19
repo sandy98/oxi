@@ -1132,6 +1132,15 @@ async def websocket_handler(scope, reader, writer, app):
                 await writer.wait_closed()
             except Exception:
                 pass
+    except asyncio.CancelledError:
+        # Server is shutting down gracefully: attempt a 1001 Going Away frame and close transport
+        try:
+            if not writer.is_closing():
+                writer.write(bytes([0x88, 2]) + (1001).to_bytes(2, "big"))
+                writer.close()
+        except Exception:
+            pass
+        raise
     except Exception as exc:
         etype, _, tb = sys.exc_info()
         await log_msg(f"Exception '{etype}' occurred in websocket handler: {exc}")
@@ -1271,6 +1280,27 @@ async def run_lifespan(app, loop):
     _lifespan_ready = True
     return receive_queue, shutdown_event, app_task
 
+async def cancel_pending_tasks(loop: asyncio.AbstractEventLoop, timeout: float = 2.0):
+    """Cancel and drain all pending tasks on ``loop`` except the current task.
+
+    Ensures long-lived WebSocket handlers, heartbeat loops, and SSE generators
+    shut down cleanly before ``loop.close()`` is called, avoiding
+    ``Task was destroyed but it is pending!`` warnings.
+    """
+    current = asyncio.current_task(loop)
+    pending = [t for t in asyncio.all_tasks(loop) if t is not current and not t.done()]
+    if not pending:
+        return
+    for task in pending:
+        task.cancel()
+    try:
+        await asyncio.wait_for(
+            asyncio.gather(*pending, return_exceptions=True),
+            timeout=timeout,
+        )
+    except asyncio.TimeoutError:
+        pass
+
 def run_standalone_server(host: str, port: int, python_app, loop: asyncio.AbstractEventLoop):
 
     # =====================================================================
@@ -1345,6 +1375,8 @@ def run_standalone_server(host: str, port: int, python_app, loop: asyncio.Abstra
             except Exception as e:
                 print(f"{CYAN}[Python Worker]{RESET} Lifespan shutdown error: {e}")
                 os._exit(1)
+            finally:
+                await cancel_pending_tasks(loop)
 
     try:
         loop.run_until_complete(start_standalone_server())
@@ -1436,6 +1468,10 @@ def run_worker_server(python_app, loop: asyncio.AbstractEventLoop):
             sys.stdout.write(f"\nPYTHON: 🚀 Oxi Worker leaving the stage... (PID: {os.getpid()}).\n")
             sys.stdout.flush()
         finally:
+            try:
+                loop.run_until_complete(cancel_pending_tasks(loop))
+            except Exception:
+                pass
             loop.close()
 
 def run(app, host:str="0.0.0.0", port:int=8086):
@@ -1731,6 +1767,7 @@ def main():
         print(f"Options:")
         print(f"  -h, --host HOST        Bind socket to HOST (default: 0.0.0.0)")
         print(f"  -p, --port PORT        Bind socket to PORT (default: 8086)")
+        print(f"      --dev, --reload    Auto-reload on .py and config.json changes (via oxiserver)")
         print(f"      --version          Show version and exit")
         print(f"      --help             Show this help message and exit")
         print(f"\nArguments:")
