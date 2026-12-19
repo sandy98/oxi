@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.6.13] - 2026-12-19 — Unified Error Page Style Across All Engines
+
+### Changed
+- **Unified HTML error page UI (`oxi/src/server.cpp`, `oxi/server.jl`)**: Updated `send_error_html()` in the C++ engine to use the same card-based monospace `.error-container` layout, red heading, `.details` panel (including `Server Timestamp`), and footer used by `oxi/static.py`, `oxi/server.py`, and `OxiApp`, and aligned the Julia engine's error footer text.
+
+---
+
 ## [1.6.12] - 2026-12-19 — Unified Directory Listing Style Across All Engines
 
 ### Added

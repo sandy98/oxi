@@ -22,6 +22,7 @@ virtual-env/
 .virtual-env/
 oxi/sessions/
 sessions/
+logs/
 *.pyc
 *.pyo
 *.pyd

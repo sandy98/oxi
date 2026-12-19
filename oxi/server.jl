@@ -851,7 +851,7 @@ function send_error_response(client_socket,
                 <b>Server Timestamp:</b> $(get_styled_date())
             </div>
         </div>
-        <div class="footer">OxiServer/$(CONFIG["version"]) (C++/Julia Powered static/ASGI/WSGI Server)</div>
+        <div class="footer">OxiServer/$(CONFIG["version"]) (C++/Julia Powered ASGI Engine)</div>
     </body>
     </html>
     """

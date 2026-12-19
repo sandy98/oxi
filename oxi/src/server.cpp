@@ -736,17 +736,36 @@ void send_error_html(int client_fd, const Request& request, int status_code, con
     std::string protocol = request.get_protocol();
     std::string request_line = method + " " + path + " " + protocol;
 
-    // 3. Build HTML body
-    std::string body = "<!DOCTYPE html>\n<html>\n<head>"
-                       "<title>" + std::to_string(status_code) + " " + status_phrase + "</title>"
-                       "<style>body { font-family: monospace; margin: 3rem; background: #fafafa; }</style>"
-                       "</head>\n<body>\n"
-                       "<h1>" + std::to_string(status_code) + " " + status_phrase + "</h1>"
-                       "<p>" + msg + "</p>"
-                       "<div><b>Client IP:</b> " + client_ip + "<br>"
-                       "<b>Request:</b> " + request_line + "</div>\n"
-                       "<hr><small>OxiServer/" + VERSION + " (C++ Powered)</small>\n"
-                       "</body>\n</html>";
+    // 3. Build HTML body (unified card-style monospace layout matching static.py, server.py, server.jl & OxiApp)
+    std::ostringstream html;
+    html << "<!DOCTYPE html>\n"
+         << "<html>\n"
+         << "<head>\n"
+         << "    <meta charset=\"UTF-8\">\n"
+         << "    <title>" << status_code << " " << status_phrase << "</title>\n"
+         << "    <style>\n"
+         << "        body { font-family: 'monospace', sans-serif; margin: 3rem; background: #fafafa; color: #111; text-align: center; }\n"
+         << "        .error-container { max-width: 600px; margin: 0 auto; background: white; padding: 2.5rem; border-radius: 6px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); border: 1px solid #eaeaea; }\n"
+         << "        h1 { font-size: 1.8rem; color: #cc3333; margin-top: 0; padding-bottom: 0.5rem; border-bottom: 1px solid #eaeaea; }\n"
+         << "        p { font-size: 1.1rem; color: #333; line-height: 1.6; }\n"
+         << "        .details { font-size: 0.9rem; color: #666; background: #f5f5f5; padding: 0.8rem; border-radius: 4px; text-align: left; word-break: break-all; margin-top: 1.5rem; }\n"
+         << "        .footer { margin-top: 2.5rem; border-top: 1px solid #eaeaea; padding-top: 0.8rem; font-size: 0.85rem; color: #666; text-align: center; }\n"
+         << "    </style>\n"
+         << "</head>\n"
+         << "<body>\n"
+         << "    <div class=\"error-container\">\n"
+         << "        <h1>" << status_code << " " << status_phrase << "</h1>\n"
+         << "        <p>" << msg << "</p>\n"
+         << "        <div class=\"details\">\n"
+         << "            <b>Client IP:</b> " << client_ip << "<br>\n"
+         << "            <b>Request:</b> " << request_line << "<br>\n"
+         << "            <b>Server Timestamp:</b> " << get_styled_date() << "\n"
+         << "        </div>\n"
+         << "    </div>\n"
+         << "    <div class=\"footer\">OxiServer/" << VERSION << " (C++/Julia Powered ASGI Engine)</div>\n"
+         << "</body>\n"
+         << "</html>\n";
+    std::string body = html.str();
 
     // 4. Build headers
     std::string headers = "HTTP/1.1 " + std::to_string(status_code) + " " + status_phrase + "\r\n"
