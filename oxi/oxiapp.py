@@ -1,9 +1,13 @@
+import json
 import logging
+import os
+import secrets
 import sys
 from http import HTTPStatus
 from typing import Callable, Any
 from pathlib import Path
 from inspect import iscoroutinefunction
+from urllib.parse import unquote_plus
 
 logger = logging.getLogger("oxi.app")
 logger.addHandler(logging.NullHandler())
@@ -19,14 +23,22 @@ try:
     # When imported as a package (e.g., `import oxi.oxiapp`)
     from .config import __config__ as CONFIG
     from ._version import __version__
+    from .session_backends import SessionBackend, resolve_session_backend
+    from .tina.context import current_session
     from .tina.tinapp import TinApp
+    from .tina.tinaserver import TinaHandler
+    from .tina.utils import SmartDict
     from .utils import to_bytes
     from .server import get_styled_date
 except ImportError:
     # When run as a script or dynamically loaded
     from config import __config__ as CONFIG
     from _version import __version__
+    from session_backends import SessionBackend, resolve_session_backend
+    from tina.context import current_session
     from tina.tinapp import TinApp
+    from tina.tinaserver import TinaHandler
+    from tina.utils import SmartDict
     from utils import to_bytes
     from server import get_styled_date
 
@@ -53,27 +65,242 @@ class OxiApp(TinApp):
         name (str): Human-readable application name.
         private_state (dict | None): Application-scoped state dictionary
             optionally shared with the ASGI lifespan ``state``.
+        session_backend (SessionBackend): Active pluggable session store
+            (defaults to :class:`~oxi.session_backends.SQLiteSessionBackend`).
     """
-    def __init__(self, name:str|None=None,  *args , **kw):
+    def __init__(
+        self,
+        name: str | None = None,
+        *args,
+        session_backend: str | SessionBackend | None = None,
+        session_ttl: int | None = None,
+        session_secret: str | bytes | None = None,
+        session_cookie_name: str = "session_id",
+        session_options: dict[str, Any] | None = None,
+        **kw,
+    ):
         """Initialize an ``OxiApp`` instance.
 
         Args:
             name (str | None): Optional display name for the application.
                 Defaults to the class name (``"OxiApp"``).
             *args: Positional arguments forwarded to :class:`~oxi.tina.tinapp.TinApp`.
+            session_backend (str | SessionBackend | None): Session storage
+                backend name (``"sqlite"``/``"tina"``, ``"memory"``,
+                ``"cookie"``, ``"redis"``, ``"none"``, or ``"module:attr"``),
+                a custom :class:`~oxi.session_backends.SessionBackend` instance,
+                or ``None`` to resolve from ``OXI_SESSION_BACKEND`` /
+                ``config.json`` (defaulting to ``"sqlite"``).
+            session_ttl (int | None): Session expiration lifetime in seconds.
+                Defaults to ``config["session_ttl"]`` (``3600``).
+            session_secret (str | bytes | None): Signing secret for the
+                ``"cookie"`` backend (falls back to ``OXI_SESSION_SECRET`` or
+                ``config["session_secret"]``).
+            session_cookie_name (str): Browser cookie name for sessions.
+                Defaults to ``"session_id"``.
+            session_options (dict | None): Extra keyword arguments forwarded
+                to the resolved session backend constructor.
             **kw: Keyword arguments forwarded to :class:`~oxi.tina.tinapp.TinApp`.
                 An optional ``state`` dictionary may also be passed to seed
                 ``self.private_state``.
         """
-        super(OxiApp, self).__init__(*args, **kw)
+        initial_state = kw.pop("state", {})
         self.config = CONFIG
         self.version = __version__
         self.name = name or self.__class__.__name__
-        self.private_state:dict | None = {}
-        if 'state' in kw:
-            self.private_state = kw['state']
+        self.session_backend: SessionBackend = self._build_session_backend(
+            session_backend,
+            session_secret=session_secret,
+            session_options=session_options,
+        )
+        super(OxiApp, self).__init__(*args, **kw)
+        self.session_ttl = int(
+            session_ttl if session_ttl is not None else CONFIG.get("session_ttl", 3600)
+        )
+        self.session_cookie_name = session_cookie_name
+        self.private_state: dict | None = initial_state
         self._startup_funcs = []
         self._shutdown_funcs = []
+
+    def _build_session_backend(
+        self,
+        backend: str | SessionBackend | None,
+        *,
+        session_secret: str | bytes | None = None,
+        session_options: dict[str, Any] | None = None,
+    ) -> SessionBackend:
+        spec = backend
+        if spec is None:
+            spec = os.environ.get("OXI_SESSION_BACKEND") or CONFIG.get("session_backend", "sqlite")
+        secret = (
+            session_secret
+            if session_secret is not None
+            else os.environ.get("OXI_SESSION_SECRET") or CONFIG.get("session_secret")
+        )
+        opts = dict(session_options or {})
+        if isinstance(spec, str) and spec.strip().lower() == "redis":
+            if "url" not in opts and CONFIG.get("session_redis_url"):
+                opts["url"] = CONFIG["session_redis_url"]
+        return resolve_session_backend(
+            spec,
+            dir_resolver=lambda: self.session_directory,
+            secret_key=secret,
+            options=opts,
+        )
+
+    def set_session_backend(
+        self,
+        backend: str | SessionBackend,
+        *,
+        session_ttl: int | None = None,
+        session_secret: str | bytes | None = None,
+        session_options: dict[str, Any] | None = None,
+    ) -> SessionBackend:
+        """Replace and initialize the active session storage backend at runtime.
+
+        Args:
+            backend (str | SessionBackend): Backend name, ``"module:attr"``
+                path, or :class:`~oxi.session_backends.SessionBackend` instance.
+            session_ttl (int | None): Optional new TTL in seconds.
+            session_secret (str | bytes | None): Optional secret for ``"cookie"``.
+            session_options (dict | None): Optional backend-specific arguments.
+
+        Returns:
+            SessionBackend: The newly activated session backend.
+        """
+        self.session_backend = self._build_session_backend(
+            backend,
+            session_secret=session_secret,
+            session_options=session_options,
+        )
+        if session_ttl is not None:
+            self.session_ttl = int(session_ttl)
+        self.session_backend.initialize()
+        return self.session_backend
+
+    def _init_session_store(self) -> None:
+        self.session_backend.initialize()
+
+    def create_session_db(self):
+        """Initialize the configured session backend (SQLite DB or no-op)."""
+        self.session_backend.initialize()
+
+    async def _init_request_session(self, scope: dict) -> tuple[str, SmartDict, bool]: # type: ignore
+        if not self.session_backend.enabled:
+            return (
+                "",
+                SmartDict(user=None, csrf_token=TinaHandler.generate_csrf_token()), # type: ignore
+                True,
+            )
+        if self.session_backend.client_side:
+            cookies = self._parse_cookie_header(scope)
+            raw_token = unquote_plus(cookies.get(self.session_cookie_name, ""))
+            if raw_token:
+                sid, data, ok = self.session_backend.decode_cookie(raw_token)  # type: ignore[attr-defined]
+                if ok and sid and data is not None:
+                    return sid, SmartDict(data), True # type: ignore
+            return (
+                secrets.token_hex(16),
+                SmartDict(user=None, csrf_token=TinaHandler.generate_csrf_token()), # type: ignore
+                False,
+            )
+        return await super()._init_request_session(scope)
+
+    def _queue_initial_session_cookie(self, scope: dict, session_id: str) -> None:
+        if not self.session_backend.enabled or self.session_backend.client_side:
+            return
+        super()._queue_initial_session_cookie(scope, session_id)
+
+    async def _load_session_record(self, session_id: str) -> tuple[SmartDict | None, bool]: # type: ignore
+        if not self.session_backend.enabled:
+            return None, False
+        data, found = await self.session_backend.load(session_id)
+        if found and data is not None:
+            return SmartDict(data), True # type: ignore
+        return None, False
+
+    async def _delete_session_record(self, session_id: str) -> None:
+        if not self.session_backend.enabled:
+            return
+        await self.session_backend.delete(session_id)
+
+    async def save_session(self, *, force: bool = False, only_if_dirty: bool = False) -> None:
+        """Persist the active request's session through :attr:`session_backend`."""
+        if not self.session_backend.enabled:
+            return
+        ctx = current_session.get()
+        if ctx is None or ctx.get("session_deleted"):
+            return
+        sid = ctx.get("session_id")
+        if not sid:
+            return
+
+        dumped_session = json.dumps(ctx["session_data"], sort_keys=True, ensure_ascii=False)
+        is_dirty = dumped_session != ctx.get("initial_session_json")
+        if not force:
+            if only_if_dirty and not is_dirty:
+                return
+            if ctx.get("session_persisted") and not is_dirty:
+                return
+
+        if self.session_backend.client_side:
+            token = self.session_backend.encode_cookie(sid, ctx["session_data"], self.session_ttl)  # type: ignore[attr-defined]
+            scope = ctx.get("scope") or {}
+            self.set_cookie(
+                self.session_cookie_name,
+                token,
+                max_age=self.session_ttl,
+                path="/",
+                httponly=True,
+                secure=self._is_secure_request(scope),
+                samesite="Lax",
+            )
+        else:
+            await self.session_backend.save(sid, dict(ctx["session_data"]), self.session_ttl)
+
+        ctx["initial_session_json"] = dumped_session
+        ctx["session_persisted"] = True
+
+    async def store_session_data(self, session_id: str, session_data: SmartDict) -> None: # type: ignore
+        """Explicitly persist ``session_data`` under ``session_id`` via :attr:`session_backend`."""
+        if not self.session_backend.enabled:
+            return
+        await self.session_backend.save(session_id, dict(session_data), self.session_ttl)
+
+    async def rotate_session(self) -> str:
+        """Rotate the active session identifier through :attr:`session_backend`."""
+        if not self.session_backend.enabled:
+            return ""
+        if self.session_backend.client_side:
+            ctx = current_session.get()
+            new_sid = secrets.token_hex(16)
+            if ctx is not None:
+                ctx["session_id"] = new_sid
+                ctx["session_deleted"] = False
+                ctx["session_persisted"] = False
+            await self.save_session(force=True)
+            return new_sid
+        return await super().rotate_session()
+
+    async def delete_session(self) -> None:
+        """Destroy the active session through :attr:`session_backend`."""
+        if not self.session_backend.enabled:
+            ctx = current_session.get()
+            if ctx is not None:
+                ctx["session_data"] = SmartDict(user=None, csrf_token=TinaHandler.generate_csrf_token()) # type: ignore
+                ctx["session_deleted"] = True
+            return
+        await super().delete_session()
+
+    async def reload_session(self) -> SmartDict: # type: ignore
+        """Reload the active session snapshot from :attr:`session_backend`."""
+        if not self.session_backend.enabled or self.session_backend.client_side:
+            return self.session
+        return await super().reload_session()
+
+    async def cleanup_expired_sessions(self) -> int:
+        """Purge expired session records via :attr:`session_backend`."""
+        return await self.session_backend.cleanup()
 
     async def __call__(self, scope, receive, send):
         """ASGI 3.0 callable interface with full Lifespan protocol support.
@@ -118,6 +345,7 @@ class OxiApp(TinApp):
                                 await func()
                             else:
                                 func()
+                        await self.session_backend.close()
                         await send({'type': 'lifespan.shutdown.complete'})
                         return
                     except Exception as exc:

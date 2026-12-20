@@ -364,6 +364,7 @@ class TinApp():
         self.ws_routes = list(ws_routes) if ws_routes is not None else []
         self.sse_routes = list(sse_routes) if sse_routes is not None else []
         self.session_ttl: int = 3600
+        self.session_cookie_name: str = "session_id"
         if not nextcall:
             self._next = self.not_found
         else: 
@@ -371,6 +372,10 @@ class TinApp():
                 self._next = TinaHandler.wsgi2asgi(nextcall) # type: ignore
             else:       
                 self._next =  nextcall
+        self._init_session_store()
+
+    def _init_session_store(self) -> None:
+        """Initialize the session persistence store (overridable by subclasses)."""
         self.create_session_db()
 
     def _ctx(self) -> SmartDict:
@@ -532,12 +537,41 @@ class TinApp():
         return cookies
 
     def _extract_session_id(self, scope: dict) -> str | None:
-        """Return a validated incoming ``session_id`` cookie value, or ``None``."""
+        """Return a validated incoming session cookie value, or ``None``."""
         cookies = self._parse_cookie_header(scope)
-        raw_sid = unquote_plus(cookies.get("session_id", ""))
+        raw_sid = unquote_plus(cookies.get(self.session_cookie_name, ""))
         if raw_sid and _SESSION_ID_RE.match(raw_sid):
             return raw_sid
         return None
+
+    async def _init_request_session(self, scope: dict) -> tuple[str, SmartDict, bool]: # type: ignore
+        """Resolve or create ``(session_id, session_data, session_persisted)`` for a request."""
+        incoming_sid = self._extract_session_id(scope)
+        loaded_data = None
+        found = False
+        if incoming_sid is not None:
+            loaded_data, found = await self._load_session_record(incoming_sid)
+
+        if found and loaded_data is not None:
+            return incoming_sid, loaded_data, True # type: ignore
+        # Mint a fresh server-generated 256-bit ID (defends against session fixation)
+        return (
+            secrets.token_hex(32),
+            SmartDict(user=None, csrf_token=TinaHandler.generate_csrf_token()), # type: ignore
+            False,
+        )
+
+    def _queue_initial_session_cookie(self, scope: dict, session_id: str) -> None:
+        """Queue the initial outgoing session cookie for the active request."""
+        self.set_cookie(
+            self.session_cookie_name,
+            session_id,
+            max_age=self.session_ttl,
+            path='/',
+            httponly=True,
+            secure=self._is_secure_request(scope),
+            samesite='Lax',
+        )
 
     def get_session_id(self, scope):
         """Extract a valid ``session_id`` cookie from the ASGI scope, or generate a new one.
@@ -830,7 +864,7 @@ class TinApp():
             ctx["session_persisted"] = False
             scope = ctx.get("scope") or {}
             self.set_cookie(
-                "session_id",
+                self.session_cookie_name,
                 new_sid,
                 max_age=self.session_ttl,
                 path="/",
@@ -854,7 +888,7 @@ class TinApp():
         ctx["session_persisted"] = False
         scope = ctx.get("scope") or {}
         self.del_cookie(
-            "session_id",
+            self.session_cookie_name,
             path="/",
             httponly=True,
             secure=self._is_secure_request(scope),
@@ -928,21 +962,7 @@ class TinApp():
                 response_sent = True
             return await send(event)
 
-        incoming_sid = self._extract_session_id(scope)
-        loaded_data = None
-        found = False
-        if incoming_sid is not None:
-            loaded_data, found = await self._load_session_record(incoming_sid)
-
-        if found and loaded_data is not None:
-            session_id = incoming_sid
-            session_data = loaded_data
-            session_persisted = True
-        else:
-            # Mint a fresh server-generated 256-bit ID (defends against session fixation)
-            session_id = secrets.token_hex(32)
-            session_data = SmartDict(user=None, csrf_token=TinaHandler.generate_csrf_token()) # type: ignore
-            session_persisted = False
+        session_id, session_data, session_persisted = await self._init_request_session(scope)
 
         initial_session_json = json.dumps(session_data, sort_keys=True, ensure_ascii=False)
         session_token = current_session.set(SmartDict( # type: ignore
@@ -955,15 +975,7 @@ class TinApp():
             send=tracked_send,
             scope=scope,
         ))
-        self.set_cookie(
-            'session_id',
-            session_id,
-            max_age=self.session_ttl,
-            path='/',
-            httponly=True,
-            secure=self._is_secure_request(scope),
-            samesite='Lax',
-        )
+        self._queue_initial_session_cookie(scope, session_id)
  
         if self.scope.get("path").endswith("/") and len(self.scope.get("path")) > 1:  # type: ignore
             self.scope['path'] = self.scope.get('path')[:-1] # type: ignore
@@ -1129,6 +1141,7 @@ class TinApp():
             current_session.reset(session_token) # type: ignore
 
         elif len(response_body):
+            await self.save_session()
             total_len = 0
             if not isinstance(response_body, (tuple, list)):
                 response_body = [response_body]
@@ -1155,7 +1168,6 @@ class TinApp():
                 await send(bodydict)
             except:
                 pass
-            await self.save_session()
             current_session.reset(session_token) # type: ignore
         else:
             try:
@@ -1391,15 +1403,16 @@ class TinApp():
     async def redirect(self, where):
         """Send an HTTP ``303 See Other`` redirect response to ``where``.
 
-        Flushes any pending cookies queued via :meth:`set_cookie` onto the
-        redirect response headers. Callers should typically return ``b""`` (or
-        ``return await app.redirect(...)``) after invoking this method so no
-        additional body is sent.
+        Persists any pending session mutations and flushes queued cookies onto
+        the redirect response headers before sending ``http.response.start``.
+        Callers should typically return ``b""`` (or ``return await app.redirect(...)``)
+        after invoking this method so no additional body is sent.
 
         Args:
             where (str | bytes): Target URL or relative path for the
                 ``Location`` header (e.g., ``"/login"``).
         """
+        await self.save_session()
         response_headers = [(b'location', to_bytes(where))] # type: ignore
         if len(self.cookies_set):
             response_headers += self.cookies_set
@@ -1412,9 +1425,11 @@ class TinApp():
     async def nocontent(self):
         """Send an HTTP ``204 No Content`` response with any queued cookies.
 
+        Persists any pending session mutations before flushing headers.
         Useful for ``DELETE``, ``PUT``, or background action endpoints that do
         not return a response body.
         """
+        await self.save_session()
         response_headers = [(b'content-length', b'0')]
         if len(self.cookies_set):
             response_headers += self.cookies_set
@@ -1427,12 +1442,14 @@ class TinApp():
     async def reload(self, what):
         """Redirect the client with ``303 See Other`` to reload a resource.
 
-        Functionally equivalent to :meth:`redirect`, flushing any pending
-        ``Set-Cookie`` headers before sending the empty response body.
+        Functionally equivalent to :meth:`redirect`, persisting session changes
+        and flushing any pending ``Set-Cookie`` headers before sending the empty
+        response body.
 
         Args:
             what (str | bytes): Target URL or path to reload.
         """
+        await self.save_session()
         response_headers = [(b'location', to_bytes(what))] # type: ignore
         if len(self.cookies_set):
             response_headers += self.cookies_set

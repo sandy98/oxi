@@ -111,18 +111,90 @@ async def handle_upload():
 
 ---
 
-## Built-in SQLite Sessions
+## Built-in & Pluggable Sessions
 
-Every `OxiApp` comes with persistent server-side sessions backed by SQLite — no Redis or external middleware required.
+Every `OxiApp` ships with persistent server-side sessions backed by SQLite out of the box — no Redis or external middleware required. Following Oxi's *"Batteries Included, Zero Lock-In"* philosophy, you can keep the default SQLite WAL store or switch cleanly to in-memory sessions, HMAC-signed client-side cookies, Redis, stateless (`none`) mode, or your own custom backend.
 
 ### How Sessions Work
 
-1. On every incoming request, `OxiApp` reads and validates the `session_id` cookie against the active SQLite store. Unknown, malformed, or expired client-supplied tokens are rejected and replaced with a fresh server-minted 64-character hex token (`secrets.token_hex(32)`, 256 bits) to prevent session fixation. The outgoing `session_id` cookie is sent with `Path=/`, `HttpOnly`, `SameSite=Lax`, `Max-Age=<app.session_ttl>` (default `3600` seconds), and `Secure` automatically when served over HTTPS (or behind an `X-Forwarded-Proto: https` reverse proxy).
-2. Session data is stored in `<session_directory>/sessions.sqlite` (defaults to `./sessions/sessions.sqlite`, configurable via `TinaHandler.config["sessions-dir"]`) using SQLite WAL mode, atomic `INSERT ... ON CONFLICT(sid) DO UPDATE` upserts, and server-side `expires_at` TTL enforcement with automatic periodic cleanup.
+1. On every incoming request, `OxiApp` reads and validates the `session_id` cookie against the active session backend. For server-side stores (`sqlite`, `memory`, `redis`, custom), unknown, malformed, or expired client-supplied tokens are rejected and replaced with a fresh server-minted 64-character hex token (`secrets.token_hex(32)`, 256 bits) to prevent session fixation. The outgoing `session_id` cookie is sent with `Path=/`, `HttpOnly`, `SameSite=Lax`, `Max-Age=<app.session_ttl>` (default `3600` seconds), and `Secure` automatically when served over HTTPS (or behind an `X-Forwarded-Proto: https` reverse proxy).
+2. By default (`session_backend="sqlite"`), session data is stored in `<session_directory>/sessions.sqlite` (defaults to `./sessions/sessions.sqlite`, configurable via `TinaHandler.config["sessions-dir"]` or `session_options={"sessions_dir": "..."}`) using SQLite WAL mode, atomic `INSERT ... ON CONFLICT(sid) DO UPDATE` upserts, and server-side `expires_at` TTL enforcement with automatic periodic cleanup.
 3. New sessions are initialized automatically as a `SmartDict` containing:
    - `user`: `None`
    - `csrf_token`: Auto-generated CSRF token
-4. Dirty-tracking ensures read-only requests skip redundant SQLite writes (preventing lost-update races between concurrent browser tabs), while unmatched/static requests never insert empty rows. Updates are persisted automatically when modified at the end of a request, or immediately via `set_session_value()`, `del_session_value()`, or `save_session()`.
+4. Dirty-tracking ensures read-only requests skip redundant writes (preventing lost-update races between concurrent browser tabs), while unmatched/static requests never insert empty rows. Updates are committed before response or redirect headers are flushed, or immediately via `set_session_value()`, `del_session_value()`, or `save_session()`.
+
+### Pluggable Session Backends (`OxiApp`)
+
+Choose a backend per application via `OxiApp(..., session_backend=...)`, at runtime via `app.set_session_backend(...)`, via the `OXI_SESSION_BACKEND` environment variable, or via `"session_backend"` in `config.json`:
+
+| Backend | Aliases | Storage | Best For |
+| :--- | :--- | :--- | :--- |
+| `"sqlite"` *(default)* | `"tina"`, `"oxi"` | Local SQLite WAL DB (`sessions.sqlite`) | Single-node production apps, zero external dependencies |
+| `"memory"` | — | Thread-safe in-process dict (TTL + `max_sessions` cap) | Unit tests, ephemeral dev servers, stateless demos |
+| `"cookie"` | — | HMAC-SHA256 signed client-side cookie (zero deps) | Multi-worker / containerized deployments without shared storage |
+| `"redis"` | — | Distributed Redis (`redis.asyncio`, native `EX` TTL) | Multi-node production clusters (`pip install redis`) |
+| `"none"` | `"null"` | Disabled (per-request dict only, no cookies / no DB) | Stateless JSON APIs & microservices |
+| `"module:attr"` or instance | — | Any custom `SessionBackend` subclass / factory | PostgreSQL, Memcached, DynamoDB, encrypted cookies, etc. |
+
+#### Configuration Examples
+
+```python
+from oxi.oxiapp import OxiApp
+
+# 1. Default: TinA's hardened SQLite WAL store
+app = OxiApp("My App")
+
+# 2. In-memory store (great for testing or ephemeral demos)
+app = OxiApp("Test App", session_backend="memory", session_ttl=1800, session_options={"max_sessions": 5000})
+
+# 3. Signed client-side cookie store (stateless across workers)
+app = OxiApp(
+    "Cloud App",
+    session_backend="cookie",
+    session_secret="replace-with-a-long-random-secret",  # or set OXI_SESSION_SECRET
+    session_ttl=7200,
+)
+
+# 4. Distributed Redis store (requires `pip install redis`)
+app = OxiApp(
+    "Cluster App",
+    session_backend="redis",
+    session_options={"url": "redis://localhost:6379/0", "prefix": "myapp:sess:"},
+)
+
+# 5. Disable sessions & cookies completely for a stateless API
+api = OxiApp("Stateless API", session_backend="none")
+```
+
+#### Custom Session Backend
+
+Implement the minimal 3-method `SessionBackend` interface (plus optional `cleanup()` / `close()`) and pass an instance or `"module:attr"` import path:
+
+```python
+from oxi.oxiapp import OxiApp
+from oxi.session_backends import SessionBackend
+
+class MyCustomStore(SessionBackend):
+    name = "my_custom"
+
+    async def load(self, session_id: str) -> tuple[dict | None, bool]:
+        ...
+
+    async def save(self, session_id: str, data: dict, ttl: int) -> None:
+        ...
+
+    async def delete(self, session_id: str) -> None:
+        ...
+
+app = OxiApp("Custom", session_backend=MyCustomStore())
+# Or configure via import path / env var:
+# OXI_SESSION_BACKEND=my_module:MyCustomStore oxiserver app:app
+```
+
+```{warning}
+`CookieSessionBackend` signs cookies with HMAC-SHA256 to guarantee tamper resistance, but the payload is Base64-encoded JSON (not encrypted). Never store passwords, API keys, or confidential data inside `app.session` when using `session_backend="cookie"`, and always set a persistent `session_secret` (or `OXI_SESSION_SECRET`) in production.
+```
 
 ### Session Lifecycle Helpers
 

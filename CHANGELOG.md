@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.8.0] - 2026-12-20 — Pluggable Session Backends for `OxiApp`
+
+### Added
+- **Pluggable session backends (`oxi/session_backends.py`, `oxi/oxiapp.py`, `oxi/config.py`, `oxi/__init__.py`)**: Introduced a minimal async `SessionBackend` interface (`load`, `save`, `delete`, optional `initialize`/`cleanup`/`close`) and `resolve_session_backend()` supporting:
+  - `sqlite` / `tina` / `oxi` *(default)*: Persistent SQLite WAL store (`SQLiteSessionBackend`).
+  - `memory`: Thread-safe JSON-isolated in-memory store with TTL expiry and bounded `max_sessions` eviction (`MemorySessionBackend`).
+  - `cookie`: Zero-dependency HMAC-SHA256 signed client-side cookie store with tamper/expiry validation, `max_cookie_size` guard, and `OXI_SESSION_SECRET` / `session_secret` support (`CookieSessionBackend`).
+  - `redis`: Optional distributed Redis store via `redis.asyncio` with native `EX` TTL and automatic `lifespan.shutdown` teardown (`RedisSessionBackend`).
+  - `none` / `null`: Stateless mode emitting no session cookies and creating no database files (`NullSessionBackend`).
+  - Custom `SessionBackend` instances or `"module:attr"` import paths, configurable via `OxiApp(..., session_backend=...)`, `app.set_session_backend(...)`, `OXI_SESSION_BACKEND`, or `"session_backend"` / `"session_ttl"` in `config.json`.
+- **Documentation (`docs/forms_sessions.md`, `docs/api.md`, `docs/architecture.md`)**: Documented all built-in and custom session backends, configuration examples, security notes for signed cookies, and full Sphinx autodoc API reference.
+
+### Changed
+- **Pre-header session commit & subclass hooks (`oxi/tina/tinapp.py`)**: Added clean subclass hooks (`_init_session_store()`, `_init_request_session()`, `_queue_initial_session_cookie()`, `session_cookie_name`) while keeping `TinApp` standalone, and committed `save_session()` prior to flushing headers on `200`, `redirect()`, `nocontent()`, and `reload()` responses (eliminating redirect-before-commit races and enabling signed client-side cookies).
+
+### Fixed
+- **`OxiApp(..., state=...)` initialization (`oxi/oxiapp.py`)**: Popped `state` before forwarding `**kw` to `TinApp.__init__()` so passing initial lifespan state no longer raises `TypeError`.
+
+---
+
 ## [1.7.8] - 2026-12-20 — Hardened `TinApp` Sessions, Cookies, SQLite WAL Store & Concurrency
 
 ### Added

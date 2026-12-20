@@ -29,6 +29,14 @@ This section contains the automatically generated API documentation for the Oxi 
    :show-inheritance:
 ```
 
+## Session Backends
+
+```{eval-rst}
+.. automodule:: oxi.session_backends
+   :members: SessionBackend, SQLiteSessionBackend, MemorySessionBackend, CookieSessionBackend, RedisSessionBackend, NullSessionBackend, resolve_session_backend
+   :show-inheritance:
+```
+
 ## WebSockets
 
 ```{eval-rst}
