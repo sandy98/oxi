@@ -185,16 +185,12 @@ async def secret():
 
 ### Custom Error Pages with `app.error()`
 
-You can also invoke `app.error()` directly when you want to attach a custom detail message (`msg`) — `scope` and `send` automatically fall back to the active request context:
+You can also invoke `app.error(code=404, msg="")` directly from any route handler. The HTTP reason phrase is derived automatically via Python's `http.HTTPStatus` (and any unknown or non-standard status code is safely normalized to `400 Bad Request`), while `scope` and `send` are read automatically from the active request context:
 
 ```python
 @app.get("/fail")
 async def fail():
-    await app.error(
-        400,
-        phrase="Bad Request",
-        msg="Missing required parameter 'token'.",
-    )
+    await app.error(400, "Missing required parameter 'token'.")
     return b""
 ```
 

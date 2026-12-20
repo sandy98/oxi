@@ -1,5 +1,6 @@
 import logging
 import sys
+from http import HTTPStatus
 from typing import Callable, Any
 from pathlib import Path
 from inspect import iscoroutinefunction
@@ -130,30 +131,31 @@ class OxiApp(TinApp):
         else: 
             await super(OxiApp, self).__call__(scope, receive, send)
 
-    async def error(self, code=404, phrase="Not Found", scope=None, _=None, send=None, msg: str = ""):
+    async def error(self, code: int = 404, msg: str = ""):
         """Send a styled HTML error page for an HTTP error status.
 
         Overrides :meth:`TinApp.error` to include client IP, HTTP method/path,
-        server timestamp, and an optional detailed ``msg``. When ``scope`` or
-        ``send`` are omitted inside a route handler, they fall back to the
-        active request's :attr:`scope` and :attr:`send`.
+        server timestamp, and an optional detailed ``msg`` using the active
+        request's :attr:`scope` and :attr:`send`. The HTTP reason phrase is
+        derived automatically via :class:`http.HTTPStatus`; unknown or
+        non-standard status codes fall back to ``400 Bad Request``.
 
         Args:
             code (int): HTTP status code (e.g., ``403``, ``404``, ``500``).
                 Defaults to ``404``.
-            phrase (str): Short HTTP status phrase (e.g., ``"Not Found"``).
-                Defaults to ``"Not Found"``.
-            scope (dict | None): ASGI connection scope dictionary. Defaults to
-                the active request's :attr:`scope`.
-            _ (Any): Unused ASGI ``receive`` placeholder for compatibility.
-                Defaults to ``None``.
-            send (Callable | None): ASGI ``send`` coroutine. Defaults to the
-                active request's :attr:`send`.
             msg (str): Optional human-readable error message displayed in the
                 page body. Defaults to ``""``.
         """
-        rscope = scope or self.scope or {}
-        rsend = send or self.send
+        try:
+            status = HTTPStatus(code)
+            code = status.value
+            phrase = status.phrase
+        except (ValueError, TypeError):
+            code = HTTPStatus.BAD_REQUEST.value
+            phrase = HTTPStatus.BAD_REQUEST.phrase
+
+        rscope = self.scope or {}
+        rsend = self.send
         html_error_payload = f"""
             <!DOCTYPE html>
             <html>

@@ -38,15 +38,8 @@ visitors = 0
 @app.get("/raise")
 @app.get("/raise/<code:int>")
 async def raise_error(code=500):
-    from http import HTTPStatus
-    phrase = ""
-    try:
-        phrase = HTTPStatus(code).phrase
-    except Exception as exc:
-        phrase = str(exc)
-
-    msg = app.form.get("err_msg", 'Something horrible happened!')
-    await app.error(code, phrase=phrase, scope=app.scope, send=app.send, msg=msg, _=None)
+    msg = app.form.get("err_msg", "Something horrible happened!")
+    await app.error(code, msg)
 
 @app.get("/home")
 async def index():

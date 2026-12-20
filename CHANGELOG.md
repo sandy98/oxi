@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.7.6] - 2026-12-20 — Simplified `error(code, msg)` API & `TinApp` Lifecycle Fixes
+
+### Changed
+- **Simplified `TinApp.error()` and `OxiApp.error()` (`oxi/tina/tinapp.py`, `oxi/oxiapp.py`, `oxi/apps/demo.py`, `docs/oxiapp.md`)**: Reduced the method signature on both classes to `async def error(self, code: int = 404, msg: str = "")`, pulling `scope` and `send` automatically from the active request context and deriving the HTTP reason phrase via `http.HTTPStatus` (normalizing invalid/non-standard codes to `400 Bad Request`). Updated internal callers, `/raise` in `demo.py`, and Read the Docs examples.
+
+### Fixed
+- **Prevented duplicate ASGI responses after `error()` / `redirect()` (`oxi/tina/tinapp.py`)**: Tracked `http.response.start` via `tracked_send` (`response_sent`) and treated `None` route return values as `b""`, stopping matched handlers that already sent a response from emitting a second HTTP response or falling through to `self.next`.
+- **Isolated route lists per app instance (`oxi/tina/tinapp.py`)**: Replaced mutable default list arguments (`routes=[]`, `ws_routes=[]`, `sse_routes=[]`) in `TinApp.__init__()` with `None` defaults so separate `TinApp`/`OxiApp` instances in the same process never share routes.
+- **Accurate UTF-8 `Content-Length` in `TinApp.error()` (`oxi/tina/tinapp.py`)**: Computed `Content-Length` from UTF-8 encoded bytes rather than character length.
+
+---
+
 ## [1.7.5] - 2026-12-20 — Demo Chatroom Drag-and-Drop File & Media Sharing
 
 ### Added

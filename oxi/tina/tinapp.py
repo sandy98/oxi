@@ -338,27 +338,27 @@ class TinApp():
     
     def __init__(
             self, 
-            routes: list = [], 
-            ws_routes: list = [], 
-            sse_routes: list = [], 
+            routes: list | None = None, 
+            ws_routes: list | None = None, 
+            sse_routes: list | None = None, 
             nextcall: Callable = not_found_app
         ):
         """Initialize a ``TinApp`` instance and prepare its SQLite session store.
 
         Args:
-            routes (list[Route]): Initial list of HTTP ``Route`` objects.
-                Defaults to an empty list.
-            ws_routes (list): Initial list of WebSocket route definitions.
-                Defaults to an empty list.
-            sse_routes (list): Initial list of Server-Sent Events route
-                definitions. Defaults to an empty list.
+            routes (list[Route] | None): Initial list of HTTP ``Route`` objects.
+                Defaults to a new empty list.
+            ws_routes (list | None): Initial list of WebSocket route definitions.
+                Defaults to a new empty list.
+            sse_routes (list | None): Initial list of Server-Sent Events route
+                definitions. Defaults to a new empty list.
             nextcall (Callable): Fallback ASGI or WSGI application invoked when
                 no local route matches the incoming request. WSGI callables are
                 automatically adapted to ASGI. Defaults to :func:`not_found_app`.
         """
-        self.routes = routes
-        self.ws_routes = ws_routes
-        self.sse_routes = sse_routes
+        self.routes = list(routes) if routes is not None else []
+        self.ws_routes = list(ws_routes) if ws_routes is not None else []
+        self.sse_routes = list(sse_routes) if sse_routes is not None else []
         if not nextcall:
             self._next = self.not_found
         else: 
@@ -684,18 +684,26 @@ class TinApp():
                 else:
                     raise ValueError(f"Unexpected message: {message}")
 
+        response_sent = False
+
+        async def tracked_send(event: dict):
+            nonlocal response_sent
+            if isinstance(event, dict) and event.get("type") == "http.response.start":
+                response_sent = True
+            return await send(event)
+
         session_id = self.get_session_id(scope)
         session_data = await self.get_session_data(session_id)
         session_token = current_session.set(SmartDict(session_id=session_id,  # type: ignore
                                                       session_data=session_data, 
                                                       initial_session_data=session_data, 
-                                                      receive=receive, send=send, )) # type: ignore
+                                                      receive=receive, send=tracked_send, )) # type: ignore
         # if session_id not in global_flash_queues:
         #     global_flash_queues[session_id] = asyncio.Queue()
         self.set_cookie('session_id', session_id, max_age=60 * 60)
         current_session.get()['scope'] = scope # type: ignore
         current_session.get()['receive'] = receive # type: ignore
-        current_session.get()['send'] = send # type: ignore
+        current_session.get()['send'] = tracked_send # type: ignore
  
         if self.scope.get("path").endswith("/") and len(self.scope.get("path")) > 1:  # type: ignore
             self.scope['path'] = self.scope.get('path')[:-1] # type: ignore
@@ -782,18 +790,20 @@ class TinApp():
                     try:
                         if inspect.iscoroutinefunction(route.func):
                             response_body = await route.func(*route.args, **route.kwargs)
-                            if not inspect.isasyncgen(response_body):
+                            if response_body is None:
+                                response_body = b""
+                            elif not inspect.isasyncgen(response_body):
                                 response_body = to_bytes(response_body) # type: ignore
                         else: 
-                            # response_body = to_bytes(route.func(*route.args, **route.kwargs))
-                            response_body = to_bytes(await asyncio.to_thread(route.func,*route.args, **route.kwargs)) # type: ignore
+                            raw_resp = await asyncio.to_thread(route.func, *route.args, **route.kwargs)
+                            response_body = b"" if raw_resp is None else to_bytes(raw_resp) # type: ignore
                     except TinAException as exc:
-                        await self.error(code=exc.value, phrase=exc.phrase, scope=scope, _= receive, send=send)
+                        await self.error(exc.value)
                         await self.save_session()
                         return current_session.reset(session_token) # type: ignore
                     except Exception as exc:
                         logger.exception("Exception occurred while handling path %s", self.path)
-                        await self.error(code=500, phrase=str(exc), scope=scope, _= receive, send=send)
+                        await self.error(500, str(exc))
                         await self.save_session()
                         return current_session.reset(session_token) # type: ignore
                     curr_route = route
@@ -845,6 +855,10 @@ class TinApp():
                 logger.debug("Async generator closed for path '%s'.", scope.get('path'))
                 current_session.reset(session_token) # type: ignore
 
+        elif response_sent:
+            await self.save_session()
+            current_session.reset(session_token) # type: ignore
+
         elif len(response_body):
             total_len = 0
             if not isinstance(response_body, (tuple, list)):
@@ -878,7 +892,7 @@ class TinApp():
             try:
                 if scope.get('protocol') is None:
                     scope['protocol'] = 'HTTP/1.1'
-                await asyncio.create_task(self.next(scope, receive, send))
+                await asyncio.create_task(self.next(scope, receive, tracked_send))
                 await asyncio.sleep(0.01)
             except (BrokenPipeError, ConnectionResetError):
                 pass
@@ -891,7 +905,7 @@ class TinApp():
                     excname,
                     exc,
                 )
-                return await self.error(500, f"{excname}: {exc}", scope) # type: ignore
+                return await self.error(500, f"{excname}: {exc}")
             finally:
                 try:
                     current_session.reset(session_token) # type: ignore
@@ -1031,27 +1045,40 @@ class TinApp():
         """
         return await self._next(scope, receive, send)
     
-    async def error(self, code = 404, phrase = "Not Found", scope = {}, _ = None, send = None):
-        """Send an HTML HTTP error response.
+    async def error(self, code: int = 404, msg: str = ""):
+        """Send an HTML HTTP error response using the active request context.
+
+        The HTTP reason phrase is derived automatically from ``code`` via
+        :class:`http.HTTPStatus`. If ``code`` is not a valid standard HTTP
+        status code, it is normalized to ``400 Bad Request``.
 
         Note:
             :class:`oxi.oxiapp.OxiApp` overrides this method to render a styled
-            OxiServer error page with client IP, request info, and optional
-            custom ``msg`` detail.
+            OxiServer error page with client IP, request info, server
+            timestamp, and optional ``msg`` detail.
 
         Args:
             code (int): HTTP status code. Defaults to ``404``.
-            phrase (str): Short error description or reason phrase.
-                Defaults to ``"Not Found"``.
-            scope (dict): ASGI connection scope (falls back to :attr:`scope`).
-            _ (Any): Unused ASGI ``receive`` placeholder for signature compatibility.
-            send (Callable | None): ASGI ``send`` callable (falls back to :attr:`send`).
+            msg (str): Optional human-readable error detail displayed in the
+                response body. Defaults to ``""``.
         """
-        # body = f'<p><span style="color: red;">{code}</span>&nbsp;<span>{phrase}</span></p>'
-        rscope = self.scope or scope
-        rsend = self.send or send
-        body = TinaHandler.get_error_template().format(code, code, rscope.get('path', '/'), phrase, tina_version) # type: ignore
-        headers = [(b'content-type', b'text/html; charset=utf-8'), (b'content-length', str(len(body)).encode('utf-8'))]
+        try:
+            status = HTTPStatus(code)
+            code = status.value
+            phrase = status.phrase
+        except (ValueError, TypeError):
+            code = HTTPStatus.BAD_REQUEST.value
+            phrase = HTTPStatus.BAD_REQUEST.phrase
+
+        rscope = self.scope or {}
+        rsend = self.send
+        if not rsend:
+            return
+
+        detail = msg or phrase
+        body = TinaHandler.get_error_template().format(code, code, rscope.get('path', '/'), detail, tina_version) # type: ignore
+        body_bytes = body.encode('utf-8')
+        headers = [(b'content-type', b'text/html; charset=utf-8'), (b'content-length', str(len(body_bytes)).encode('utf-8'))]
         startdict = {
             'type': 'http.response.start',
             'status': code,
@@ -1059,14 +1086,14 @@ class TinApp():
         }
         bodydict = {
             'type': 'http.response.body',
-            'body': body.encode('utf-8'),
+            'body': body_bytes,
             'more_body': False
         }
         try:
             await rsend(startdict) # type: ignore
         except Exception as exc:
             logger.debug("Exception sending error-response headers: %s", exc)
-        try:    
+        try:
             return await rsend(bodydict) # type: ignore
         except Exception as exc:
             logger.debug("Exception sending error-response body: %s", exc)
@@ -1077,9 +1104,10 @@ class TinApp():
         Args:
             scope (dict): ASGI connection scope.
             _ (Any): Unused ASGI ``receive`` placeholder.
-            send (Callable | None): ASGI ``send`` coroutine.
+            send (Callable | None): Unused ASGI ``send`` placeholder (resolved from active request).
         """
-        return await self.error(code=404, phrase=f'{scope.get("path")} not found.', scope=scope, send=send) # type: ignore
+        path = (self.scope or scope or {}).get("path", "/")
+        return await self.error(404, f"{path} not found.")
 
     async def internal_error(self, scope: SmartDict, _: Any = None, send: Callable = None): # type: ignore
         """Send a ``500 Internal Server Error`` HTML error response.
@@ -1087,9 +1115,9 @@ class TinApp():
         Args:
             scope (dict): ASGI connection scope.
             _ (Any): Unused ASGI ``receive`` placeholder.
-            send (Callable | None): ASGI ``send`` coroutine.
+            send (Callable | None): Unused ASGI ``send`` placeholder (resolved from active request).
         """
-        return await self.error(code=500, phrase='Internal server error.', scope=scope, send=send) # type: ignore
+        return await self.error(500, "Internal server error.")
 
     async def redirect(self, where):
         """Send an HTTP ``303 See Other`` redirect response to ``where``.
