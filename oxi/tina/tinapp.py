@@ -13,7 +13,7 @@
 # pyright: reportAssignmentType=false
 
 
-import sqlite3, asyncio, re, inspect, json, os, time, random, contextlib, io, logging
+import sqlite3, asyncio, re, inspect, json, os, time, random, contextlib, io, logging, html
 import multiprocessing, threading
 import argparse, secrets
 from functools import reduce, wraps
@@ -54,6 +54,8 @@ except ImportError:
 # Thread-safe lock for SQLite worker-thread operations (independent of asyncio event loops)
 _session_db_lock = threading.Lock()
 _SESSION_ID_RE = re.compile(r"^[A-Za-z0-9_-]{16,128}$")
+_FLASH_LEVEL_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
+DEFAULT_FLASH_LEVELS = ("info", "success", "warning", "error", "danger", "debug")
 _SESSION_CLEANUP_INTERVAL = 300.0  # Prune expired rows at most once every 5 minutes
 _last_session_cleanup = 0.0
 
@@ -365,6 +367,10 @@ class TinApp():
         self.sse_routes = list(sse_routes) if sse_routes is not None else []
         self.session_ttl: int = 3600
         self.session_cookie_name: str = "session_id"
+        self.max_flashes: int = 20
+        self.flash_levels: set[str] | tuple[str, ...] | list[str] | None = None
+        self._flash_waiters_lock = threading.Lock()
+        self._flash_waiters: dict[str, set[tuple[asyncio.AbstractEventLoop, asyncio.Event]]] = {}
         if not nextcall:
             self._next = self.not_found
         else: 
@@ -971,6 +977,7 @@ class TinApp():
             initial_session_json=initial_session_json,
             session_persisted=session_persisted,
             session_deleted=False,
+            is_streaming=False,
             receive=receive,
             send=tracked_send,
             scope=scope,
@@ -986,6 +993,9 @@ class TinApp():
         response_body = b''
         target_routes = []
         if self.req_type == 'websocket':
+            ctx_ws = current_session.get()
+            if ctx_ws is not None:
+                ctx_ws["is_streaming"] = True
             req_ws_path = self.path.rstrip('/') or '/'
             for routedict in self.ws_routes:
                 route_ws_path = routedict.path.rstrip('/') or '/'
@@ -1089,6 +1099,9 @@ class TinApp():
                     curr_route = route
                     break
         if inspect.isasyncgen(response_body):
+            ctx_sse = current_session.get()
+            if ctx_sse is not None:
+                ctx_sse["is_streaming"] = True
             try:
                 response_headers = [
                     (b'content-type', b'text/event-stream'), 
@@ -1868,78 +1881,375 @@ class TinApp():
         """
         self.set_cookie(key, "", 0, path=path, httponly=httponly, secure=secure, samesite=samesite)
 
-    async def get_flash(self) -> SmartDict: # type: ignore
-        """Consume and return the pending flash message stored in the session.
+    def _normalize_flash_level(self, level: Any) -> str:
+        """Normalize and validate a flash severity/category name.
 
-        Reading a flash message removes it from the session and persists the
-        update once so it is only displayed a single time. If no flash is in
-        the in-memory snapshot (for example inside a long-lived SSE/WebSocket
-        handler), reloads the session from SQLite first.
-
-        Returns:
-            SmartDict | None: Dictionary with ``level``, ``msg``, and
-            ``timeout`` keys if a flash message exists; otherwise ``None``.
+        Accepts any CSS-safe identifier (``^[a-z][a-z0-9_-]{0,31}$``) including
+        standard levels (``info``, ``success``, ``warning``, ``error``,
+        ``danger``, ``debug``) and custom categories (e.g., ``audit``,
+        ``billing-alert``). When :attr:`flash_levels` is set to an explicit
+        allow-list, levels outside that set fall back to ``"info"``.
         """
-        if 'flash' in self.session:
-            flash = self.session['flash']
-            await self.del_session_value('flash')
-            return flash
+        if not isinstance(level, str):
+            return "info"
+        norm = level.strip().lower()
+        if not norm or not _FLASH_LEVEL_RE.match(norm):
+            return "info"
+        if self.flash_levels is not None:
+            allowed = {str(x).strip().lower() for x in self.flash_levels}
+            if norm not in allowed:
+                return "info"
+        return norm
 
-        if self.session_id:
-            data = await self.reload_session()
-            if 'flash' in data:
-                flash = data['flash']
-                await self.del_session_value('flash')
-                return flash
-        return None
+    @staticmethod
+    def _extract_flash_queue(session_data: dict[str, Any]) -> list[dict[str, Any]]:
+        """Read queued flash items from session data, migrating any legacy single ``'flash'`` slot."""
+        queue: list[dict[str, Any]] = []
+        legacy = session_data.get("flash")
+        if isinstance(legacy, dict) and legacy:
+            queue.append(dict(legacy))
+        raw_list = session_data.get("flashes")
+        if isinstance(raw_list, list):
+            for item in raw_list:
+                if isinstance(item, dict):
+                    queue.append(dict(item))
+        return queue
 
-        # if not global_flash_queues.get(self.session_id):
-        #     global_flash_queues[self.session_id] = asyncio.Queue()
-        # try:
-        #     return await asyncio.wait_for(global_flash_queues[self.session_id].get(), timeout=1)
-        # except asyncio.TimeoutError:
-        #     return SmartDict(level='info', msg='OK', timeout=0)
-        
-    async def set_flash(self, level: str, msg: str, timeout: int = 5, time2sleep: int = 1): 
-        """Store a one-time flash notification in the user's session.
+    def _write_flash_queue(self, queue: list[dict[str, Any]]) -> None:
+        """Update the in-memory session dict with ``queue`` (removing legacy ``'flash'``)."""
+        if "flash" in self.session:
+            del self.session["flash"]
+        if queue:
+            cap = max(1, int(self.max_flashes))
+            self.session["flashes"] = queue[-cap:]
+        elif "flashes" in self.session:
+            del self.session["flashes"]
 
-        Typically paired with :meth:`redirect` and read on the next request via
-        :meth:`get_flash`.
+    def _notify_flash_waiters(self, session_id: str | None) -> None:
+        """Wake any in-process :meth:`wait_for_flash` coroutines waiting on ``session_id``."""
+        if not session_id:
+            return
+        with self._flash_waiters_lock:
+            waiters = list(self._flash_waiters.get(session_id, ()))
+        for waiter_loop, waiter_event in waiters:
+            if not waiter_loop.is_closed():
+                with contextlib.suppress(RuntimeError):
+                    waiter_loop.call_soon_threadsafe(waiter_event.set)
+
+    def _should_reload_flashes(self, reload: bool | None) -> bool:
+        if reload is not None:
+            return bool(reload)
+        return bool(self._ctx().get("is_streaming", False))
+
+    async def set_flash(
+        self,
+        level: str = "info",
+        msg: Any = "",
+        timeout: int = 5,
+        time2sleep: int = 1,
+        *,
+        escape: bool = False,
+        extra: dict[str, Any] | None = None,
+    ) -> SmartDict: # type: ignore
+        """Append a one-time flash notification to the current session's FIFO queue.
+
+        Multiple calls in a single request queue messages in order (bounded by
+        :attr:`max_flashes`, default ``20``) instead of overwriting earlier
+        notifications. Persists immediately and wakes any active
+        :meth:`wait_for_flash` SSE/WebSocket listeners for the same session.
 
         Args:
-            level (str): Severity level: ``"info"``, ``"warning"``, or
-                ``"error"``. Unknown values default to ``"info"``.
-            msg (str): Notification message text.
+            level (str): Severity or custom category name (e.g., ``"info"``,
+                ``"success"``, ``"warning"``, ``"error"``, ``"danger"``,
+                ``"debug"``, or any CSS-safe custom identifier such as
+                ``"audit"`` or ``"billing-alert"``). Invalid or disallowed
+                values fall back to ``"info"``. Defaults to ``"info"``.
+            msg (Any): Notification text (coerced to ``str``).
             timeout (int): Suggested client-side display duration in seconds.
                 Defaults to ``5``.
-            time2sleep (int): Reserved legacy parameter. Defaults to ``1``.
+            time2sleep (int): Deprecated legacy parameter (ignored; kept for
+                backwards compatibility). Defaults to ``1``.
+            escape (bool): When ``True``, HTML-escapes ``msg`` via
+                ``html.escape(msg, quote=True)`` before storing. Defaults to
+                ``False``.
+            extra (dict | None): Optional extra JSON-serializable metadata keys
+                merged onto the flash item (for example ``{"title": "Saved"}``).
+
+        Returns:
+            SmartDict: The queued flash entry (with ``level``, ``msg``,
+            ``timeout``, and any ``extra`` keys).
         """
-        if level not in ['info', 'warning', 'error']:
-            level = 'info'
+        _ = time2sleep  # Retained for backwards compatibility with legacy callers
+        norm_level = self._normalize_flash_level(level)
+        msg_text = "" if msg is None else str(msg)
+        if escape:
+            msg_text = html.escape(msg_text, quote=True)
 
-        # async def borra_flash():
-        #     await asyncio.sleep(time2sleep)
-        #     # print("Ya dormí {time2sleep} seconds. Now to kill Flash.... :-) ")
-        #     del session['flash']
-        #     await self.save_session(session)
+        entry: dict[str, Any] = {}
+        if extra:
+            entry.update(extra)
+        entry["level"] = norm_level
+        entry["msg"] = msg_text
+        entry["timeout"] = int(timeout)
 
-        # def cb(t):
-        #     print("Flash borrado de la sesión.")
-        newflash = SmartDict({'level': level, 'msg': msg, 'timeout': timeout}) # type: ignore
-        await self.set_session_value('flash', newflash)
-        # await self.flash_queue.put(newflash.copy())
+        queue = self._extract_flash_queue(self.session)
+        queue.append(entry)
+        self._write_flash_queue(queue)
+        await self.save_session()
+        self._notify_flash_waiters(self.session_id)
+        return SmartDict(entry) # type: ignore
 
-        # self.session['flash'] = {'level': level, 'msg': msg, 'timeout': timeout}
+    async def flash(
+        self,
+        msg: Any,
+        level: str = "info",
+        timeout: int = 5,
+        *,
+        escape: bool = False,
+        extra: dict[str, Any] | None = None,
+    ) -> SmartDict: # type: ignore
+        """Message-first shorthand for :meth:`set_flash`.
 
-        # if not self.session_id in global_flash_queues:
-        #     global_flash_queues[self.session_id] = asyncio.Queue()
-        # queue = self.flash_queue
-        # queue = global_flash_queues[self.session_id]
-        # await queue.put(SmartDict(level=level, msg=msg, timeout=timeout, time2sleep=time2sleep))
-        # task = asyncio.create_task(borra_flash())
-        # task.add_done_callback(cb)
+        Example:
+            .. code-block:: python
 
-        # Ver si no hay que lanzar un thread que borre el flash
+                await app.flash("Profile saved!", "success")
+                await app.flash("Disk almost full", "warning", timeout=10)
+
+        Args:
+            msg (Any): Notification message text.
+            level (str): Severity or custom category name. Defaults to ``"info"``.
+            timeout (int): Suggested client-side display duration in seconds.
+                Defaults to ``5``.
+            escape (bool): HTML-escape ``msg`` before storing. Defaults to ``False``.
+            extra (dict | None): Optional extra JSON-serializable metadata keys.
+
+        Returns:
+            SmartDict: The queued flash entry.
+        """
+        return await self.set_flash(
+            level=level,
+            msg=msg,
+            timeout=timeout,
+            escape=escape,
+            extra=extra,
+        )
+
+    async def get_flash(
+        self,
+        *,
+        level: str | None = None,
+        reload: bool | None = None,
+    ) -> SmartDict | None: # type: ignore
+        """Pop and return the oldest pending flash message from the session queue.
+
+        Returns a :class:`~oxi.tina.utils.SmartDict` (supporting both
+        ``flash.level`` / ``flash.msg`` and ``flash["level"]`` access) and
+        persists the updated queue once so each message is shown a single time.
+
+        On ordinary HTTP requests, uses the session already loaded for the
+        request (avoiding a redundant second store read). Inside long-lived
+        SSE/WebSocket handlers (or whenever ``reload=True``), reloads from the
+        session backend automatically if no matching flash is in memory.
+
+        Args:
+            level (str | None): Optional category filter; when set, pops only
+                the oldest flash matching ``level`` and leaves other categories
+                queued.
+            reload (bool | None): Override backend reload behavior. ``None``
+                (default) reloads automatically only for streaming SSE/WebSocket
+                handlers.
+
+        Returns:
+            SmartDict | None: Oldest matching flash notification, or ``None`` if
+            none are pending.
+        """
+        want_level = level.strip().lower() if isinstance(level, str) and level.strip() else None
+
+        def _pop_from(session_data: dict[str, Any]) -> SmartDict | None: # type: ignore
+            queue = self._extract_flash_queue(session_data)
+            if not queue:
+                return None
+            for idx, item in enumerate(queue):
+                if want_level is None or str(item.get("level", "")).lower() == want_level:
+                    popped = queue.pop(idx)
+                    self._write_flash_queue(queue)
+                    return SmartDict(popped) # type: ignore
+            return None
+
+        found = _pop_from(self.session)
+        if found is not None:
+            await self.save_session()
+            return found
+
+        if self.session_id and self._should_reload_flashes(reload):
+            data = await self.reload_session()
+            found = _pop_from(data)
+            if found is not None:
+                await self.save_session()
+                return found
+
+        return None
+
+    async def get_flashes(
+        self,
+        *,
+        level: str | None = None,
+        reload: bool | None = None,
+    ) -> list[SmartDict]: # type: ignore
+        """Pop and return all pending flash messages in FIFO order.
+
+        Args:
+            level (str | None): Optional category filter; when provided, pops
+                only flashes matching ``level`` and keeps remaining flashes in
+                the queue.
+            reload (bool | None): Override backend reload behavior (``None``
+                auto-reloads only inside SSE/WebSocket handlers).
+
+        Returns:
+            list[SmartDict]: List of consumed flash notifications (empty list if
+            none are pending).
+        """
+        want_level = level.strip().lower() if isinstance(level, str) and level.strip() else None
+
+        def _pop_all(session_data: dict[str, Any]) -> list[SmartDict]: # type: ignore
+            queue = self._extract_flash_queue(session_data)
+            if not queue:
+                return []
+            if want_level is None:
+                self._write_flash_queue([])
+                return [SmartDict(item) for item in queue] # type: ignore
+            matched: list[SmartDict] = [] # type: ignore
+            remaining: list[dict[str, Any]] = []
+            for item in queue:
+                if str(item.get("level", "")).lower() == want_level:
+                    matched.append(SmartDict(item)) # type: ignore
+                else:
+                    remaining.append(item)
+            if matched:
+                self._write_flash_queue(remaining)
+            return matched
+
+        items = _pop_all(self.session)
+        if items:
+            await self.save_session()
+            return items
+
+        if self.session_id and self._should_reload_flashes(reload):
+            data = await self.reload_session()
+            items = _pop_all(data)
+            if items:
+                await self.save_session()
+                return items
+
+        return []
+
+    async def peek_flashes(
+        self,
+        *,
+        level: str | None = None,
+        reload: bool | None = None,
+    ) -> list[SmartDict]: # type: ignore
+        """Inspect pending flash messages without consuming them.
+
+        Args:
+            level (str | None): Optional category filter.
+            reload (bool | None): Override backend reload behavior.
+
+        Returns:
+            list[SmartDict]: Pending flash notifications in FIFO order.
+        """
+        want_level = level.strip().lower() if isinstance(level, str) and level.strip() else None
+        if self.session_id and self._should_reload_flashes(reload):
+            await self.reload_session()
+        queue = self._extract_flash_queue(self.session)
+        if want_level is None:
+            return [SmartDict(item) for item in queue] # type: ignore
+        return [
+            SmartDict(item) # type: ignore
+            for item in queue
+            if str(item.get("level", "")).lower() == want_level
+        ]
+
+    async def clear_flashes(self, *, level: str | None = None) -> int:
+        """Remove pending flash messages from the session queue and persist.
+
+        Args:
+            level (str | None): Optional category filter; if ``None``, clears
+                the entire queue.
+
+        Returns:
+            int: Number of flash messages removed.
+        """
+        removed = await self.get_flashes(level=level, reload=False)
+        return len(removed)
+
+    async def wait_for_flash(
+        self,
+        timeout: float | None = None,
+        *,
+        level: str | None = None,
+        poll_interval: float = 1.0,
+    ) -> SmartDict | None: # type: ignore
+        """Wait for the next flash notification on the active session.
+
+        Designed for ``@app.sse`` and ``@app.websocket`` streams. Wakes up
+        immediately (0 ms latency, zero polling) when :meth:`set_flash` or
+        :meth:`flash` is called in the same process, while also falling back to
+        periodic :meth:`reload_session` checks every ``poll_interval`` seconds
+        for multi-process stores such as Redis.
+
+        Args:
+            timeout (float | None): Maximum seconds to wait before returning
+                ``None`` (``None`` waits indefinitely until a flash arrives or
+                the coroutine is cancelled).
+            level (str | None): Optional category filter.
+            poll_interval (float): Fallback backend check interval in seconds.
+                Defaults to ``1.0``.
+
+        Returns:
+            SmartDict | None: Consumed flash notification, or ``None`` if
+            ``timeout`` elapsed without a matching flash.
+        """
+        sid = self.session_id
+        if not sid:
+            return await self.get_flash(level=level, reload=False)
+
+        loop = asyncio.get_running_loop()
+        event = asyncio.Event()
+        waiter = (loop, event)
+        with self._flash_waiters_lock:
+            self._flash_waiters.setdefault(sid, set()).add(waiter)
+
+        deadline = (time.monotonic() + timeout) if timeout is not None else None
+        poll_step = max(0.05, float(poll_interval))
+
+        try:
+            while True:
+                event.clear()
+                item = await self.get_flash(level=level, reload=True)
+                if item is not None:
+                    return item
+
+                if deadline is not None:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        return None
+                    wait_sec = min(remaining, poll_step)
+                else:
+                    wait_sec = poll_step
+
+                try:
+                    await asyncio.wait_for(event.wait(), timeout=wait_sec)
+                except asyncio.TimeoutError:
+                    pass
+        finally:
+            with self._flash_waiters_lock:
+                bucket = self._flash_waiters.get(sid)
+                if bucket is not None:
+                    bucket.discard(waiter)
+                    if not bucket:
+                        del self._flash_waiters[sid]
 
     async def del_session_value(self, key: str) -> None:
         """Delete ``key`` from the current session (if present) and persist immediately.

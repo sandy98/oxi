@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.9.0] - 2026-12-20 — FIFO Flash Queue, Custom Levels & Real-Time SSE Push (`wait_for_flash`)
+
+### Added
+- **FIFO flash queue & expanded flash API (`oxi/tina/tinapp.py`, `docs/forms_sessions.md`)**: Upgraded flash storage from a single overwriting slot to a bounded FIFO queue (`app.max_flashes = 20`) with automatic migration of legacy single-slot `session["flash"]` entries. Added `await app.flash(msg, level="info", timeout=5)` shorthand, `await app.get_flashes(level=None)`, `await app.peek_flashes(level=None)`, `await app.clear_flashes(level=None)`, plus `escape=True` HTML-escaping and `extra={...}` metadata support on `set_flash()` / `flash()`.
+- **CSS-safe custom flash levels (`oxi/tina/tinapp.py`)**: Accepted standard categories (`info`, `success`, `warning`, `error`, `danger`, `debug`) and any CSS-safe custom identifier (`^[a-z][a-z0-9_-]{0,31}$`) while safely falling back invalid/unsafe strings to `"info"`. Added optional `app.flash_levels` allow-list for apps wanting strict enforcement.
+- **Zero-polling SSE/WebSocket flash push (`oxi/tina/tinapp.py`)**: Added `await app.wait_for_flash(timeout=None, level=None, poll_interval=1.0)` using thread-safe, loop-safe per-session `asyncio.Event` notifications for instant in-process wake-up, with automatic periodic reload fallback for multi-process backends (e.g., Redis) and leak-free waiter cleanup on disconnect.
+
+### Changed
+- **Streaming-aware flash reloads (`oxi/tina/tinapp.py`)**: Marked WebSocket and SSE requests with `is_streaming=True` so ordinary HTTP `get_flash()` polls skip redundant second session-store reads when empty, while long-lived SSE/WebSocket handlers continue to auto-reload seamlessly.
+
+### Fixed
+- **Preserved `'success'` flash level & guaranteed `SmartDict` return (`oxi/tina/tinapp.py`)**: Stopped silently downgrading `'success'` flashes to `'info'`, and wrapped all popped/peeked flash items in `SmartDict` so attribute access (`flash.level`, `flash.msg`) always works after JSON deserialization from any session backend.
+
+---
+
 ## [1.8.0] - 2026-12-20 — Pluggable Session Backends for `OxiApp`
 
 ### Added

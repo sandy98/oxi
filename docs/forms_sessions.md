@@ -253,23 +253,49 @@ async def current_theme():
 
 ## Flash Messages
 
-Flash messages let you store a one-time notification in the session (typically before a redirect) and consume it on the next request:
+Flash messages let you queue one or more one-time notifications in the user's session (typically before a redirect or from an API call) and consume them on the next page render, HTMX poll, or SSE/WebSocket stream.
 
-- `await app.set_flash(level: str, msg: str, timeout: int = 5)` — `level` may be `"info"`, `"warning"`, or `"error"`.
-- `await app.get_flash() -> SmartDict | None` — Returns `SmartDict(level=..., msg=..., timeout=...)` and deletes it from the session so it is displayed only once.
+- **FIFO queue**: Calling `set_flash()` or `flash()` multiple times in one request queues every notification in order (bounded by `app.max_flashes`, default `20`, to prevent unbounded session/cookie growth).
+- **Custom & standard levels**: Standard levels (`"info"`, `"success"`, `"warning"`, `"error"`, `"danger"`, `"debug"`) and any CSS-safe custom category matching `^[a-z][a-z0-9_-]{0,31}$` (such as `"audit"` or `"billing-alert"`) are accepted automatically; invalid/unsafe strings fall back safely to `"info"`. Set `app.flash_levels = {"info", "success", "warning", "error"}` if you want to enforce a strict allow-list.
+- **Methods**:
+  - `await app.set_flash(level="info", msg="", timeout=5, *, escape=False, extra=None) -> SmartDict` — Appends a notification to the session queue (set `escape=True` to HTML-escape `msg`, or pass `extra={"title": "..."}` for custom fields).
+  - `await app.flash(msg, level="info", timeout=5, *, escape=False, extra=None) -> SmartDict` — Message-first shorthand for `set_flash()`.
+  - `await app.get_flash(*, level=None, reload=None) -> SmartDict | None` — Pops and returns the **oldest** pending flash (or oldest matching `level`) as a `SmartDict` supporting both `flash.level` / `flash.msg` and `flash["level"]`.
+  - `await app.get_flashes(*, level=None, reload=None) -> list[SmartDict]` — Pops and returns **all** pending flashes in FIFO order.
+  - `await app.peek_flashes(*, level=None, reload=None) -> list[SmartDict]` — Inspects pending flashes without consuming them.
+  - `await app.clear_flashes(*, level=None) -> int` — Clears pending flashes and returns the number removed.
+  - `await app.wait_for_flash(timeout=None, *, level=None, poll_interval=1.0) -> SmartDict | None` — Zero-polling push wake-up for `@app.sse` / `@app.websocket` streams (wakes instantly when `set_flash()` / `flash()` runs in-process, with automatic fallback polling for multi-process backends like Redis).
+
+### Classic Redirect-Then-Render Example
 
 ```python
 @app.post("/save-profile")
 async def save_profile():
-    await app.set_flash("info", "Profile saved successfully!", timeout=4)
+    await app.flash("Profile saved successfully!", "success", timeout=4)
+    await app.flash("You have 2 unread messages.", "info", timeout=6)
     await app.redirect("/profile")
     return b""
 
 @app.get("/profile")
 async def profile():
-    flash = await app.get_flash()
-    banner = f'<div class="flash {flash.level}">{flash.msg}</div>' if flash else ""
-    return f"{banner}<h1>Your Profile</h1>"
+    flashes = await app.get_flashes()
+    banners = "".join(
+        f'<div class="flash {f.level}">{f.msg}</div>' for f in flashes
+    )
+    return f"{banners}<h1>Your Profile</h1>"
+```
+
+### Real-Time SSE Push Example (`wait_for_flash`)
+
+```python
+@app.sse("/flash/sse")
+async def flash_stream():
+    while True:
+        item = await app.wait_for_flash(timeout=15)
+        if item is None:
+            yield ": keepalive\n\n"
+            continue
+        yield f"event: flash\ndata: <div class='flash {item.level}'>{item.msg}</div>\n\n"
 ```
 
 ---
