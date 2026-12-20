@@ -27,31 +27,35 @@ logger = logging.getLogger("oxi.app")
 logger.addHandler(logging.NullHandler())
 
 try:
-    from tina import __version__ as tina_version
-except:
-    from __init__ import __version__ as tina_version
-
-try:
-    from tina.utils import SmartDict, FormElement
-    from tina.tinaserver import static_app, demo_app, TinaHandler, run_dev_server, to_bytes, strftime_template, tina_port
-    from tina.websocket import WebSocket, WSDisconnection, CONNECTING, CONNECTED, DISCONNECTED, RESPONSE
-    from tina.context import current_session
-    # from tina.template import load_template, render_template
-except Exception as exc:
+    from . import __version__ as tina_version
+    from .utils import SmartDict, FormElement
+    from .tinaserver import static_app, demo_app, TinaHandler, run_dev_server, to_bytes, strftime_template, tina_port
+    from .websocket import WebSocket, WSDisconnection, CONNECTING, CONNECTED, DISCONNECTED, RESPONSE
+    from .context import current_session
+except ImportError:
     try:
-        from utils import SmartDict, FormElement # type: ignore
-        from tinaserver import static_app, demo_app, TinaHandler, run_dev_server, to_bytes, strftime_template, tina_port
-        from websocket import WebSocket, WSDisconnection, CONNECTING, CONNECTED, DISCONNECTED, RESPONSE
-        from context import current_session
-        # from template import load_template, render_template
-    except Exception as exc:
-        logger.warning("Error importing local tina modules: %s", exc)
+        from tina import __version__ as tina_version
+        from tina.utils import SmartDict, FormElement
+        from tina.tinaserver import static_app, demo_app, TinaHandler, run_dev_server, to_bytes, strftime_template, tina_port
+        from tina.websocket import WebSocket, WSDisconnection, CONNECTING, CONNECTED, DISCONNECTED, RESPONSE
+        from tina.context import current_session
+    except Exception:
+        try:
+            from __init__ import __version__ as tina_version
+            from utils import SmartDict, FormElement # type: ignore
+            from tinaserver import static_app, demo_app, TinaHandler, run_dev_server, to_bytes, strftime_template, tina_port
+            from websocket import WebSocket, WSDisconnection, CONNECTING, CONNECTED, DISCONNECTED, RESPONSE
+            from context import current_session
+        except Exception as exc:
+            logger.warning("Error importing local tina modules: %s", exc)
 
 ######################################################################################
 
-# global_flash_queues = SmartDict()
-
-global_session_lock = asyncio.Lock()    
+# Thread-safe lock for SQLite worker-thread operations (independent of asyncio event loops)
+_session_db_lock = threading.Lock()
+_SESSION_ID_RE = re.compile(r"^[A-Za-z0-9_-]{16,128}$")
+_SESSION_CLEANUP_INTERVAL = 300.0  # Prune expired rows at most once every 5 minutes
+_last_session_cleanup = 0.0
 
 ######################################################################################
 
@@ -359,6 +363,7 @@ class TinApp():
         self.routes = list(routes) if routes is not None else []
         self.ws_routes = list(ws_routes) if ws_routes is not None else []
         self.sse_routes = list(sse_routes) if sse_routes is not None else []
+        self.session_ttl: int = 3600
         if not nextcall:
             self._next = self.not_found
         else: 
@@ -368,29 +373,39 @@ class TinApp():
                 self._next =  nextcall
         self.create_session_db()
 
+    def _ctx(self) -> SmartDict:
+        """Return the active request ContextVar dict, or an isolated fallback."""
+        ctx = current_session.get()
+        if ctx is None:
+            return SmartDict(session_id=None, session_data=SmartDict(user=None)) # type: ignore
+        return ctx
+
     @property
     def session(self):
         """SmartDict: Request-scoped session dictionary persisted in SQLite.
 
         Supports both dictionary access (``app.session["user"]``) and attribute
         access (``app.session.user``). New sessions are automatically initialized
-        with ``user=None`` and a generated ``csrf_token``. Changes are saved at
-        the end of each request, or immediately via :meth:`set_session_value`,
-        :meth:`del_session_value`, or :meth:`save_session`.
+        with ``user=None`` and a generated ``csrf_token``. Changes are saved
+        automatically when modified at the end of each request, or immediately
+        via :meth:`set_session_value`, :meth:`del_session_value`, or
+        :meth:`save_session`.
         """
-        return current_session.get()['session_data'] # type: ignore
+        return self._ctx()['session_data'] # type: ignore
     
     @property
     def session_id(self):
         """str: Unique hexadecimal session identifier for the current request.
 
-        Extracted from the incoming ``session_id`` cookie, or newly generated
-        via ``secrets.token_hex(16)`` when no cookie is present.
+        Extracted from the incoming ``session_id`` cookie (if valid and active
+        in the session store), or newly generated via ``secrets.token_hex(32)``.
         """
-        return current_session.get()['session_id'] # type: ignore
+        return self._ctx()['session_id'] # type: ignore
     @session_id.setter
     def session_id(self, new_sid):
-        current_session.get()['session_id'] = new_sid # type: ignore
+        ctx = current_session.get()
+        if ctx is not None:
+            ctx['session_id'] = new_sid # type: ignore
 
     @property
     def cookies_set(self):
@@ -399,10 +414,12 @@ class TinApp():
         Populated by :meth:`set_cookie` and :meth:`del_cookie`, then flushed
         onto the outgoing HTTP response headers.
         """
-        return current_session.get().get('cookies_set', []) # type: ignore
+        return self._ctx().get('cookies_set', []) # type: ignore
     @cookies_set.setter
     def cookies_set(self, new_cookies):
-        current_session.get()['cookies_set'] = new_cookies # type: ignore
+        ctx = current_session.get()
+        if ctx is not None:
+            ctx['cookies_set'] = new_cookies # type: ignore
 
     @property
     def form(self):
@@ -416,10 +433,12 @@ class TinApp():
         ``content-length``, ``content-type``, and ``name``) or the first part
         if no file was uploaded. Use :attr:`forms` to iterate over all parts.
         """
-        return current_session.get().get('form', {}) # type: ignore
+        return self._ctx().get('form', {}) # type: ignore
     @form.setter
     def form(self, newform):
-        current_session.get()['form'] = newform # type: ignore
+        ctx = current_session.get()
+        if ctx is not None:
+            ctx['form'] = newform # type: ignore
 
     @property
     def forms(self):
@@ -432,94 +451,171 @@ class TinApp():
         (for files) ``filename`` and ``content-type``. For non-multipart
         requests, this is a single-element list containing :attr:`form`.
         """
-        return current_session.get().get('forms', {}) # type: ignore
+        return self._ctx().get('forms', []) # type: ignore
     @forms.setter
     def forms(self, newforms):
-        current_session.get()['forms'] = newforms # type: ignore
+        ctx = current_session.get()
+        if ctx is not None:
+            ctx['forms'] = newforms # type: ignore
 
-    # @property
-    # def flash_queue(self):
-    #     queue = global_flash_queues.get(self.session_id,)
-    #     if not queue:
-    #         queue = asyncio.Queue()
-    #         global_flash_queues[self.session_id] = queue
-    #     return queue
-    
     @property
     def scope(self):
         """dict: Raw ASGI connection ``scope`` for the current request."""
-        return current_session.get().get('scope') # type: ignore
+        return self._ctx().get('scope') # type: ignore
 
     @property
     def receive(self):
         """Callable: ASGI ``receive`` coroutine for the current request."""
-        return current_session.get().get('receive', None) # type: ignore
+        return self._ctx().get('receive', None) # type: ignore
 
     @property
     def send(self):
         """Callable: ASGI ``send`` coroutine for the current request."""
-        return current_session.get().get('send', None) # type: ignore
+        return self._ctx().get('send', None) # type: ignore
 
     @property
     def req_type(self):
         """str: ASGI scope type for the current connection (e.g., ``"http"`` or ``"websocket"``)."""
-        return current_session.get().get('scope', {}).get('type', 'http') # type: ignore
+        return (self._ctx().get('scope') or {}).get('type', 'http') # type: ignore
 
     @property
     def method(self):
         """str: Lowercase HTTP request method for the current request (e.g., ``"get"``, ``"post"``)."""
-        return current_session.get().get('scope', {}).get('method', 'GET').lower() # type: ignore
+        return (self._ctx().get('scope') or {}).get('method', 'GET').lower() # type: ignore
 
     @property
     def path(self):
         """str: Normalized URL path for the current request (trailing slashes stripped except ``"/"``)."""
-        return current_session.get().get('scope', {}).get('path', '/') # type: ignore
+        return (self._ctx().get('scope') or {}).get('path', '/') # type: ignore
     @path.setter
     def path(self, new_path):    
-        current_session.get()['scope']['path'] = new_path # type: ignore
+        ctx = current_session.get()
+        if ctx is not None and ctx.get('scope') is not None:
+            ctx['scope']['path'] = new_path # type: ignore
+
+    @staticmethod
+    def _is_secure_request(scope: dict) -> bool:
+        """Return True if the request arrived over HTTPS (directly or via reverse proxy)."""
+        if str(scope.get("scheme", "")).lower() in ("https", "wss"):
+            return True
+        for raw_k, raw_v in scope.get("headers", []):
+            k = raw_k.decode("latin-1").lower() if isinstance(raw_k, (bytes, bytearray)) else str(raw_k).lower()
+            if k == "x-forwarded-proto":
+                v = raw_v.decode("latin-1").lower() if isinstance(raw_v, (bytes, bytearray)) else str(raw_v).lower()
+                return v.split(",")[0].strip() in ("https", "wss")
+        return False
+
+    @staticmethod
+    def _parse_cookie_header(scope: dict) -> dict[str, str]:
+        """Safely parse all ``Cookie`` headers in an ASGI scope.
+
+        Joins multiple ``cookie`` headers, decodes as ``latin-1``, and splits
+        on the first ``=`` only so cookie values containing ``=`` (e.g., Base64
+        or JWT tokens) never raise ``ValueError``.
+        """
+        cookie_parts: list[str] = []
+        for raw_k, raw_v in scope.get("headers", []):
+            k = raw_k.decode("latin-1").lower() if isinstance(raw_k, (bytes, bytearray)) else str(raw_k).lower()
+            if k == "cookie":
+                v = raw_v.decode("latin-1") if isinstance(raw_v, (bytes, bytearray)) else str(raw_v)
+                if v:
+                    cookie_parts.append(v)
+        cookies: dict[str, str] = {}
+        if not cookie_parts:
+            return cookies
+        for chunk in "; ".join(cookie_parts).split(";"):
+            if "=" in chunk:
+                name, val = chunk.split("=", 1)
+                name = name.strip()
+                if name:
+                    cookies[name] = val.strip()
+        return cookies
+
+    def _extract_session_id(self, scope: dict) -> str | None:
+        """Return a validated incoming ``session_id`` cookie value, or ``None``."""
+        cookies = self._parse_cookie_header(scope)
+        raw_sid = unquote_plus(cookies.get("session_id", ""))
+        if raw_sid and _SESSION_ID_RE.match(raw_sid):
+            return raw_sid
+        return None
 
     def get_session_id(self, scope):
-        """Extract the ``session_id`` cookie from the ASGI scope, or generate a new one.
+        """Extract a valid ``session_id`` cookie from the ASGI scope, or generate a new one.
 
         Args:
             scope (dict): ASGI connection scope containing the ``headers`` list.
 
         Returns:
-            str: Existing ``session_id`` cookie value, or a newly generated
-            32-character hexadecimal token if the cookie is absent.
+            str: Validated ``session_id`` cookie value, or a newly generated
+            64-character hexadecimal token (256 bits) if absent or malformed.
         """
-        headers = dict(scope["headers"])
-        cookies = headers.get(b"cookie", b"").decode()
-        cookies = {k.strip(): v.strip() for k, v in (c.split("=") for c in cookies.split(";") if "=" in c)}
-        session_id = cookies.get("session_id")  # Generate new session if missing
-        if not session_id:
-            # print("Generating new session ID")
-            session_id = secrets.token_hex(16)
-        else:
-            pass
-            # print(f"Session ID: {session_id}")
-        return session_id
-    
-    def create_session_db(self):
-            """Ensure the SQLite database file and ``sessions`` table exist.
+        return self._extract_session_id(scope) or secrets.token_hex(32)
 
-            Creates ``<session_directory>/sessions.sqlite`` with a ``sessions``
-            table storing JSON-serialized session dictionaries keyed by ``sid``.
-            """
-            filename = f"{self.session_directory}{os.path.sep}sessions.sqlite"
+    def _session_db_path(self) -> str:
+        return f"{self.session_directory}{os.path.sep}sessions.sqlite"
+
+    def _connect_session_db(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self._session_db_path(), timeout=5.0)
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA busy_timeout=5000;")
+        return conn
+
+    def create_session_db(self):
+        """Ensure the SQLite database file, ``sessions`` table, and TTL index exist.
+
+        Creates ``<session_directory>/sessions.sqlite`` in WAL mode with a
+        ``sessions(sid, session, expires_at)`` table. Automatically migrates
+        legacy databases that lack the ``expires_at`` column.
+        """
+        conn = None
+        try:
+            with _session_db_lock:
+                conn = self._connect_session_db()
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS sessions (
+                        sid TEXT NOT NULL PRIMARY KEY,
+                        session TEXT NOT NULL,
+                        expires_at REAL NOT NULL DEFAULT 0
+                    );
+                    """
+                )
+                cols = {row[1] for row in conn.execute("PRAGMA table_info(sessions);").fetchall()}
+                if "expires_at" not in cols:
+                    conn.execute("ALTER TABLE sessions ADD COLUMN expires_at REAL NOT NULL DEFAULT 0;")
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_sessions_expires_at ON sessions(expires_at);")
+                conn.commit()
+        except Exception as exc:
+            logger.warning("Couldn't initialize session database '%s': %s", self._session_db_path(), exc)
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception as exc:
+                    logger.debug("Couldn't close session connection: %s", exc)
+
+    async def _load_session_record(self, session_id: str) -> tuple[SmartDict | None, bool]:
+        """Load an active (non-expired) session record from SQLite without mutating DB."""
+        def _query():
             conn = None
             try:
-                conn = sqlite3.connect(filename)
-                create_session_table = f"""
-    CREATE TABLE IF NOT EXISTS `sessions` (
-    `sid` TEXT NOT NULL primary key,
-    `session` TEXT NOT NULL
-    );
-    """
-                conn.execute(create_session_table)
-                conn.commit()
+                with _session_db_lock:
+                    conn = self._connect_session_db()
+                    row = conn.execute(
+                        "SELECT session, expires_at FROM sessions WHERE sid = ?;",
+                        (session_id,),
+                    ).fetchone()
+                    if row is None:
+                        return None, False
+                    raw_json, expires_at = row[0], row[1]
+                    if expires_at and expires_at > 0 and expires_at <= time.time():
+                        conn.execute("DELETE FROM sessions WHERE sid = ?;", (session_id,))
+                        conn.commit()
+                        return None, False
+                    return SmartDict(json.loads(raw_json)), True # type: ignore
             except Exception as exc:
-                logger.warning("Couldn't initialize session database '%s': %s", filename, exc)
+                logger.warning("Couldn't load session %s: %s", session_id, exc)
+                return None, False
             finally:
                 if conn is not None:
                     try:
@@ -527,29 +623,117 @@ class TinApp():
                     except Exception as exc:
                         logger.debug("Couldn't close session connection: %s", exc)
 
-    async def save_session(self) -> None:
+        return await asyncio.to_thread(_query)
+
+    async def _delete_session_record(self, session_id: str) -> None:
+        """Delete a single session row from SQLite by ``session_id``."""
+        def _delete():
+            conn = None
+            try:
+                with _session_db_lock:
+                    conn = self._connect_session_db()
+                    conn.execute("DELETE FROM sessions WHERE sid = ?;", (session_id,))
+                    conn.commit()
+            except Exception as exc:
+                logger.warning("Couldn't delete session %s: %s", session_id, exc)
+            finally:
+                if conn is not None:
+                    try:
+                        conn.close()
+                    except Exception as exc:
+                        logger.debug("Couldn't close session connection: %s", exc)
+
+        await asyncio.to_thread(_delete)
+
+    async def cleanup_expired_sessions(self) -> int:
+        """Delete all expired rows from ``sessions.sqlite`` and return the number removed."""
+        def _cleanup() -> int:
+            global _last_session_cleanup
+            conn = None
+            try:
+                with _session_db_lock:
+                    now = time.time()
+                    conn = self._connect_session_db()
+                    cur = conn.execute(
+                        "DELETE FROM sessions WHERE expires_at > 0 AND expires_at <= ?;",
+                        (now,),
+                    )
+                    conn.commit()
+                    _last_session_cleanup = now
+                    return cur.rowcount if cur.rowcount is not None and cur.rowcount >= 0 else 0
+            except Exception as exc:
+                logger.warning("Couldn't prune expired sessions: %s", exc)
+                return 0
+            finally:
+                if conn is not None:
+                    try:
+                        conn.close()
+                    except Exception as exc:
+                        logger.debug("Couldn't close session connection: %s", exc)
+
+        return await asyncio.to_thread(_cleanup)
+
+    async def save_session(self, *, force: bool = False, only_if_dirty: bool = False) -> None:
         """Persist the current request's :attr:`session` dictionary to SQLite.
 
-        Serializes ``self.session`` as UTF-8 JSON and upserts it into
-        ``sessions.sqlite`` under :attr:`session_id`. Runs inside a thread pool
-        guarded by ``global_session_lock`` so database I/O does not block the
-        event loop.
+        Uses dirty-tracking to skip redundant writes on read-only requests
+        (preventing both wasted SQLite I/O and lost-update races between
+        concurrent browser requests). Writes atomically via
+        ``INSERT ... ON CONFLICT(sid) DO UPDATE`` in WAL mode with a sliding
+        ``expires_at`` TTL.
+
+        Args:
+            force (bool): Write even if the session has not changed since load.
+                Defaults to ``False``.
+            only_if_dirty (bool): Skip writing brand-new unmodified sessions
+                (used for WebSocket/SSE connections that never touch session
+                state). Defaults to ``False``.
         """
-        initial_session_data = current_session.get().get('initial_session_data') # type: ignore
-        filename = f"{self.session_directory}{os.path.sep}sessions.sqlite"
-        dumped_session = json.dumps(self.session, ensure_ascii=False)
-        def save_sess_data():
+        ctx = current_session.get()
+        if ctx is None or ctx.get("session_deleted"):
+            return
+        sid = ctx.get("session_id")
+        if not sid:
+            return
+
+        dumped_session = json.dumps(ctx["session_data"], sort_keys=True, ensure_ascii=False)
+        is_dirty = dumped_session != ctx.get("initial_session_json")
+        if not force:
+            if only_if_dirty and not is_dirty:
+                return
+            if ctx.get("session_persisted") and not is_dirty:
+                return
+
+        expires_at = time.time() + self.session_ttl if self.session_ttl > 0 else 0.0
+
+        def _upsert():
+            global _last_session_cleanup
             conn = None
             try:
-                conn = sqlite3.connect(filename)
-                cur = conn.execute('select count(*) from sessions where sid = ?;', [self.session_id])
-                if not cur.fetchone()[0]:
-                    conn.execute('insert into sessions (sid, session) values (?, ?);', [self.session_id, dumped_session])
-                else:
-                    conn.execute('update sessions set session = ? where sid = ?;', [dumped_session, self.session_id])
-                conn.commit()
+                with _session_db_lock:
+                    now = time.time()
+                    conn = self._connect_session_db()
+                    conn.execute(
+                        """
+                        INSERT INTO sessions (sid, session, expires_at)
+                        VALUES (?, ?, ?)
+                        ON CONFLICT(sid) DO UPDATE SET
+                            session = excluded.session,
+                            expires_at = excluded.expires_at;
+                        """,
+                        (sid, dumped_session, expires_at),
+                    )
+                    if now - _last_session_cleanup >= _SESSION_CLEANUP_INTERVAL:
+                        conn.execute(
+                            "DELETE FROM sessions WHERE expires_at > 0 AND expires_at <= ?;",
+                            (now,),
+                        )
+                        _last_session_cleanup = now
+                    conn.commit()
+                    return True
             except Exception as exc:
                 logger.warning("%s: Couldn't save session: %s", exc.__class__.__name__, exc)
+                return False
             finally:
                 if conn is not None:
                     try:
@@ -557,51 +741,28 @@ class TinApp():
                     except Exception as exc:
                         logger.debug("Couldn't close session connection: %s", exc)
 
-        async with global_session_lock:
-            coro = asyncio.to_thread(save_sess_data)
-            await coro
+        ok = await asyncio.to_thread(_upsert)
+        if ok:
+            ctx["initial_session_json"] = dumped_session
+            ctx["session_persisted"] = True
 
     async def get_session_data(self, session_id) -> SmartDict: # type: ignore
-        """Load session data for ``session_id`` from SQLite, creating a record if absent.
+        """Load session data for ``session_id`` from SQLite, returning defaults if absent or expired.
 
-        When ``session_id`` is not yet stored, a new :class:`SmartDict`
-        initialized with ``user=None`` and a freshly generated ``csrf_token``
-        is inserted into ``sessions.sqlite`` and returned.
+        Does **not** write an empty row into SQLite on read; persistence is
+        handled lazily by :meth:`save_session` or :meth:`store_session_data`.
 
         Args:
             session_id (str): Session identifier token.
 
         Returns:
-            SmartDict: Loaded or newly initialized session dictionary.
+            SmartDict: Loaded session dictionary, or a fresh ``SmartDict``
+            initialized with ``user=None`` and a new ``csrf_token``.
         """
-        filename = f"{self.session_directory}{os.path.sep}sessions.sqlite"
-        session =SmartDict(user=None, csrf_token=TinaHandler.generate_csrf_token()) # type: ignore
-        def retrieve_func():
-            conn = None
-            try:
-                conn = sqlite3.connect(filename)
-                cur = conn.execute('select count(*) from sessions where sid = ?;', [session_id])
-                if not cur.fetchone()[0]:
-                    conn.execute('insert into sessions (sid, session) values (?, ?);', [session_id, json.dumps(session)])
-                    conn.commit()
-                    return session
-                else:
-                    cur = conn.execute('select session from sessions where sid = ?;', [session_id])
-                    oldSession = SmartDict(json.loads(cur.fetchone()[0])) # type: ignore
-                    return oldSession
-            except Exception as exc:
-                logger.warning("Couldn't load session %s: %s", session_id, exc)
-                return session
-            finally:
-                if conn is not None:
-                    try:
-                        conn.close()
-                    except Exception as exc:
-                        logger.debug("Couldn't close session connection: %s", exc)
-
-        async with global_session_lock:
-            coro = asyncio.to_thread(retrieve_func)
-            return await coro
+        data, found = await self._load_session_record(session_id)
+        if found and data is not None:
+            return data
+        return SmartDict(user=None, csrf_token=TinaHandler.generate_csrf_token()) # type: ignore
 
     async def store_session_data(self, session_id: str, session_data: SmartDict) -> None: # type: ignore
         """Explicitly store a session dictionary for an arbitrary ``session_id``.
@@ -610,18 +771,24 @@ class TinApp():
             session_id (str): Session identifier to insert or update.
             session_data (SmartDict): JSON-serializable session mapping to persist.
         """
-        filename = f"{self.session_directory}{os.path.sep}sessions.sqlite"
-        session = SmartDict(user=None, csrf_token=TinaHandler.generate_csrf_token()) # type: ignore
-        def store_the_data():
+        dumped = json.dumps(session_data, sort_keys=True, ensure_ascii=False)
+        expires_at = time.time() + self.session_ttl if self.session_ttl > 0 else 0.0
+
+        def _store():
             conn = None
             try:
-                conn = sqlite3.connect(filename)
-                cur = conn.execute('select count(*) from sessions where sid = ?;', [session_id])
-                if not cur.fetchone()[0]:
-                    conn.execute('insert into sessions (sid, session) values (?, ?);', [session_id, json.dumps(session_data)]) # type: ignore
-                    conn.commit()
-                else:
-                    conn.execute('update sessions set session = ? where sid = ?;', [json.dumps(session_data), session_id]) # type: ignore
+                with _session_db_lock:
+                    conn = self._connect_session_db()
+                    conn.execute(
+                        """
+                        INSERT INTO sessions (sid, session, expires_at)
+                        VALUES (?, ?, ?)
+                        ON CONFLICT(sid) DO UPDATE SET
+                            session = excluded.session,
+                            expires_at = excluded.expires_at;
+                        """,
+                        (session_id, dumped, expires_at),
+                    )
                     conn.commit()
             except Exception as exc:
                 logger.warning("Couldn't save session %s: %s", session_id, exc)
@@ -631,10 +798,8 @@ class TinApp():
                         conn.close()
                     except Exception as exc:
                         logger.debug("Couldn't close session connection: %s", exc)
-        async with global_session_lock:
-            coro = asyncio.to_thread(store_the_data)
-            await coro
 
+        await asyncio.to_thread(_store)
 
     async def set_session_value(self, key: str, value: Any) -> None:
         """Set a key in the current request's session and persist immediately.
@@ -645,6 +810,77 @@ class TinApp():
         """
         self.session[key] = value
         await self.save_session()
+
+    async def rotate_session(self) -> str:
+        """Rotate the current session ID to prevent session fixation (e.g., on login).
+
+        Generates a fresh 256-bit token, deletes the old session record from
+        SQLite, persists the current :attr:`session` under the new ID, and
+        updates the outgoing ``session_id`` cookie.
+
+        Returns:
+            str: The newly minted session identifier.
+        """
+        ctx = current_session.get()
+        old_sid = ctx.get("session_id") if ctx is not None else None
+        new_sid = secrets.token_hex(32)
+        if ctx is not None:
+            ctx["session_id"] = new_sid
+            ctx["session_deleted"] = False
+            ctx["session_persisted"] = False
+            scope = ctx.get("scope") or {}
+            self.set_cookie(
+                "session_id",
+                new_sid,
+                max_age=self.session_ttl,
+                path="/",
+                httponly=True,
+                secure=self._is_secure_request(scope),
+                samesite="Lax",
+            )
+        if old_sid and old_sid != new_sid:
+            await self._delete_session_record(old_sid)
+        await self.save_session(force=True)
+        return new_sid
+
+    async def delete_session(self) -> None:
+        """Destroy the current session in SQLite and expire the client's cookie."""
+        ctx = current_session.get()
+        if ctx is None:
+            return
+        old_sid = ctx.get("session_id")
+        ctx["session_data"] = SmartDict(user=None, csrf_token=TinaHandler.generate_csrf_token()) # type: ignore
+        ctx["session_deleted"] = True
+        ctx["session_persisted"] = False
+        scope = ctx.get("scope") or {}
+        self.del_cookie(
+            "session_id",
+            path="/",
+            httponly=True,
+            secure=self._is_secure_request(scope),
+            samesite="Lax",
+        )
+        if old_sid:
+            await self._delete_session_record(old_sid)
+
+    async def reload_session(self) -> SmartDict: # type: ignore
+        """Reload the current request's :attr:`session` snapshot from SQLite.
+
+        Useful inside long-lived WebSocket or SSE handlers that need to pick up
+        session mutations written by concurrent HTTP requests.
+
+        Returns:
+            SmartDict: Refreshed session dictionary.
+        """
+        ctx = current_session.get()
+        if ctx is None or not ctx.get("session_id"):
+            return self.session
+        data, found = await self._load_session_record(ctx["session_id"])
+        if found and data is not None:
+            ctx["session_data"] = data
+            ctx["initial_session_json"] = json.dumps(data, sort_keys=True, ensure_ascii=False)
+            ctx["session_persisted"] = True
+        return ctx["session_data"]
 
     async def __call__(self, scope: dict, receive: Callable, send: Callable)-> None:
         """ASGI 3.0 callable entry point handling lifespan, HTTP, WebSocket, and SSE traffic.
@@ -692,24 +928,48 @@ class TinApp():
                 response_sent = True
             return await send(event)
 
-        session_id = self.get_session_id(scope)
-        session_data = await self.get_session_data(session_id)
-        session_token = current_session.set(SmartDict(session_id=session_id,  # type: ignore
-                                                      session_data=session_data, 
-                                                      initial_session_data=session_data, 
-                                                      receive=receive, send=tracked_send, )) # type: ignore
-        # if session_id not in global_flash_queues:
-        #     global_flash_queues[session_id] = asyncio.Queue()
-        self.set_cookie('session_id', session_id, max_age=60 * 60)
-        current_session.get()['scope'] = scope # type: ignore
-        current_session.get()['receive'] = receive # type: ignore
-        current_session.get()['send'] = tracked_send # type: ignore
+        incoming_sid = self._extract_session_id(scope)
+        loaded_data = None
+        found = False
+        if incoming_sid is not None:
+            loaded_data, found = await self._load_session_record(incoming_sid)
+
+        if found and loaded_data is not None:
+            session_id = incoming_sid
+            session_data = loaded_data
+            session_persisted = True
+        else:
+            # Mint a fresh server-generated 256-bit ID (defends against session fixation)
+            session_id = secrets.token_hex(32)
+            session_data = SmartDict(user=None, csrf_token=TinaHandler.generate_csrf_token()) # type: ignore
+            session_persisted = False
+
+        initial_session_json = json.dumps(session_data, sort_keys=True, ensure_ascii=False)
+        session_token = current_session.set(SmartDict( # type: ignore
+            session_id=session_id,
+            session_data=session_data,
+            initial_session_json=initial_session_json,
+            session_persisted=session_persisted,
+            session_deleted=False,
+            receive=receive,
+            send=tracked_send,
+            scope=scope,
+        ))
+        self.set_cookie(
+            'session_id',
+            session_id,
+            max_age=self.session_ttl,
+            path='/',
+            httponly=True,
+            secure=self._is_secure_request(scope),
+            samesite='Lax',
+        )
  
         if self.scope.get("path").endswith("/") and len(self.scope.get("path")) > 1:  # type: ignore
             self.scope['path'] = self.scope.get('path')[:-1] # type: ignore
 
         if not self.session.get('csrf_token'):
-            await self.set_session_value(self.session, 'csrf_token', TinaHandler.generate_csrf_token()) # type: ignore
+            self.session['csrf_token'] = TinaHandler.generate_csrf_token()
 
         response_body = b''
         target_routes = []
@@ -726,7 +986,7 @@ class TinApp():
                     finally:
                         if hasattr(ws, "_cancel_heartbeat"):
                             ws._cancel_heartbeat()
-                        await self.save_session()
+                        await self.save_session(only_if_dirty=True)
                         current_session.reset(session_token) # type: ignore
                     return
             # No matching WebSocket route: reject cleanly per ASGI WebSocket spec
@@ -753,7 +1013,7 @@ class TinApp():
             target_routes = self.delete_routes
         else:
             await self.next(self.scope, receive, send) # type: ignore
-            await self.save_session()
+            await self.save_session(only_if_dirty=True)
             return current_session.reset(session_token) # type: ignore
         
         if self.path == '/tinademo':
@@ -860,6 +1120,7 @@ class TinApp():
             finally:
                 with contextlib.suppress(Exception, asyncio.CancelledError):
                     await response_body.aclose()
+                await self.save_session(only_if_dirty=True)
                 logger.debug("Async generator closed for path '%s'.", scope.get('path'))
                 current_session.reset(session_token) # type: ignore
 
@@ -872,7 +1133,7 @@ class TinApp():
             if not isinstance(response_body, (tuple, list)):
                 response_body = [response_body]
             total_len = sum(map(len, response_body))
-            response_headers = [(b'content-type', curr_route.content_type.encode('utf-8    ')), (b'content-length', str(total_len).encode('utf-8'))] # type: ignore
+            response_headers = [(b'content-type', curr_route.content_type.encode('utf-8')), (b'content-length', str(total_len).encode('utf-8'))] # type: ignore
             if hasattr(curr_route, 'content_disposition') and curr_route.content_disposition: # type: ignore
                 response_headers = [*response_headers, (b'content-disposition', to_bytes(curr_route.content_disposition))] # type: ignore
             if len(self.cookies_set):
@@ -1489,14 +1750,11 @@ class TinApp():
         """
         if not self.scope:
             return []
-        cookies_header = TinaHandler.get_request_header(self.scope, 'cookie') # type: ignore
-        if not cookies_header:
-            return []
-        cookies_header = cookies_header.decode('utf-8')
-        sc = SimpleCookie(cookies_header)
-        if not len(sc):
-            return []
-        return list(map(lambda t: (to_bytes(unquote_plus(t[0])), to_bytes(unquote_plus(t[1].value))), sc.items())) # type: ignore
+        parsed = self._parse_cookie_header(self.scope)
+        return [
+            (to_bytes(unquote_plus(k)), to_bytes(unquote_plus(v))) # type: ignore
+            for k, v in parsed.items()
+        ]
     
     def get_cookie(self, key: str):
         """Retrieve a single request cookie value by name.
@@ -1508,43 +1766,98 @@ class TinApp():
             str | None: Decoded cookie value if present, otherwise ``None``.
         """
         cookies = self.get_cookies()
+        key_b = key.encode('utf-8')
         for k, v in cookies:
-            if k == key.encode():
-                return v.decode()
+            if k == key_b:
+                return v.decode('utf-8', errors='replace')
         return None
     
-    def set_cookie(self, key: str, value: str, max_age: int|None= None):
+    def set_cookie(
+        self,
+        key: str,
+        value: str,
+        max_age: int | None = None,
+        *,
+        path: str = "/",
+        httponly: bool = False,
+        secure: bool = False,
+        samesite: str | None = "Lax",
+    ):
         """Queue a ``Set-Cookie`` header to be sent with the current response.
 
-        Keys and values are URL-encoded using ``quote_plus``. The queued header
-        is automatically emitted on standard responses, :meth:`redirect`,
-        :meth:`nocontent`, and :meth:`reload`.
+        Keys and values are URL-encoded using ``quote_plus``. If a cookie with
+        the same ``key`` was already queued for this response, the previous
+        entry is replaced so duplicate ``Set-Cookie`` headers are avoided.
 
         Args:
             key (str): Cookie name.
             value (str): Cookie value.
-            max_age (int | None): Lifetime in seconds (``max-age`` attribute).
-                Omit or pass ``None`` for a browser-session cookie.
+            max_age (int | None): Lifetime in seconds (``Max-Age`` attribute).
+                Pass ``0`` to expire immediately; pass ``None`` for a
+                browser-session cookie.
+            path (str): Cookie ``Path`` scope. Defaults to ``"/"``.
+            httponly (bool): Include the ``HttpOnly`` flag. Defaults to ``False``.
+            secure (bool): Include the ``Secure`` flag. Defaults to ``False``.
+            samesite (str | None): ``SameSite`` policy (``"Lax"``, ``"Strict"``,
+                ``"None"``, or ``None`` to omit). Defaults to ``"Lax"``.
         """
-        header_key = b"set-cookie"
-        header_val = f"{quote_plus(key)}={quote_plus(value)};{'max-age=' if max_age else''}{max_age if max_age else ''}{';' if max_age else ''}".encode('utf-8    ')
-        cookies_set = self.cookies_set
-        cookies_set.append((header_key, header_val))
-        current_session.get()['cookies_set'] = cookies_set # type: ignore
+        encoded_key = quote_plus(key)
+        parts = [f"{encoded_key}={quote_plus(value)}"]
+        if path:
+            parts.append(f"Path={path}")
+        if max_age is not None:
+            parts.append(f"Max-Age={int(max_age)}")
+            if int(max_age) <= 0:
+                parts.append("Expires=Thu, 01 Jan 1970 00:00:00 GMT")
+        if httponly:
+            parts.append("HttpOnly")
+        if secure:
+            parts.append("Secure")
+        if samesite:
+            parts.append(f"SameSite={samesite}")
 
-    def del_cookie(self, key: str):
-        """Expire a cookie on the client by setting its value to empty with ``max_age=0``.
+        header_key = b"set-cookie"
+        header_val = "; ".join(parts).encode("utf-8")
+        prefix = f"{encoded_key}=".encode("utf-8")
+
+        ctx = current_session.get()
+        if ctx is None:
+            return
+        cookies_set = [
+            (hk, hv)
+            for hk, hv in ctx.get("cookies_set", [])
+            if not (hk == header_key and hv.startswith(prefix))
+        ]
+        cookies_set.append((header_key, header_val))
+        ctx["cookies_set"] = cookies_set # type: ignore
+
+    def del_cookie(
+        self,
+        key: str,
+        *,
+        path: str = "/",
+        httponly: bool = False,
+        secure: bool = False,
+        samesite: str | None = "Lax",
+    ):
+        """Expire a cookie on the client by setting its value to empty with ``Max-Age=0``.
 
         Args:
             key (str): Name of the cookie to delete.
+            path (str): Cookie ``Path`` matching the original cookie. Defaults to ``"/"``.
+            httponly (bool): Include ``HttpOnly`` flag. Defaults to ``False``.
+            secure (bool): Include ``Secure`` flag. Defaults to ``False``.
+            samesite (str | None): ``SameSite`` attribute. Defaults to ``"Lax"``.
         """
-        self.set_cookie(key, '', 0)
+        self.set_cookie(key, "", 0, path=path, httponly=httponly, secure=secure, samesite=samesite)
 
     async def get_flash(self) -> SmartDict: # type: ignore
         """Consume and return the pending flash message stored in the session.
 
         Reading a flash message removes it from the session and persists the
-        update so it is only displayed once.
+        update once so it is only displayed a single time. If no flash is in
+        the in-memory snapshot (for example inside a long-lived SSE/WebSocket
+        handler), reloads the session from SQLite first.
 
         Returns:
             SmartDict | None: Dictionary with ``level``, ``msg``, and
@@ -1552,20 +1865,15 @@ class TinApp():
         """
         if 'flash' in self.session:
             flash = self.session['flash']
-            # del self.session['flash']
             await self.del_session_value('flash')
-            await self.save_session()
             return flash
-        else:
-            previous_session_data = await self.get_session_data(self.session_id)
-            if 'flash' in previous_session_data:
-                flash = previous_session_data.get('flash')
-                if flash:
-                    # del previous_session_data['flash']
-                    # await self.store_session_data(self.session_id, previous_session_data)
-                    # return flash    
-                    self.session.update(previous_session_data)
-                    return await self.get_flash()
+
+        if self.session_id:
+            data = await self.reload_session()
+            if 'flash' in data:
+                flash = data['flash']
+                await self.del_session_value('flash')
+                return flash
         return None
 
         # if not global_flash_queues.get(self.session_id):
@@ -1672,8 +1980,7 @@ class TinApp():
         directory = os.path.abspath(TinaHandler.config.get('sessions-dir', 'sessions')) # type: ignore
         if not directory:
             return None
-        if not os.path.exists(directory):
-            os.mkdir(directory)
+        os.makedirs(directory, exist_ok=True)
         return directory
     
     @property

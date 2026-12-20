@@ -1,15 +1,7 @@
 # -*- coding: utf-8 -*-
 
-import asyncio
 from contextvars import ContextVar
 
-try:
-    from utils import SmartDict
-except:
-    from tina.utils import SmartDict
-
-current_session = ContextVar("current_session", default=SmartDict(session_id=None, 
-session_data=SmartDict(user=None)))
-
-
-
+# Default to None rather than a shared mutable dict so out-of-request accesses
+# can never contaminate global state across requests or tests.
+current_session: ContextVar = ContextVar("current_session", default=None)

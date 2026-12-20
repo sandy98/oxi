@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.7.8] - 2026-12-20 — Hardened `TinApp` Sessions, Cookies, SQLite WAL Store & Concurrency
+
+### Added
+- **Session lifecycle & maintenance helpers (`oxi/tina/tinapp.py`, `docs/forms_sessions.md`)**: Added `await app.rotate_session()` (session fixation protection on login), `await app.delete_session()` (full DB deletion + cookie expiry on logout), `await app.reload_session()` (refresh snapshot in long-lived WS/SSE handlers), `await app.cleanup_expired_sessions()`, and configurable `app.session_ttl` (default `3600` seconds).
+- **Cookie security attributes (`oxi/tina/tinapp.py`)**: Extended `set_cookie()` and `del_cookie()` with `path="/"`, `httponly`, `secure`, and `samesite="Lax"` keyword options. `session_id` cookies are now issued with `Path=/; HttpOnly; SameSite=Lax` and automatic `Secure` on HTTPS or `X-Forwarded-Proto: https`.
+
+### Changed
+- **SQLite WAL store, atomic upserts & TTL enforcement (`oxi/tina/tinapp.py`)**: Enabled `PRAGMA journal_mode=WAL` + `busy_timeout=5000`, replaced separate `SELECT`/`INSERT`/`UPDATE` logic with atomic `INSERT ... ON CONFLICT(sid) DO UPDATE`, added an indexed `expires_at` column with automatic `ALTER TABLE` migration for legacy databases, and added periodic lazy pruning of expired sessions.
+- **Dirty-tracking & session fixation defense (`oxi/tina/tinapp.py`)**: Rejected unknown, malformed, or expired client-supplied `session_id` tokens in favor of fresh 256-bit `secrets.token_hex(32)` tokens. Skipped redundant SQLite writes on unmodified existing sessions (preventing read-only requests from overwriting concurrent writers) and skipped empty-row inserts on unmatched/404/`OPTIONS`/read-only WS & SSE traffic.
+- **Loop-independent SQLite synchronization (`oxi/tina/tinapp.py`)**: Replaced module-level `asyncio.Lock()` with a `threading.Lock()` acquired inside `asyncio.to_thread()` workers so running multiple sequential event loops never raises cross-loop errors.
+
+### Fixed
+- **Cookie header parsing & `del_cookie()` (`oxi/tina/tinapp.py`)**: Safely parsed multiple `Cookie` headers using `latin-1` and `split("=", 1)` (fixing crashes when cookie values contain `=`), fixed `max_age=0` in `set_cookie()`/`del_cookie()` to emit `Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`, and deduplicated queued `Set-Cookie` headers by cookie name.
+- **Isolated `ContextVar` default & relative package imports (`oxi/tina/context.py`, `oxi/tina/tinapp.py`)**: Changed `current_session` default from a shared mutable `SmartDict` to `None`, and switched `tinapp.py` to try relative imports first so `oxi.tina.tinaserver.TinaHandler` and `oxi.tina.context.current_session` are never split into duplicate module instances.
+- **Missing `csrf_token` regeneration & `get_flash()` persistence (`oxi/tina/tinapp.py`)**: Fixed the 3-argument `set_session_value` `TypeError` when regenerating a missing `csrf_token`, eliminated double-saves in `get_flash()`, and refreshed the snapshot via `reload_session()` so flash consumption in long-lived handlers always persists to SQLite.
+
+---
+
 ## [1.7.7] - 2026-12-20 — Mounted `POST`/`PUT`/`PATCH` Sub-Apps & Multi-Chunk ASGI Uploads
 
 ### Fixed

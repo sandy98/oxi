@@ -117,12 +117,20 @@ Every `OxiApp` comes with persistent server-side sessions backed by SQLite — n
 
 ### How Sessions Work
 
-1. On every incoming request, `OxiApp` reads the `session_id` cookie (or generates a new cryptographically secure 32-character hex token via `secrets.token_hex(16)` and queues a `Set-Cookie` header with `max-age=3600`).
-2. Session data is loaded asynchronously from `<session_directory>/sessions.sqlite` (defaults to `./sessions/sessions.sqlite`, configurable via `TinaHandler.config["sessions-dir"]`).
+1. On every incoming request, `OxiApp` reads and validates the `session_id` cookie against the active SQLite store. Unknown, malformed, or expired client-supplied tokens are rejected and replaced with a fresh server-minted 64-character hex token (`secrets.token_hex(32)`, 256 bits) to prevent session fixation. The outgoing `session_id` cookie is sent with `Path=/`, `HttpOnly`, `SameSite=Lax`, `Max-Age=<app.session_ttl>` (default `3600` seconds), and `Secure` automatically when served over HTTPS (or behind an `X-Forwarded-Proto: https` reverse proxy).
+2. Session data is stored in `<session_directory>/sessions.sqlite` (defaults to `./sessions/sessions.sqlite`, configurable via `TinaHandler.config["sessions-dir"]`) using SQLite WAL mode, atomic `INSERT ... ON CONFLICT(sid) DO UPDATE` upserts, and server-side `expires_at` TTL enforcement with automatic periodic cleanup.
 3. New sessions are initialized automatically as a `SmartDict` containing:
    - `user`: `None`
    - `csrf_token`: Auto-generated CSRF token
-4. Any updates are serialized as UTF-8 JSON and saved automatically at the end of the request (or immediately via `set_session_value()` / `del_session_value()` / `save_session()`).
+4. Dirty-tracking ensures read-only requests skip redundant SQLite writes (preventing lost-update races between concurrent browser tabs), while unmatched/static requests never insert empty rows. Updates are persisted automatically when modified at the end of a request, or immediately via `set_session_value()`, `del_session_value()`, or `save_session()`.
+
+### Session Lifecycle Helpers
+
+- `await app.rotate_session() -> str` — Generates a fresh 256-bit `session_id`, deletes the previous SQLite row, persists the current session under the new ID, and updates the `session_id` cookie. Call this right after authenticating a user to prevent session fixation.
+- `await app.delete_session()` — Destroys the current session row in SQLite, resets `app.session`, and expires the client's `session_id` cookie (`Max-Age=0`). Ideal for logout handlers.
+- `await app.reload_session() -> SmartDict` — Reloads the current request's `app.session` snapshot from SQLite (useful inside long-lived WebSocket or SSE handlers).
+- `await app.cleanup_expired_sessions() -> int` — Explicitly purges all expired rows from `sessions.sqlite` and returns the count removed.
+- `app.session_ttl` — Session lifetime in seconds (default `3600`).
 
 ### Reading and Writing Session Values
 
@@ -154,8 +162,8 @@ Use the built-in cookie helpers to read, set, and delete cookies cleanly (keys a
 
 - `app.get_cookie(key: str) -> str | None` — Returns a single cookie's decoded value or `None`.
 - `app.get_cookies() -> list[tuple[bytes, bytes]]` — Returns all request cookies as `(name_bytes, value_bytes)` tuples.
-- `app.set_cookie(key: str, value: str, max_age: int | None = None)` — Queues a `Set-Cookie` header on the response.
-- `app.del_cookie(key: str)` — Expires a cookie immediately (`max_age=0`).
+- `app.set_cookie(key: str, value: str, max_age: int | None = None, *, path: str = "/", httponly: bool = False, secure: bool = False, samesite: str | None = "Lax")` — Queues a `Set-Cookie` header on the response (replacing any earlier queued header for the same `key`).
+- `app.del_cookie(key: str, *, path: str = "/", httponly: bool = False, secure: bool = False, samesite: str | None = "Lax")` — Expires a cookie immediately (`Max-Age=0` and `Expires=Thu, 01 Jan 1970 00:00:00 GMT`).
 
 ```python
 @app.get("/theme/<mode:str>")
@@ -208,6 +216,7 @@ async def do_login():
     username = app.form.get("username", "")
     password = app.form.get("password", "")
     if username == "alice" and password == "secret":
+        await app.rotate_session()
         await app.set_session_value("user", {
             "username": username,
             "fullname": "Alice Example",
@@ -228,7 +237,7 @@ async def dashboard():
 
 @app.get("/logout")
 async def logout():
-    await app.del_session_value("user")
+    await app.delete_session()
     await app.redirect("/")
     return b""
 ```
