@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.7.1] - 2026-12-20 — Full RFC 6455 WebSocket Engine Hardening
+
+### Added
+- **Fragmented WebSocket message reassembly (`oxi/server.py`)**: Added RFC 6455 §5.4 multi-frame message reassembly (`FIN=0` + `opcode 0` continuations) for text and binary frames across all three server engines (C++, Julia, Python), including mid-message control frame interleaving, strict UTF-8 validation (`1007`), and total reassembled `MAX_WS_PAYLOAD` (`1009`) enforcement.
+- **Transport-level Ping/Pong & handshake negotiation (`oxi/server.py`)**: Automatically answers incoming client Pings (`opcode 9`) with matching Pong frames (`opcode 10`) and absorbs incoming Pongs inside `websocket_handler()` for universal ASGI 3.0 framework compatibility (FastAPI, Starlette, Litestar, OxiApp), while preserving outgoing `websocket.ping` support; added `Sec-WebSocket-Protocol` and extra `websocket.accept` header echoing.
+- **Close code/reason & pre-accept rejection support (`oxi/server.py`)**: Validated received RFC 6455 close codes (`_is_valid_ws_close_code`), decoded and forwarded UTF-8 close `reason` strings, echoed close handshakes back to clients, supported outgoing UTF-8 close reasons (UTF-8-safe ≤ 123-byte truncation), and returned `HTTP/1.1 403 Forbidden` when an app sends `websocket.close` prior to `websocket.accept`.
+
+### Fixed
+- **Large WebSocket payload decoding (`oxi/server.py`)**: Fixed little-endian extended payload length decoding (`<H`/`<Q` → big-endian `>H`/`>Q`), fixed the `len(l) < 8` check for 64-bit (`127`) frames, replaced `reader.read(n)` with `reader.readexactly(n)` to prevent multi-packet TCP truncation, added fast XOR unmasking (`_unmask_ws_payload`), and rejected unmasked client frames, non-zero RSV bits, fragmented control frames, and oversized control frames with close code `1002`.
+- **Close frames with reason & abrupt disconnects (`oxi/server.py`)**: Fixed `struct.error` when receiving close frames containing a reason string (`payload[:2]`), rejected 1-byte close payloads (`1002`), and cleanly translated abrupt TCP EOF into ASGI `websocket.disconnect` (`1006`).
+- **Case-insensitive WebSocket upgrade & ASGI scope metadata (`oxi/server.py`)**: Made `Connection: upgrade` / `Upgrade: websocket` detection case-insensitive in `get_scope()`, fixed `"extensions:"` → `"extensions"` (advertising `"websocket.ping": {}`), and normalized `scope["subprotocols"]` to `list[str]`.
+
+---
+
 ## [1.6.18] - 2026-12-19 — Silent App Runtime & Isolated `oxi.app` / `oxi.form` Logging
 
 ### Changed

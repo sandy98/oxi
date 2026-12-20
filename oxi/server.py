@@ -568,22 +568,28 @@ async def get_scope(request:dict, reader:asyncio.StreamReader, writer:asyncio.St
         "client": client,
         "protocol": protocol,
         "_sock": sock,  # Internal use only
-        "extensions:": {
-            "type": "echo"
+        "extensions": {
+            "websocket.ping": {}
         },
         "request_body": request.get('body', b''),
     }
     scope.update(more_scope)
 
+    conn_hdr = dict_headers.get(b"connection", b"").lower()
+    upgrade_hdr = dict_headers.get(b"upgrade", b"").lower()
     if (
         method.upper() == "GET"
-        and b"Upgrade" in dict_headers.get(b"connection", b"")
-        and dict_headers.get(b"upgrade") == b"websocket"
+        and b"upgrade" in conn_hdr
+        and upgrade_hdr == b"websocket"
     ):
-        sec_websocket_protocol = dict_headers.get(b"sec-websocket-protocol", b"")
-        subprotocols = [proto.strip() for proto in sec_websocket_protocol.split(b",")]
-        scope.update({"type": "websocket", "subprotocols": subprotocols, "method": method, 
-        "scheme": "ws"})
+        sec_websocket_protocol = dict_headers.get(b"sec-websocket-protocol", b"").decode("latin-1")
+        subprotocols = [proto.strip() for proto in sec_websocket_protocol.split(",") if proto.strip()]
+        scope.update({
+            "type": "websocket",
+            "subprotocols": subprotocols,
+            "method": method,
+            "scheme": "wss" if scope.get("scheme") == "https" else "ws",
+        })
     else:
         scope.update({"type": "http", "method": method})
         if is_wsgi(app):
@@ -932,166 +938,315 @@ async def http_handler(scope, reader: asyncio.StreamReader, writer, app):
             except Exception:
                 pass
 
+class _WSProtocolError(ConnectionError):
+    """Internal WebSocket RFC 6455 protocol violation carrying a close status code."""
+
+    def __init__(self, message: str, code: int = 1002):
+        super().__init__(message)
+        self.code = code
+
+
+def _unmask_ws_payload(payload: bytes, masking_key: bytes) -> bytes:
+    """Fast RFC 6455 XOR unmasking using C-speed arbitrary-precision integer ops."""
+    n = len(payload)
+    if n == 0:
+        return b""
+    full_mask = (masking_key * ((n // 4) + 1))[:n]
+    return (int.from_bytes(payload, "big") ^ int.from_bytes(full_mask, "big")).to_bytes(n, "big")
+
+
+def _is_valid_ws_close_code(code: int) -> bool:
+    """Validate a received RFC 6455 close status code (§7.4.1 / §7.4.2)."""
+    if 1000 <= code <= 1003:
+        return True
+    if 1007 <= code <= 1014:
+        return True
+    if 3000 <= code <= 4999:
+        return True
+    return False
+
+
 async def websocket_handler(scope, reader, writer, app):
-    def make_upgrade_response():
+    def make_upgrade_response(subprotocol=None, extra_headers=None):
         guid = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
         dict_headers = dict(scope["headers"])
-        # Buscamos la cabecera 'Sec-WebSocket-Key' ignorando mayúsculas/minúsculas
+        # Look up 'Sec-WebSocket-Key' case-insensitively
         key = ""
         for k, v in dict_headers.items():
             if to_bytes(k).lower() == b"sec-websocket-key":
                 key = to_bytes(v).decode().strip()
                 break
-                
+
         if not key:
-            raise KeyError("Sec-WebSocket-Key header is missing from handshake request")
+            raise _WSProtocolError("Sec-WebSocket-Key header is missing from handshake request", 1002)
         key_hash = hashlib.sha1(f"{key}{guid}".encode())
         accept = base64.b64encode(key_hash.digest())
 
-        # Complete HTTP handshake and upgrade to websocket connection
+        # Complete HTTP handshake and upgrade to WebSocket connection
         headers = [
             b"HTTP/1.1 101 Switching Protocols\r\n",
             b"Upgrade: websocket\r\n",
             b"Connection: Upgrade\r\n",
             b"Sec-WebSocket-Accept: " + accept + b"\r\n",
-            b"\r\n",
         ]
+        reserved = {b"upgrade", b"connection", b"sec-websocket-accept"}
+        if subprotocol:
+            headers.append(b"Sec-WebSocket-Protocol: " + to_bytes(subprotocol) + b"\r\n")
+            reserved.add(b"sec-websocket-protocol")
+        if extra_headers:
+            for h_name, h_val in extra_headers:
+                name_b = to_bytes(h_name).strip()
+                if name_b.lower() not in reserved:
+                    headers.append(name_b + b": " + to_bytes(h_val).strip() + b"\r\n")
+        headers.append(b"\r\n")
 
         return headers
 
-    async def read_websocket_frame():
-        masking_key = []
-
-        # Read frame header
+    async def read_exact(n: int) -> bytes:
+        if n == 0:
+            return b""
         try:
-            header = await reader.read(2)
-            if len(header) < 2:
-                raise ConnectionResetError("Client disconnected mid-frame")    
-        except Exception as exc:
-            await log_msg(f"Exception occurred while trying to read frame: {repr(exc)}")
-            raise
+            return await reader.readexactly(n)
+        except asyncio.IncompleteReadError:
+            raise ConnectionResetError("Client disconnected mid-frame")
 
-        unpacked = struct.unpack("<BB", header)
-        fin = (unpacked[0] & (1 << 7)) > 0
-        opcode = unpacked[0] & 0x0F
-        mask = (unpacked[1] & (1 << 7)) > 0
-        payload_len = unpacked[1] & 0x7F
+    async def read_websocket_frame():
+        # Read 2-byte base frame header
+        header = await read_exact(2)
+
+        b1, b2 = header[0], header[1]
+        fin = (b1 & 0x80) != 0
+        rsv = b1 & 0x70
+        opcode = b1 & 0x0F
+        masked = (b2 & 0x80) != 0
+        payload_len = b2 & 0x7F
+
+        if rsv != 0:
+            raise _WSProtocolError(f"Non-zero RSV bits without negotiated extension: {rsv:#x}", 1002)
+
+        # RFC 6455 §5.1: All client-to-server frames MUST be masked
+        if not masked:
+            raise _WSProtocolError("Unmasked WebSocket frame from client", 1002)
+
+        # RFC 6455 §5.5: Control frames (opcode >= 8) MUST NOT be fragmented and payload <= 125
+        if opcode >= 8:
+            if not fin:
+                raise _WSProtocolError(f"Fragmented control frame (opcode {opcode})", 1002)
+            if payload_len > 125:
+                raise _WSProtocolError(f"Control frame payload too large ({payload_len} bytes)", 1002)
 
         if payload_len == 126:
-            l = await reader.read(2)
-            u = struct.unpack("<H", l)
-            payload_len = u[0]
+            l = await read_exact(2)
+            payload_len = struct.unpack(">H", l)[0]
         elif payload_len == 127:
-            l = await reader.read(8)
-            if len(header) < 8:
-                raise ConnectionResetError("Client disconnected mid-frame")    
-            u = struct.unpack("<Q", l)
-            payload_len = u[0]
+            l = await read_exact(8)
+            payload_len = struct.unpack(">Q", l)[0]
+            # RFC 6455 §5.2: Most significant bit of 64-bit length MUST be 0
+            if payload_len & (1 << 63):
+                raise _WSProtocolError("Invalid 64-bit payload length (MSB must be 0)", 1002)
 
-        if mask:
-            masking_key = await reader.read(4)
+        masking_key = await read_exact(4)
 
-        # 🚀 ENFORCE PAYLOAD LIMIT BEFORE READING
+        # Enforce payload limit BEFORE reading payload bytes
         if payload_len > MAX_WS_PAYLOAD:
-            # Per RFC 6455, close code 1009 = "Message Too Big"
-            raise ConnectionError(f"WebSocket frame too large: {payload_len} bytes")
+            raise _WSProtocolError(f"WebSocket frame too large: {payload_len} bytes", 1009)
 
-        payload = await reader.read(payload_len)
+        payload = await read_exact(payload_len)
 
-        if mask:
-            payload = bytes(payload[i] ^ masking_key[i % 4] for i in range(len(payload)))
+        if payload_len:
+            payload = _unmask_ws_payload(payload, masking_key)
 
         return fin, opcode, payload
 
-    def make_frame(opcode, payload=b''):
+    def make_frame(opcode: int, payload: bytes = b"") -> bytearray:
         frame = bytearray()
-        frame.append(0x80 | opcode)  # FIN bit set and the opcode for ping (0x9)
+        frame.append(0x80 | (opcode & 0x0F))
 
         length = len(payload)
         if length < 126:
             frame.append(length)
         elif length < (1 << 16):
             frame.append(126)
-            frame.extend(length.to_bytes(2, byteorder='big'))
+            frame.extend(length.to_bytes(2, byteorder="big"))
         else:
             frame.append(127)
-            frame.extend(length.to_bytes(8, byteorder='big'))
+            frame.extend(length.to_bytes(8, byteorder="big"))
 
         frame.extend(payload)
         return frame
 
-    def make_websocket_frame(event: dict):
-        payload = b""
-        opcode = -1
+    def make_close_frame(code: int = 1000, reason: str = "") -> bytearray:
+        payload = bytearray(int(code).to_bytes(2, "big"))
+        if reason:
+            # Control frame payload max is 125 bytes (2 for code + up to 123 for UTF-8 reason)
+            reason_bytes = to_bytes(reason)[:123]
+            while reason_bytes:
+                try:
+                    reason_bytes.decode("utf-8")
+                    break
+                except UnicodeDecodeError:
+                    reason_bytes = reason_bytes[:-1]
+            payload.extend(reason_bytes)
+        return make_frame(8, bytes(payload))
+
+    def make_websocket_frame(event: dict) -> bytearray:
+        ev_type = event.get("type", "")
+        if ev_type == "websocket.ping":
+            payload = to_bytes(event.get("bytes") or b"")[:125]
+            return make_frame(9, payload)
+        if ev_type == "websocket.pong":
+            payload = to_bytes(event.get("bytes") or b"")[:125]
+            return make_frame(10, payload)
 
         if event.get("text") is not None:
-            payload = event.get("text", "").encode()
-            opcode = 1
-            # frame.extend(bytes([(1 << 7) | 1]))  # FIN=1 + opcode=1
-        elif event.get("bytes") is not None:
-            payload = event.get("bytes", b"")
-            opcode = 2
-            if event.get("type") == "websocket.ping":
-                payload = payload[:125]
-                opcode = 9
-            if event.get("type") == "websocket.pong":
-                payload = payload[:125]
-                opcode = 10
+            payload = event["text"].encode("utf-8")
+            return make_frame(1, payload)
+        if event.get("bytes") is not None:
+            payload = to_bytes(event["bytes"])
+            return make_frame(2, payload)
 
-        return make_frame(opcode, payload)
-    
+        raise ValueError("websocket.send event must contain 'text' or 'bytes'")
+
     connect_sent = False
+    accepted = False
+    closed = False
+    disconnect_sent = False
+
+    async def _send_close_best_effort(code: int = 1000, reason: str = ""):
+        nonlocal closed
+        if closed or writer.is_closing():
+            return
+        closed = True
+        try:
+            if accepted:
+                writer.write(make_close_frame(code, reason))
+                await writer.drain()
+            else:
+                writer.write(
+                    b"HTTP/1.1 403 Forbidden\r\n"
+                    b"Content-Type: text/plain; charset=utf-8\r\n"
+                    b"Content-Length: 9\r\n"
+                    b"Connection: close\r\n\r\n"
+                    b"Forbidden"
+                )
+                await writer.drain()
+        except Exception:
+            pass
 
     async def receive():
-        nonlocal connect_sent
-
-        event = {}
+        nonlocal connect_sent, disconnect_sent
 
         if not connect_sent:
             connect_sent = True
             return {"type": "websocket.connect"}
 
-        fin, opcode, payload = await read_websocket_frame()
+        if disconnect_sent:
+            return {"type": "websocket.disconnect", "code": 1005}
 
-        if opcode == 1:
-            event = {"type": "websocket.receive", "text": to_bytes(payload).decode()}
-        elif opcode == 2:
-            event = {"type": "websocket.receive", "bytes": to_bytes(payload)}
-        elif opcode == 8:
-            close_code = 1005  # Default
-            if len(payload):
-                u = struct.unpack(">H", payload)
-                close_code = u[0]
-            return {"type": "websocket.disconnect", "code": close_code}
-        elif opcode == 9:
-            event = {"type": "websocket.ping", "bytes": payload}
-#                await log_msg("\nPING frame received.")
-#                await log_msg(f"fin: {fin} - opcode: {opcode} - payload: {payload}")
-        elif opcode == 10:
-            event = {"type": "websocket.pong", "bytes": payload}
-#                await log_msg("\nPONG frame received.")
-#                await log_msg(f"fin: {fin} - opcode: {opcode} - payload: {payload}")
-        else:
-            raise Exception(f"Opcode not implemented: {opcode}")
+        frag_opcode = None
+        frag_chunks = bytearray()
 
-        if not fin:
-            raise Exception("Fragmented frames not supported")
+        while True:
+            try:
+                fin, opcode, payload = await read_websocket_frame()
+            except _WSProtocolError:
+                raise
+            except (ConnectionResetError, BrokenPipeError, EOFError):
+                disconnect_sent = True
+                return {"type": "websocket.disconnect", "code": 1006}
 
-        return event
+            # --- Control frames (may interleave mid-fragmented message per RFC 6455 §5.4) ---
+            if opcode == 9:  # Ping -> auto-reply with Pong echoing identical payload
+                if not closed and not writer.is_closing():
+                    try:
+                        writer.write(make_frame(10, payload))
+                        await writer.drain()
+                    except OSError:
+                        disconnect_sent = True
+                        return {"type": "websocket.disconnect", "code": 1006}
+                continue
+
+            if opcode == 10:  # Pong -> absorb at transport layer
+                continue
+
+            if opcode == 8:  # Close
+                if len(payload) == 1:
+                    raise _WSProtocolError("Invalid 1-byte close frame payload", 1002)
+                if len(payload) == 0:
+                    close_code = 1005
+                    close_reason = ""
+                else:
+                    close_code = struct.unpack(">H", payload[:2])[0]
+                    if not _is_valid_ws_close_code(close_code):
+                        raise _WSProtocolError(f"Invalid WebSocket close code: {close_code}", 1002)
+                    try:
+                        close_reason = payload[2:].decode("utf-8")
+                    except UnicodeDecodeError:
+                        raise _WSProtocolError("Invalid UTF-8 in WebSocket close reason", 1007)
+
+                # Echo close handshake back to client
+                reply_code = 1000 if close_code == 1005 else close_code
+                await _send_close_best_effort(reply_code)
+                disconnect_sent = True
+                return {"type": "websocket.disconnect", "code": close_code, "reason": close_reason}
+
+            # --- Data frames (continuation=0, text=1, binary=2) ---
+            if opcode == 0:
+                if frag_opcode is None:
+                    raise _WSProtocolError("Unexpected WebSocket continuation frame", 1002)
+                if len(frag_chunks) + len(payload) > MAX_WS_PAYLOAD:
+                    raise _WSProtocolError(
+                        f"Reassembled WebSocket message too large: {len(frag_chunks) + len(payload)} bytes",
+                        1009,
+                    )
+                frag_chunks.extend(payload)
+                if not fin:
+                    continue
+                full_payload = bytes(frag_chunks)
+                msg_opcode = frag_opcode
+                frag_opcode = None
+                frag_chunks.clear()
+                if msg_opcode == 1:
+                    try:
+                        return {"type": "websocket.receive", "text": full_payload.decode("utf-8")}
+                    except UnicodeDecodeError:
+                        raise _WSProtocolError("Invalid UTF-8 in text frame", 1007)
+                return {"type": "websocket.receive", "bytes": full_payload}
+
+            if opcode in (1, 2):
+                if frag_opcode is not None:
+                    raise _WSProtocolError(
+                        "New data frame received before previous fragmented message completed", 1002
+                    )
+                if not fin:
+                    frag_opcode = opcode
+                    frag_chunks.extend(payload)
+                    continue
+                if opcode == 1:
+                    try:
+                        return {"type": "websocket.receive", "text": payload.decode("utf-8")}
+                    except UnicodeDecodeError:
+                        raise _WSProtocolError("Invalid UTF-8 in text frame", 1007)
+                return {"type": "websocket.receive", "bytes": payload}
+
+            raise _WSProtocolError(f"Unsupported WebSocket opcode: {opcode}", 1002)
 
     async def send(event):
+        nonlocal accepted, closed
         ev_type = event.get("type", "")
         if ev_type == "websocket.accept":
-            # App's is requesting to accept the connection request
-            response = make_upgrade_response()
+            response = make_upgrade_response(
+                subprotocol=event.get("subprotocol"),
+                extra_headers=event.get("headers"),
+            )
             try:
                 writer.writelines(response)
                 await writer.drain()
+                accepted = True
             except Exception as exc:
                 await log_msg(f"Exception occurred in send websocket coroutine accepting connection: {exc} - ({exc.__class__.__name__})")
                 raise
-        elif ev_type == "websocket.ping" or ev_type == "websocket.pong" or ev_type == "websocket.send":
-            # App's sending data
+        elif ev_type in ("websocket.ping", "websocket.pong", "websocket.send"):
             frame = make_websocket_frame(event)
             try:
                 writer.write(frame)
@@ -1100,13 +1255,26 @@ async def websocket_handler(scope, reader, writer, app):
                 await log_msg(f"Exception occurred in send websocket coroutine while sending frame: {exc} - ({exc.__class__.__name__})")
                 raise
         elif ev_type == "websocket.close":
-            # App's requesting to close the connection
             code = event.get("code", 1000)
+            reason = event.get("reason") or ""
             try:
-                writer.write(bytes([1 << 7 | 8]))  # opcode 8
-                writer.write(bytes([2]) + code.to_bytes(2, "big"))
-                await writer.drain()
-                writer.close()
+                if not accepted:
+                    if not closed and not writer.is_closing():
+                        closed = True
+                        writer.write(
+                            b"HTTP/1.1 403 Forbidden\r\n"
+                            b"Content-Type: text/plain; charset=utf-8\r\n"
+                            b"Content-Length: 9\r\n"
+                            b"Connection: close\r\n\r\n"
+                            b"Forbidden"
+                        )
+                        await writer.drain()
+                elif not closed and not writer.is_closing():
+                    closed = True
+                    writer.write(make_close_frame(code, reason))
+                    await writer.drain()
+                if not writer.is_closing():
+                    writer.close()
                 await writer.wait_closed()
             except Exception as exc:
                 await log_msg(f"Exception occurred in send websocket coroutine while closing connection: {exc} - ({exc.__class__.__name__})")
@@ -1115,28 +1283,32 @@ async def websocket_handler(scope, reader, writer, app):
     # Invoke the app!
     try:
         await app(scope, receive, send)
-    except ConnectionError as exc:
-        # A protocol-level error in the frame (bad length, malformed bytes, etc.)
-        # Send a proper WebSocket close frame to the client, then stop.
-        await log_msg(f"[WebSocket] Protocol error: {exc}")
+    except _WSProtocolError as exc:
+        await log_msg(f"[WebSocket] Protocol error ({exc.code}): {exc}")
+        await _send_close_best_effort(exc.code)
+        if not writer.is_closing():
+            writer.close()
         try:
-            # 1009 = Message Too Big, 1002 = Protocol Error
-            code = 1009 if "too large" in str(exc).lower() else 1002
-            writer.write(bytes([0x88, 2]) + code.to_bytes(2, "big"))
-            await writer.drain()
+            await writer.wait_closed()
         except Exception:
             pass
-        finally:
+    except ConnectionError as exc:
+        await log_msg(f"[WebSocket] Protocol error: {exc}")
+        code = 1009 if "too large" in str(exc).lower() else 1002
+        await _send_close_best_effort(code)
+        if not writer.is_closing():
             writer.close()
-            try:
-                await writer.wait_closed()
-            except Exception:
-                pass
+        try:
+            await writer.wait_closed()
+        except Exception:
+            pass
     except asyncio.CancelledError:
         # Server is shutting down gracefully: attempt a 1001 Going Away frame and close transport
         try:
+            if accepted and not closed and not writer.is_closing():
+                closed = True
+                writer.write(make_close_frame(1001))
             if not writer.is_closing():
-                writer.write(bytes([0x88, 2]) + (1001).to_bytes(2, "big"))
                 writer.close()
         except Exception:
             pass
@@ -1144,11 +1316,15 @@ async def websocket_handler(scope, reader, writer, app):
     except Exception as exc:
         etype, _, tb = sys.exc_info()
         await log_msg(f"Exception '{etype}' occurred in websocket handler: {exc}")
-        writer.close()
+        if not writer.is_closing():
+            writer.close()
         try:
             await writer.wait_closed()
         except Exception:
             pass
+    finally:
+        if not writer.is_closing():
+            writer.close()
     
 async def process_message(client_sock, request, python_app, reader=None, writer=None):
     scope = {}
