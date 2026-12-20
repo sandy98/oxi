@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.7.5] - 2026-12-20 — Demo Chatroom Drag-and-Drop File & Media Sharing
+
+### Added
+- **Drag-and-drop file & media sharing in Oxi Chat Room (`oxi/apps/static/chatroom.html`, `oxi/apps/static/js/chat.js`, `oxi/apps/demo.py`, `oxi/apps/chatroom.py`)**: Added full drag-and-drop overlay, **Share File** picker button, and `Ctrl+V` clipboard image paste (up to 700 KB per file) with safe DOM rendering for inline image thumbnails (click to view full size), `<audio>`/`<video>` players, downloadable attachment cards, and `chat.file` WebSocket broadcasting with bounded 100-message history.
+
+### Fixed
+- **Chatroom broadcast safety & layout (`oxi/apps/demo.py`, `oxi/apps/chatroom.py`, `oxi/apps/static/chatroom.html`, `oxi/apps/static/js/chat.js`)**: Iterated safely over `list(connections)` when pruning closed sockets, released `tlock` before awaiting `send2all()`, re-bound WebSocket event handlers on reconnect, switched message rendering from `innerHTML` to safe DOM nodes, and fixed `.msgcontainer` line height so multi-line messages and inline media never clip.
+
+---
+
 ## [1.7.4] - 2026-12-20 — Static Typing Cleanup for WebSocket Dispatch
 
 ### Fixed

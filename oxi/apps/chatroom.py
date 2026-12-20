@@ -51,22 +51,21 @@ async def do_some_chat(ws: WebSocket):
 
     async def send2all(msg):
         dirty_list: bool = False
-        for conn in connections:
+        for conn in list(connections):
             try:
                 if len(msg) and (conn.application_state == CONNECTED):
                     await conn.send_json(msg)
-                    print(f"Sent message: '{msg.get('message', '')}' from {msg.get('user', '')} to {conn.name}")
                 else:
-                    connections.remove(conn)
+                    if conn in connections:
+                        connections.remove(conn)
                     dirty_list = True
-            except Exception as exc:
-                msg = f"\nCouldn't send message to client {conn.name} due to error: {exc.__class__.__name__}: {exc}"
-                print(msg)
+            except Exception:
                 try:
-                    conn.close()
-                except:
+                    await conn.close()
+                except Exception:
                     pass
-                connections.remove(conn)
+                if conn in connections:
+                    connections.remove(conn)
                 dirty_list = True
         
         if dirty_list:
@@ -85,28 +84,23 @@ async def do_some_chat(ws: WebSocket):
         ws.name = f"Conn-{str(num_connected.value).zfill(5)}"
     with tlock:
         connections.append(ws)
-        print(f"\nConnection {ws.name} accepted.")
-        # with mlock:
-        for msg in messages[-100:]:
-            try:
-                await ws.send_json(msg)
-                print(f"Sent message: '{repr(msg)}' to {ws.name}")
-            except:
-                print(f"\nError sending previous messages to {ws.name}")
-                # ws.close()
+        history = list(messages[-100:])
+    for msg in history:
+        try:
+            await ws.send_json(msg)
+        except:
+            if ws in connections:
                 connections.remove(ws)
-                return await send_connected_list()
+            return await send_connected_list()
     while True:
         msg = None
         try:
             msg =await ws.receive_json()
         except:
-            print(f"\nError receiving message in {ws.name}")
-            # ws.close()
-            connections.remove(ws)
+            if ws in connections:
+                connections.remove(ws)
             return await send_connected_list()
 
-        print(f"Received {repr(msg)} from {ws.name}")
         if hasattr(msg, 'get'):
             msg_type = msg.get('type', None)
             if not msg_type:
@@ -117,7 +111,27 @@ async def do_some_chat(ws: WebSocket):
             msg.update({'user_conn': ws.name, 'color': ws.color if hasattr(ws, 'color') else random_color()})
             with tlock:
                 messages.append(msg)
-                await send2all(msg)
+                if len(messages) > 100:
+                    del messages[:-100]
+            await send2all(msg)
+        elif msg_type == 'chat.file':
+            data_url = msg.get('data', '')
+            if isinstance(data_url, str) and data_url.startswith('data:') and len(data_url) <= 1_000_000:
+                file_msg = {
+                    'type': 'chat.file',
+                    'user': msg.get('user') or ws.username or 'Anonymous',
+                    'user_conn': ws.name,
+                    'color': ws.color if hasattr(ws, 'color') else random_color(),
+                    'filename': str(msg.get('filename') or 'attachment')[:255],
+                    'mime': str(msg.get('mime') or 'application/octet-stream')[:128],
+                    'size': int(msg.get('size', 0)) if isinstance(msg.get('size'), (int, float)) else 0,
+                    'data': data_url,
+                }
+                with tlock:
+                    messages.append(file_msg)
+                    if len(messages) > 100:
+                        del messages[:-100]
+                await send2all(file_msg)
         elif msg_type == "register.user":
             ws.username = msg.get('user')
             ws.color = msg.get('color', random_color())
