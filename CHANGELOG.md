@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.7.2] - 2026-12-20 — Design Philosophy Documentation
+
+### Added
+- **Design philosophy documentation (`README.md`, `docs/index.md`, `docs/architecture.md`)**: Documented Oxi's *"Batteries Included, Zero Lock-In"* philosophy — zero-dependency built-in defaults (routing, native RFC 6455 WebSockets across all three engines, SSE, forms, uploads, SQLite sessions, flash, templates, static serving, CGI/PHP) paired with strict ASGI 3.0 / WSGI boundaries and composable, replaceable components.
+
+---
+
 ## [1.7.1] - 2026-12-20 — Full RFC 6455 WebSocket Engine Hardening
 
 ### Added

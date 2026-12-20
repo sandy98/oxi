@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Current version: <strong>1.7.1</strong>
+  Current version: <strong>1.7.2</strong>
 </p>
 
 <p align="center">
@@ -48,10 +48,24 @@ Most frameworks lock you into a single runtime. Oxi doesn't. You write your app 
 All three engines:
 
 - ✅ Speak **ASGI 3.0** and **WSGI**.
+- ✅ Include native **RFC 6455 WebSocket** support (fragmentation, large payloads, ping/pong, close codes) with zero external dependencies.
 - ✅ Serve static assets and directory listings.
 - ✅ Execute **CGI and PHP** out of the box.
 - ✅ Support the **ASGI Lifespan** protocol.
 - ✅ Run `OxiApp`, Starlette, FastAPI, Flask, or Django.
+
+---
+
+## 🧭 Philosophy: Batteries Included, Zero Lock-In
+
+Most web ecosystems force a trade-off between **all-in-one monoliths** (productive on day one, rigid on day one hundred) and **bare-bones toolkits** (flexible, but requiring you to wire together and maintain half a dozen third-party libraries just to serve WebSockets, forms, or sessions).
+
+Oxi is built around a third path: **everything you expect from a modern web framework ships ready to use out of the box, while keeping every layer open and replaceable.**
+
+- **Batteries included by default**: Routing, WebSockets, Server-Sent Events (SSE), multipart/JSON/URL-encoded form parsing, file uploads, SQLite-backed sessions, cookies, flash messages, templates, static files, and CGI/PHP all work immediately with **zero external dependencies**.
+- **Any server → `OxiApp` / `OxiServer` → any ASGI or WSGI app**: `OxiApp` is a standards-compliant ASGI 3.0 application that runs equally well on `OxiServer`, Uvicorn, Hypercorn, or Daphne — and `OxiServer` runs FastAPI, Starlette, Litestar, Flask, or Django without modification.
+- **No runtime lock-in**: Switch between the C++, Julia, and Python engines at deploy time with a single CLI flag and zero application changes.
+- **Keep your options open**: Built-in defaults never trap you. Mount external ASGI/WSGI apps alongside your routes (`app.mount`), chain custom fallback handlers (`app.set_next`), pair `OxiApp` with your preferred ORM, template engine, or auth library, and swap server/framework components as your needs evolve.
 
 ---
 

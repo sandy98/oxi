@@ -68,3 +68,12 @@ Why this Architecture?
 Most Python web servers (like Uvicorn or Gunicorn) are single-language. They do everything in Python, which means they are bottlenecked by the GIL and Python's memory management.
 
 OxiServer is different. It delegates the "heavy lifting" (networking, static file I/O, process spawning) to a compiled language, and only uses Python for what it is best at: writing your application logic.
+
+Design Philosophy: Batteries Included, Zero Lock-In
+---------------------------------------------------
+
+Beneath the polyglot server tiers sits a guiding principle that shapes both **OxiServer** and **OxiApp**: *bundle everything needed to be productive immediately, without locking the user into default choices*.
+
+1. **Zero-Dependency Defaults**: Out of the box, Oxi provides native RFC 6455 WebSockets across all three engines, Server-Sent Events (SSE), multipart/JSON/URL-encoded form parsing, file uploads, SQLite-backed sessions, flash messages, templates, static file serving, and CGI/PHP — no extra packages or brittle dependency matrices required just to get started.
+2. **Standards at Every Boundary**: Because OxiServer and OxiApp communicate strictly through **ASGI 3.0** and **WSGI**, neither side holds the other hostage. You can deploy an `OxiApp` behind Uvicorn, Hypercorn, or Daphne, or deploy FastAPI, Starlette, Flask, or Django on top of `OxiServer`.
+3. **Composable & Replaceable Internals**: Sensible defaults should accelerate development, not constrain it. Applications can compose external ASGI/WSGI sub-apps (`app.mount`), customize fallback handling (`app.set_next`), bring third-party libraries for templating, persistence, or authentication, and opt into alternative server/framework backends whenever specialized capabilities are needed.
