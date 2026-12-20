@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.7.7] - 2026-12-20 — Mounted `POST`/`PUT`/`PATCH` Sub-Apps & Multi-Chunk ASGI Uploads
+
+### Fixed
+- **Mounted sub-app HTTP methods & body forwarding (`oxi/tina/tinapp.py`)**: Updated `TinApp.mount()` to register all HTTP methods (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`) instead of `GET`-only, and skipped pre-consuming `receive()` in `TinApp.__call__()` for mounted routes (`_is_mounted = True`) so mounted ASGI/WSGI sub-apps receive the untouched request body stream.
+- **Multi-chunk ASGI body assembly (`oxi/tina/tinapp.py`)**: Looped `receive()` until `more_body` is `False` for `POST`/`PUT`/`PATCH` requests (preventing truncation of large uploads on Uvicorn/Hypercorn), guarded `self.form = self.forms[0]` when `form_list` is empty, and added a defensive `hasattr(ws, "_cancel_heartbeat")` guard during WebSocket teardown.
+
+---
+
 ## [1.7.6] - 2026-12-20 — Simplified `error(code, msg)` API & `TinApp` Lifecycle Fixes
 
 ### Changed

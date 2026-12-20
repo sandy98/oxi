@@ -724,7 +724,8 @@ class TinApp():
                     except (WSDisconnection, BrokenPipeError, ConnectionResetError):
                         pass
                     finally:
-                        ws._cancel_heartbeat()
+                        if hasattr(ws, "_cancel_heartbeat"):
+                            ws._cancel_heartbeat()
                         await self.save_session()
                         current_session.reset(session_token) # type: ignore
                     return
@@ -768,25 +769,32 @@ class TinApp():
         else:
             for route in target_routes:
                 if route.match(self.path):
-                    # if self.method not in ['get', 'head', 'options', 'delete']:
-                    if self.method.lower() in ['post', 'put', 'patch']:
-                        msg = await receive()
-                        body = msg.get('body')
-                        if b'form-data' in body:
-                            self.forms = await TinaHandler.form_list(scope, body) # type: ignore
-                            self.form = None
-                            for f in self.forms:
-                                if 'filename' in f:
-                                    self.form = f
+                    if not getattr(route.func, "_is_mounted", False):
+                        if self.method.lower() in ['post', 'put', 'patch']:
+                            chunks = []
+                            while True:
+                                msg = await receive()
+                                chunk = msg.get('body') or b''
+                                if chunk:
+                                    chunks.append(chunk)
+                                if not msg.get('more_body', False):
                                     break
-                            if not self.form:
-                                self.form = self.forms[0]
+                            body = b''.join(chunks)
+                            if b'form-data' in body:
+                                self.forms = await TinaHandler.form_list(scope, body) # type: ignore
+                                self.form = None
+                                for f in self.forms:
+                                    if 'filename' in f:
+                                        self.form = f
+                                        break
+                                if not self.form and self.forms:
+                                    self.form = self.forms[0]
+                            else:
+                                self.form = await TinaHandler.form(scope, body) # type: ignore
+                                self.forms = [self.form]
                         else:
-                            self.form = await TinaHandler.form(scope, body) # type: ignore
+                            self.form = await TinaHandler.form(scope, b'') # type: ignore
                             self.forms = [self.form]
-                    else:
-                        self.form = await TinaHandler.form(scope, b'') # type: ignore
-                        self.forms = [self.form]
                     try:
                         if inspect.iscoroutinefunction(route.func):
                             response_body = await route.func(*route.args, **route.kwargs)
@@ -1637,7 +1645,6 @@ class TinApp():
                 exposed (e.g., ``"/admin"``).
             src_path (str): Internal path passed to ``app``. Defaults to ``"/"``.
         """
-        @self.route(mounted_path)
         async def mounted_func(*args):
             new_scope = self.scope.copy() # type: ignore
             new_scope['path'] = src_path
@@ -1649,6 +1656,11 @@ class TinApp():
                 new_app = await TinaHandler.wsgi2asgi(new_scope, self.receive, self.send, app) # type: ignore
             await new_app(new_scope, self.receive, self.send) # type: ignore
             return b''
+        mounted_func._is_mounted = True  # type: ignore[attr-defined]
+        self.route(
+            mounted_path,
+            methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'],
+        )(mounted_func)
     
     @property
     def session_directory(self):
