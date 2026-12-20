@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Current version: <strong>1.7.2</strong>
+  Current version: <strong>1.7.3</strong>
 </p>
 
 <p align="center">
@@ -126,6 +126,7 @@ make
 | ------------------------------------ | ------------------------------------------------------- |
 | `oxiserver apps.demo:app`          | Runs C++ (if compiled), else Python                     |
 | `oxiserver apps.demo:app --dev`    | Runs with live auto-reload on `.py` / `config.json` edits |
+| `oxiserver apps.demo:app --ws wsproto` | Swaps WebSocket backend (`oxi`, `wsproto`, `websockets`, `none`, or `mod:fn`) |
 | `oxiserver apps.demo:app --julia`  | Runs Julia engine                                       |
 | `oxiserver apps.demo:app --python` | Runs Python engine (even if C++ exists)                 |
 | `oxiserver --help`                 | Shows C++ or Python help (depending on which is active) |

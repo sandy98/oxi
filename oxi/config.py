@@ -21,6 +21,7 @@ DEFAULT_CONFIG: dict = {
     "template_dir": "templates",
     "uploads_dir": "uploads",
     "max_body_size": 104857600,
+    "ws_backend": "oxi",
 }
 
 

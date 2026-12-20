@@ -86,6 +86,10 @@ oxiserver app:app
 # Run in development mode with live auto-reload on .py and config.json edits (alias: --reload)
 oxiserver app:app --dev
 
+# Choose a pluggable WebSocket protocol backend (default: oxi)
+# Options: oxi, wsproto, websockets (>= 11.0), none, or module:callable
+oxiserver app:app --ws wsproto
+
 # Run using the C++ engine (requires `oxibuild` first)
 oxiserver app:app --cpp
 

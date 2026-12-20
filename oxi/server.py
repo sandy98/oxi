@@ -79,12 +79,20 @@ except ImportError:
         print(f"{excname} exception: {exc}")
         raise
 
+try:
+    from .ws_backends import resolve_ws_backend
+except ImportError:
+    from ws_backends import resolve_ws_backend
+
 VERSION = version
 CONFIG = config
 
 # 🚀 WebSocket Hardening: Maximum allowed size for a single frame's payload.
 # Prevents OOM attacks via malicious payload_len headers.
 MAX_WS_PAYLOAD = 1 * 1024 * 1024  # 1 MiB
+
+_active_ws_backend_name = None
+_active_ws_handler = None
 
 class SuppressBrokenPipeFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
@@ -1325,6 +1333,27 @@ async def websocket_handler(scope, reader, writer, app):
     finally:
         if not writer.is_closing():
             writer.close()
+
+
+def configure_ws_backend(spec=None):
+    """Resolve and activate the WebSocket protocol backend for OxiServer.
+
+    Precedence: explicit ``spec`` > ``OXI_WS_BACKEND`` env var >
+    ``CONFIG["ws_backend"]`` > ``"oxi"`` (built-in RFC 6455 engine).
+    """
+    global _active_ws_backend_name, _active_ws_handler
+    effective = spec if spec is not None else (os.environ.get("OXI_WS_BACKEND") or CONFIG.get("ws_backend") or "oxi")
+    name, handler = resolve_ws_backend(effective, native_handler=websocket_handler)
+    _active_ws_backend_name = name
+    _active_ws_handler = handler or websocket_handler
+    return _active_ws_backend_name, _active_ws_handler
+
+
+async def dispatch_websocket(scope, reader, writer, app):
+    """Dispatch an upgraded WebSocket connection through the active backend."""
+    if _active_ws_handler is None:
+        configure_ws_backend()
+    await _active_ws_handler(scope, reader, writer, app)
     
 async def process_message(client_sock, request, python_app, reader=None, writer=None):
     scope = {}
@@ -1339,7 +1368,7 @@ async def process_message(client_sock, request, python_app, reader=None, writer=
         if scope.get("type") == 'http':
             await http_handler(scope, reader, writer, python_app)
         elif scope.get("type") == 'websocket':
-            await websocket_handler(scope, reader, writer, python_app)
+            await dispatch_websocket(scope, reader, writer, python_app)
         else:
             await send_error_response(writer, 400, 
                                       scope.get("client", ["localhost", 0]), 
@@ -1380,6 +1409,9 @@ def julia_bridge_parse_request(socket_fd: int) -> str:
 
 async def run_lifespan(app, loop):
     global _lifespan_ready
+    ws_name, _ = configure_ws_backend()
+    if ws_name != "oxi":
+        print(f"{CYAN}[Python Worker]{RESET} WebSocket backend: {ws_name}")
     receive_queue = asyncio.Queue()
     shutdown_event = asyncio.Event()
     startup_complete_event = asyncio.Event()
@@ -1926,6 +1958,7 @@ def main():
                         help="Python module target (e.g., apps.demo:app)")
     parser.add_argument("-h", "--host", default="0.0.0.0", help="Host to bind to")
     parser.add_argument("-p", "--port", type=int, default=8086, help="Port to bind to")
+    parser.add_argument("--ws", default=None, help="WebSocket backend (oxi, wsproto, websockets, none, or module:callable)")
     parser.add_argument("-v", "--version", action="store_true", help="Show version and exit")
     parser.add_argument("--help", action="store_true", help="Show this help message")
 
@@ -1943,12 +1976,23 @@ def main():
         print(f"Options:")
         print(f"  -h, --host HOST        Bind socket to HOST (default: 0.0.0.0)")
         print(f"  -p, --port PORT        Bind socket to PORT (default: 8086)")
+        print(f"      --ws BACKEND       WebSocket backend: oxi (default), wsproto, websockets,")
+        print(f"                         none, or module:callable")
         print(f"      --dev, --reload    Auto-reload on .py and config.json changes (via oxiserver)")
         print(f"      --version          Show version and exit")
         print(f"      --help             Show this help message and exit")
         print(f"\nArguments:")
         print(f"  APP_TARGET             Python module (default: static:static_app)")
         return
+
+    # Validate --ws backend early
+    if args.ws is not None:
+        os.environ["OXI_WS_BACKEND"] = args.ws
+    try:
+        configure_ws_backend(args.ws)
+    except (ValueError, RuntimeError) as exc:
+        print(f"\033[31m[OxiServer]\033[0m {exc}", file=sys.stderr)
+        sys.exit(1)
 
     # 3. Setup loop
     try:

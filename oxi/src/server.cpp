@@ -2004,6 +2004,8 @@ void print_usage(const char* prog_name) {
               << "  -h, --host HOST        Bind socket to HOST (default: 0.0.0.0)\n"
               << "  -p, --port PORT        Bind socket to PORT (default: 8086)\n"
               << "  -w, --workers N        Number of workers (reserved for future use)\n"
+              << "      --ws BACKEND       WebSocket backend: oxi (default), wsproto, websockets,\n"
+              << "                         none, or module:callable (via oxiserver)\n"
               << "      --dev, --reload    Auto-reload on .py and config.json changes (via oxiserver)\n"
               << "      --version          Show version and exit\n"
               << "      --help             Show this help message and exit\n"

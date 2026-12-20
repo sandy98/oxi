@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.7.3] - 2026-12-20 — Pluggable WebSocket Backends (`--ws`)
+
+### Added
+- **Pluggable WebSocket backends (`oxi/ws_backends.py`, `oxi/__main__.py`, `oxi/server.py`, `oxi/config.py`)**: Added `--ws <backend>` CLI option, `OXI_WS_BACKEND` environment variable, and `"ws_backend"` setting in `config.json` (default: `"oxi"`) across all three engines (C++, Julia, and Python):
+  - `oxi` (alias `native`): Oxi's built-in zero-dependency RFC 6455 engine.
+  - `wsproto`: Sans-I/O `wsproto.WSConnection` adapter with `permessage-deflate` negotiation support.
+  - `websockets`: Sans-I/O `websockets >= 11.0` `ServerProtocol` adapter with clear fail-fast version checks.
+  - `none`: Disables WebSocket upgrades with HTTP `403 Forbidden`.
+  - `module:callable`: Dynamically loads any user-supplied `async def handler(scope, reader, writer, app)`.
+- **Documentation & CLI help (`oxi/src/server.cpp`, `README.md`, `docs/quickstart.md`, `docs/realtime.md`)**: Documented `--ws` options, precedence, and examples across CLI help, README, Quickstart, and the Real-Time guide.
+
+---
+
 ## [1.7.2] - 2026-12-20 — Design Philosophy Documentation
 
 ### Added

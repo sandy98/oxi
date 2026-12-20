@@ -112,6 +112,32 @@ ws.onopen = () => ws.send("Hello OxiApp!");
 ws.onmessage = (event) => console.log("Server:", event.data);
 ```
 
+### Pluggable Server WebSocket Backends (`--ws`)
+
+By default, all three OxiServer engines (C++, Julia, and Python) use Oxi's built-in, zero-dependency RFC 6455 engine (`--ws oxi`). Following Oxi's *"Batteries Included, Zero Lock-In"* philosophy, you can swap the server's WebSocket backend at any time via `--ws`, `OXI_WS_BACKEND`, or `"ws_backend"` in `config.json`:
+
+| Backend | Description |
+| :--- | :--- |
+| `oxi` *(default, alias `native`)* | Built-in RFC 6455 engine (fragmentation, large payloads, automatic Ping/Pong, close codes/reasons, zero dependencies). |
+| `wsproto` | Uses the sans-I/O [`wsproto`](https://python-hyper.org/projects/wsproto/) state machine (enables `permessage-deflate` compression when negotiated). |
+| `websockets` | Uses [`websockets`](https://websockets.readthedocs.io/) `>= 11.0` sans-I/O `ServerProtocol`. |
+| `none` | Disables WebSocket upgrades (responds with HTTP `403 Forbidden`). |
+| `module:callable` | Loads your own `async def handler(scope, reader, writer, app)` coroutine. |
+
+```bash
+# Built-in RFC 6455 engine (default)
+oxiserver app:app
+
+# Swap to wsproto across C++, Julia, or Python engines
+oxiserver app:app --ws wsproto
+
+# Disable WebSockets on an HTTP-only deployment
+oxiserver app:app --ws none
+
+# Load a custom async WebSocket handler
+oxiserver app:app --ws my_ws:custom_handler
+```
+
 ---
 
 ## Server-Sent Events (`@app.sse`)

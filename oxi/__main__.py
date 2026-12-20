@@ -163,7 +163,48 @@ def run_dev_supervisor(child_args: list[str], watch_dir: str | None = None, poll
             _stop_child(proc)
 
 
+def _extract_ws_option(argv: list[str]) -> tuple[str | None, list[str]]:
+    """Extract ``--ws <backend>`` or ``--ws=<backend>`` from ``argv``.
+
+    Returns ``(backend_spec, remaining_args)``. Exits with status 2 if ``--ws``
+    is provided without a value.
+    """
+    ws_spec: str | None = None
+    remaining: list[str] = []
+    i = 0
+    while i < len(argv):
+        arg = argv[i]
+        if arg == "--ws":
+            if i + 1 >= len(argv) or argv[i + 1].startswith("-"):
+                print("\033[31m[OxiServer]\033[0m Error: --ws requires a backend argument (oxi, wsproto, websockets, none, or module:callable).", file=sys.stderr)
+                sys.exit(2)
+            ws_spec = argv[i + 1]
+            i += 2
+        elif arg.startswith("--ws="):
+            ws_spec = arg.split("=", 1)[1]
+            if not ws_spec:
+                print("\033[31m[OxiServer]\033[0m Error: --ws= requires a non-empty backend name.", file=sys.stderr)
+                sys.exit(2)
+            i += 1
+        else:
+            remaining.append(arg)
+            i += 1
+    return ws_spec, remaining
+
+
 def main():
+    # 🚀 Handle --ws <backend> early so C++, Julia, Python, and --dev all share it
+    ws_spec, clean_args = _extract_ws_option(sys.argv[1:])
+    if ws_spec is not None:
+        from .ws_backends import resolve_ws_backend
+        try:
+            ws_name, _ = resolve_ws_backend(ws_spec)
+        except (ValueError, RuntimeError) as exc:
+            print(f"\033[31m[OxiServer]\033[0m {exc}", file=sys.stderr)
+            sys.exit(1)
+        os.environ["OXI_WS_BACKEND"] = ws_name
+        sys.argv = [sys.argv[0], *clean_args]
+
     # 🚀 Handle --dev / --reload supervisor mode before engine dispatch
     dev_flags = ("--dev", "--reload")
     if any(flag in sys.argv[1:] for flag in dev_flags):
