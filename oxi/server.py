@@ -7,7 +7,7 @@ import inspect, io, hashlib, base64, logging, signal
 from urllib.parse import urlparse, unquote
 from http import HTTPStatus
 from time import strftime
-from typing import Callable
+from typing import Any, Awaitable, Callable
 from pathlib import Path
 from email.utils import formatdate
 
@@ -91,8 +91,8 @@ CONFIG = config
 # Prevents OOM attacks via malicious payload_len headers.
 MAX_WS_PAYLOAD = 1 * 1024 * 1024  # 1 MiB
 
-_active_ws_backend_name = None
-_active_ws_handler = None
+_active_ws_backend_name: str | None = None
+_active_ws_handler: Callable[..., Awaitable[Any]] | None = None
 
 class SuppressBrokenPipeFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
@@ -1335,7 +1335,7 @@ async def websocket_handler(scope, reader, writer, app):
             writer.close()
 
 
-def configure_ws_backend(spec=None):
+def configure_ws_backend(spec: str | None = None) -> tuple[str, Callable[..., Awaitable[Any]]]:
     """Resolve and activate the WebSocket protocol backend for OxiServer.
 
     Precedence: explicit ``spec`` > ``OXI_WS_BACKEND`` env var >
@@ -1343,17 +1343,19 @@ def configure_ws_backend(spec=None):
     """
     global _active_ws_backend_name, _active_ws_handler
     effective = spec if spec is not None else (os.environ.get("OXI_WS_BACKEND") or CONFIG.get("ws_backend") or "oxi")
-    name, handler = resolve_ws_backend(effective, native_handler=websocket_handler)
+    name, resolved = resolve_ws_backend(effective, native_handler=websocket_handler)
+    handler: Callable[..., Awaitable[Any]] = resolved or websocket_handler
     _active_ws_backend_name = name
-    _active_ws_handler = handler or websocket_handler
-    return _active_ws_backend_name, _active_ws_handler
+    _active_ws_handler = handler
+    return name, handler
 
 
 async def dispatch_websocket(scope, reader, writer, app):
     """Dispatch an upgraded WebSocket connection through the active backend."""
-    if _active_ws_handler is None:
-        configure_ws_backend()
-    await _active_ws_handler(scope, reader, writer, app)
+    handler = _active_ws_handler
+    if handler is None:
+        _, handler = configure_ws_backend()
+    await handler(scope, reader, writer, app)
     
 async def process_message(client_sock, request, python_app, reader=None, writer=None):
     scope = {}

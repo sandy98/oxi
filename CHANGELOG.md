@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.7.4] - 2026-12-20 — Static Typing Cleanup for WebSocket Dispatch
+
+### Fixed
+- **Pylance `reportOptionalCall` diagnostic (`oxi/server.py`)**: Added explicit `Callable[..., Awaitable[Any]]` type annotations to `_active_ws_handler` and `configure_ws_backend()`, and bound the resolved handler to a local variable in `dispatch_websocket()` for clean static type narrowing.
+
+---
+
 ## [1.7.3] - 2026-12-20 — Pluggable WebSocket Backends (`--ws`)
 
 ### Added
