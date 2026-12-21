@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.9.1] - 2026-12-21 — Concurrency-Safe Routing, RFC 9110 `HEAD`, `405`/`OPTIONS` & Unified SSE/WS Routes
+
+### Added
+- **RFC 9110 `HEAD` support & `@app.options` (`oxi/tina/tinapp.py`)**: Every `@app.get` route now automatically serves `HEAD` requests (matching headers and `Content-Length` with an empty body), while explicit `@app.head` handlers take priority and response bodies are always suppressed on the wire for `HEAD` (including error pages and SSE probes). Added `@app.options`, `app.options_routes`, automatic `OPTIONS` (`204 No Content` + `Allow`, controlled by `app.auto_options`), `405 Method Not Allowed` with `Allow` header (controlled by `app.strict_methods`), and `app.allowed_methods(path)`.
+- **Explicit `<name:path>` parameter type & stateless `Route.resolve()` (`oxi/tina/tinapp.py`)**: Added `<name:path>` for verbatim multi-segment captures without numeric coercion, and `Route.resolve(path)` returning per-request positional arguments with zero shared mutable state.
+
+### Changed
+- **Unified `@app.sse` and `@app.websocket` route registration (`oxi/tina/tinapp.py`)**: Both decorators now register real `Route` objects via `add_route(..., is_ws=..., is_sse=...)`, binding `route.app` / `func.app` consistently and supporting typed path parameters (e.g., `@app.sse("/events/<channel:str>")`, `@app.websocket("/ws/room/<room:str>/<uid:int>")`). `@app.sse` now validates `inspect.isasyncgenfunction(...)` at registration time.
+- **Empty handler returns & `mount()` (`oxi/tina/tinapp.py`)**: Matched handlers returning `None` or `""` now return `204 No Content` instead of falling through to `next()` as a `404`. `mount()` now forwards `OPTIONS` requests as well. Default `content_type` of `@app.head` now matches `@app.get` (`text/html; charset=utf-8`), and mutable `methods=[...]` defaults were replaced with `None` across all route decorators.
+
+### Fixed
+- **Concurrent request path-parameter race (`oxi/tina/tinapp.py`)**: Eliminated shared `Route.args` mutation during dispatch so concurrent `POST`/`PUT`/`PATCH` requests hitting the same parameterized route can no longer overwrite each other's extracted arguments while awaiting `receive()`.
+- **SSE matching & method enforcement (`oxi/tina/tinapp.py`)**: Replaced `startswith` matching on `sse_routes` (which could collide across similar prefixes and leak unclosed generators) with exact `Route.resolve()` matching, enforced `GET`/`HEAD` (returning `405` on `POST`), avoided starting generators on `HEAD`, and flushed valid session/custom cookies onto SSE responses.
+- **Literal regex escaping & `Route` edge cases (`oxi/tina/tinapp.py`)**: Regex-escaped literal path characters (so `/sw.js` no longer matches `/swXjs`), narrowed `str` numeric coercion so `"inf"`, `"nan"`, and `"1_000"` remain strings, normalized `Route.methods` to uppercase, and improved signature-based parameter inference for defaults and `*args`/`**kwargs`.
+- **`@app.login_required` for sync handlers (`oxi/tina/tinapp.py`)**: Fixed `func(*args, *kw)` unpacking bug and offloaded synchronous protected handlers via `asyncio.to_thread`.
+
+---
+
 ## [1.9.0] - 2026-12-20 — FIFO Flash Queue, Custom Levels & Real-Time SSE Push (`wait_for_flash`)
 
 ### Added

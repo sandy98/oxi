@@ -61,26 +61,52 @@ _last_session_cleanup = 0.0
 
 ######################################################################################
 
-# What the heck is this?
-# def parse_function(func: Callable):
-#     parameters = inspect.Signature(func)
-#     return parameters
+_INT_STR_RE = re.compile(r"^[+-]?\d+$")
+_FLOAT_STR_RE = re.compile(r"^[+-]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?$")
 
-######################################################################################
+
+def _coerce_numeric(value: str) -> Any:
+    """Coerce a numeric-looking string to ``int`` or ``float``; otherwise return it unchanged.
+
+    Only plain decimal literals are coerced (``"42"``, ``"-7"``, ``"007"``,
+    ``"3.14"``, ``"1e3"``). Words that Python's ``float()`` would accept, such
+    as ``"inf"``, ``"nan"`` or ``"1_000"``, are deliberately left as strings.
+    """
+    if _INT_STR_RE.match(value):
+        return int(value)
+    if _FLOAT_STR_RE.match(value):
+        return float(value)
+    return value
+
 
 class Route:
-    """Represents a registered HTTP route and its URL matching pattern.
+    """Represents a registered route (HTTP, SSE or WebSocket) and its URL matching pattern.
 
     Each ``Route`` binds one or more HTTP methods and a URL path template
     (optionally containing typed path parameters such as ``<id:int>``) to a
     synchronous or asynchronous handler callable.
 
+    Path parameter syntax is ``<name>``, ``<name:type>`` or
+    ``<name:type=default>`` where ``type`` is one of:
+
+    * ``str`` (default): any text, **including** ``/``. Numeric-looking
+      values are coerced to ``int``/``float`` (``"007"`` -> ``7``) for
+      backwards compatibility.
+    * ``int`` / ``float``: signed decimal numbers only.
+    * ``path``: any text including ``/``, passed verbatim (never coerced).
+    * ``WebSocket``: legacy alias of ``str``.
+
+    Matching is **stateless**: :meth:`resolve` returns the extracted arguments
+    instead of storing them on the shared ``Route`` object, so concurrent
+    requests hitting the same route can never see each other's parameters.
+
     Attributes:
-        methods (list[str]): Allowed HTTP methods (e.g., ``["GET"]``).
-        path (str): Route path template as registered by the user.
+        methods (list[str]): Allowed upper-case HTTP methods (e.g., ``["GET"]``).
+        path (str): Route path template (trailing slash normalized away).
         func (Callable): View callable executed when the route matches.
-        args (list): Positional path parameter values extracted on the last match.
-        kwargs (dict): Keyword arguments passed to ``func``.
+        kind (str): ``"http"``, ``"sse"`` or ``"websocket"``.
+        args (list): Legacy attribute updated only by :meth:`match`.
+        kwargs (dict): Extra keyword arguments passed to ``func``.
         params_defaults (list): Default values parsed from parameter declarations.
         content_type (str): Default ``Content-Type`` header for the response.
         content_disposition (str): Default ``Content-Disposition`` header
@@ -90,175 +116,187 @@ class Route:
         types (dict[str, type]): Mapping of parameter names to expected Python types.
     """
 
-    def __init__(self, methods=["get"], path="/", func=lambda: b'', 
-                 content_type="text/html", content_disposition: str = 'inline'):
+    _TYPE_REGEX = {
+        'str': r'.+',
+        'path': r'.+',
+        'WebSocket': r'.+',
+        'int': r'[+-]?\d+',
+        'float': r'[+-]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?',
+    }
+    _TYPE_MAP = {'str': str, 'path': str, 'WebSocket': str, 'int': int, 'float': float}
+
+    def __init__(self, methods=None, path="/", func=lambda: b'',
+                 content_type="text/html; charset=utf-8", content_disposition: str = 'inline',
+                 kind: str = "http", infer_params: bool = True):
         """Initialize a ``Route`` instance and compile its URL pattern.
 
         Args:
-            methods (list[str]): HTTP methods accepted by this route.
-                Defaults to ``["get"]``.
+            methods (list[str] | str | None): HTTP methods accepted by this
+                route (case-insensitive). Defaults to ``["GET"]``.
             path (str): URL path or parameter template (e.g., ``"/users/<id:int>"``).
-                Defaults to ``"/"``.
+                Defaults to ``"/"``. A trailing slash is normalized away.
             func (Callable): Sync or async handler callable for the route.
             content_type (str): Response ``Content-Type`` header value.
-                Defaults to ``"text/html"``.
+                Defaults to ``"text/html; charset=utf-8"``.
             content_disposition (str): Response ``Content-Disposition`` header
                 value. Defaults to ``"inline"``.
+            kind (str): ``"http"`` (default), ``"sse"`` or ``"websocket"``.
+            infer_params (bool): When ``True`` and ``path`` declares no
+                placeholders, parameters are inferred from ``func``'s signature
+                (legacy TinA behaviour). Defaults to ``True``.
         """
-        self.methods = methods
+        if methods is None:
+            methods = ["GET"]
+        elif isinstance(methods, (str, bytes)):
+            methods = [methods]
+        normalized: list[str] = []
+        for m in methods:
+            name = (m.decode('latin-1') if isinstance(m, bytes) else str(m)).strip().upper()
+            if name and name not in normalized:
+                normalized.append(name)
+        self.methods = normalized
+        if isinstance(path, str) and len(path) > 1 and path.endswith('/'):
+            path = path.rstrip('/') or '/'
         self.path = path
         self.func = func
+        self.kind = kind
+        self.infer_params = infer_params
         self.args = []
         self.kwargs = {}
         self.params_defaults = []
         self.content_type = content_type
         self.content_disposition = content_disposition
-        self.func.route = self
+        self._converters: list[tuple[str, str]] = []
+        try:
+            self.func.route = self
+        except (AttributeError, TypeError):
+            pass
         self.pattern, self.types = self.build_pattern()
-    
+
     def __repr__(self):
-        return f"""< ROUTE / Methods: {self.methods} - Path: {self.path} - Pattern: {self.pattern_str} - Function: {self.func.__name__} - Type: {self.content_type} >"""
+        return f"""< ROUTE / Kind: {self.kind} - Methods: {self.methods} - Path: {self.path} - Pattern: {self.pattern_str} - Function: {getattr(self.func, '__name__', self.func)} - Type: {self.content_type} >"""
 
-    def match(self, path):
-        """Match an incoming URL path against this route's compiled pattern.
-
-        When a match succeeds, captured path segments are converted to their
-        declared types (``int``, ``float``, or ``str``) and stored in
-        ``self.args``. For ``str`` parameters, numeric strings are
-        automatically coerced to ``int`` or ``float`` when possible. If the
-        regex does not match, an exact match against ``self.path`` still
-        succeeds with empty ``self.args`` (supporting optional/default handler
-        arguments).
+    def resolve(self, path: str) -> list | None:
+        """Match ``path`` and return the converted path arguments, without side effects.
 
         Args:
             path (str): Request URL path to test (e.g., ``"/users/42"``).
 
         Returns:
-            bool: ``True`` if ``path`` matches this route and all parameter
-            type conversions succeed; ``False`` otherwise.
+            list | None: Positional handler arguments when ``path`` matches
+            (an empty list for exact matches of parameterless routes), or
+            ``None`` when it does not match or a typed conversion fails.
         """
-        m = re.match(self.pattern, path)
+        m = self.pattern.match(path)
         if not m:
-            if path == self.path:
-                self.args = []
-                return True
-            else:
-                return False
-        d = m.groupdict()
-        type_values = list(self.types.values())
-        arg_values = list(d.values())
-        if len(type_values) != len(arg_values):
-            logger.debug("Type/value mismatch in path %s", self.path)
-            return False
-        for index, t in enumerate(type_values):
-            kind = t
-            try:
-                arg_values[index] = kind(arg_values[index])
-            except:
-                return False
-            # Here we try to coerce, in case we have a string representing a number.
-            if kind == str:
+            return [] if path == self.path else None
+        values = []
+        for name, type_name in self._converters:
+            raw = m.group(name)
+            if type_name in ('int', 'float'):
                 try:
-                    arg_values[index] = int(arg_values[index])
-                    if self.params_defaults[index] is not None:
-                        self.params_defaults[index] = int(self.params_defaults[index])
-                    #print(f"Converted string '{arg_values[index]}' to int number {arg_values[index]}")
-                except:
-                    try:
-                        arg_values[index] = float(arg_values[index])
-                        if self.params_defaults[index] is not None:
-                            self.params_defaults[index] = float(self.params_defaults[index])
-                        #print(f"Converted string '{arg_values[index]}' to float number {arg_values[index]}")
-                    except:
-                        pass
+                    values.append(self._TYPE_MAP[type_name](raw))
+                except (ValueError, TypeError):
+                    return None
+            elif type_name == 'path':
+                values.append(raw)
+            else:
+                values.append(_coerce_numeric(raw))
+        return values
 
-        self.args = arg_values
+    def match(self, path):
+        """Legacy boolean matcher kept for backwards compatibility.
+
+        Prefer :meth:`resolve`, which is free of shared state. This method
+        stores the extracted arguments in ``self.args``, which is **not** safe
+        under concurrent requests and is no longer used by ``TinApp``'s
+        dispatcher.
+
+        Args:
+            path (str): Request URL path to test.
+
+        Returns:
+            bool: ``True`` if ``path`` matches this route.
+        """
+        args = self.resolve(path)
+        if args is None:
+            return False
+        self.args = args
         return True
 
     def build_pattern(self):
         """Compile the route path template into a regex and parameter type map.
 
         Placeholders use the syntax ``<name>``, ``<name:type>``, or
-        ``<name:type=default>``, where ``type`` is one of ``str``, ``int``,
-        ``float``, or ``WebSocket``. If ``self.path`` contains no explicit
-        placeholders, parameter declarations are inferred automatically from
-        ``self.func``'s function signature and appended as ``/<param>``
-        segments.
+        ``<name:type=default>``. Literal path segments are regex-escaped, so
+        characters such as ``.`` in ``"/sw.js"`` only match themselves. If
+        ``self.path`` contains no placeholders and :attr:`infer_params` is
+        ``True``, parameter declarations are inferred from ``self.func``'s
+        signature and appended as ``/<param>`` segments.
 
         Returns:
-            tuple[re.Pattern, dict[str, type]]: A two-tuple of the compiled
-            regular expression and a mapping of parameter names to Python types.
+            tuple[re.Pattern, dict[str, type]]: The compiled regular expression
+            and a mapping of parameter names to Python types.
 
         Raises:
             ValueError: If a placeholder specifies an unsupported parameter type.
         """
-        # print(f"Building pattern for path: {self.path}, function: {self.func.__name__}")
-
-        def regex_parser(m):
-            # print(f"Beginning regex parser with match object: {m}")
-            if not m:
-                return '' 
-            d = m.groupdict()
-            if not d.get("param_name"):
-                return ''
-            
-            params.append(d.get("param_name"))
-            param_type = d.get("param_type")
-            param_default = d.get("param_default")
-
-            if not param_type:
-                params_types.append(type("42"))
-            else:
-                if not param_type in self.accepted_param_types:
-                    raise ValueError(f"Unknown parameter type: {param_type}")
-                else:
-                    if param_type == 'int':
-                        ptype = type(42)
-                    elif param_type == 'float':
-                        ptype = type(42.)
-                    else:
-                        ptype = type("42")
-                params_types.append(ptype)
-
-            params_defaults.append(param_default)
-
-            # print(f"Returning {self.replace_regex.format(d.get('param_name'))}")
-            return self.replace_regex.format(d.get('param_name'))
-
-        params = []
-        params_types = []
-        params_defaults = []
+        params: list[str] = []
+        params_types: list[type] = []
+        params_defaults: list[Any] = []
+        converters: list[tuple[str, str]] = []
         working_path = self.path
-        m = re.match(".*" + self.param_regex, working_path)
 
-        if not m:
-            # print(f"Trying to coerce parameters inspecting function.")
-            lparams = inspect.signature(self.func).parameters.items()
-            for k, v in lparams:
-                working_path += f"/<{str(v)}>"
-            # print(f"Working path after inspecting function '{self.func.__name__}' is: {working_path}")
-            m = re.match(self.param_regex, working_path)
-            # print(f"After inspectiong '{self.func.__name__}' got this match: {m}")
+        if self.infer_params and not re.search(self.param_regex, working_path):
+            try:
+                signature_params = inspect.signature(self.func).parameters.values()
+            except (TypeError, ValueError):
+                signature_params = []
+            for param in signature_params:
+                if param.kind in (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD):
+                    continue
+                ann = param.annotation
+                type_suffix = ""
+                if ann is not inspect.Parameter.empty:
+                    ann_name = ann.__name__ if isinstance(ann, type) else str(ann)
+                    if ann_name in self.accepted_param_types:
+                        type_suffix = f":{ann_name}"
+                working_path += f"/<{param.name}{type_suffix}>"
 
-        route_regex = re.sub(self.param_regex, regex_parser, working_path)
-        self.pattern_str = "^{}$".format(route_regex)
+        parts: list[str] = []
+        pos = 0
+        for m in re.finditer(self.param_regex, working_path):
+            parts.append(re.escape(working_path[pos:m.start()]))
+            name = m.group('param_name')
+            type_name = m.group('param_type') or 'str'
+            if type_name not in self.accepted_param_types:
+                raise ValueError(f"Unknown parameter type: {type_name}")
+            params.append(name)
+            params_types.append(self._TYPE_MAP[type_name])
+            params_defaults.append(m.group('param_default'))
+            converters.append((name, type_name))
+            parts.append(f"(?P<{name}>{self._TYPE_REGEX[type_name]})")
+            pos = m.end()
+        parts.append(re.escape(working_path[pos:]))
+
+        self.pattern_str = "^{}$".format("".join(parts))
         self.params_defaults = params_defaults
+        self._converters = converters
         return re.compile(self.pattern_str), dict(zip(params, params_types))
-    
+
     @property
     def accepted_param_types(self):
-        """list[str]: Supported route parameter type names (``str``, ``int``, ``float``, ``WebSocket``)."""
-        return ['str', 'int', 'float', 'WebSocket']
+        """list[str]: Supported route parameter type names (``str``, ``int``, ``float``, ``path``, ``WebSocket``)."""
+        return list(self._TYPE_MAP.keys())
 
     @property
     def param_regex(self):
         """str: Regular expression used to parse ``<name:type=default>`` placeholders."""
-        # return r"<\s*(?P<param_name>\w+)\s*(:\s*(?P<param_type>\w+))?\s*>"
         return r"<\s*(?P<param_name>\w+)\s*(:\s*(?P<param_type>\w+)(\s*=\s*(?P<param_default>\w+)\s*)?)?\s*>"
 
     @property
     def replace_regex(self):
-        """str: Format string turning a parameter name into a named capture group."""
+        """str: Legacy format string turning a parameter name into a ``str`` capture group."""
         return r'(?P<{}>.+)'
 
 ######################################################################################
@@ -363,8 +401,15 @@ class TinApp():
                 automatically adapted to ASGI. Defaults to :func:`not_found_app`.
         """
         self.routes = list(routes) if routes is not None else []
-        self.ws_routes = list(ws_routes) if ws_routes is not None else []
-        self.sse_routes = list(sse_routes) if sse_routes is not None else []
+        self.ws_routes = [self._coerce_route(r, "websocket") for r in (ws_routes or [])]
+        self.sse_routes = [self._coerce_route(r, "sse") for r in (sse_routes or [])]
+        # Answer ``405 Method Not Allowed`` (with an ``Allow`` header) when the
+        # path matches a route but not the request method. Set to ``False`` to
+        # fall through to :meth:`next` instead (legacy behaviour).
+        self.strict_methods: bool = True
+        # Answer ``OPTIONS`` automatically (``204`` + ``Allow``) for matched
+        # paths that have no explicit ``OPTIONS`` handler.
+        self.auto_options: bool = True
         self.session_ttl: int = 3600
         self.session_cookie_name: str = "session_id"
         self.max_flashes: int = 20
@@ -961,11 +1006,21 @@ class TinApp():
                     raise ValueError(f"Unexpected message: {message}")
 
         response_sent = False
+        is_head_request = (
+            scope.get("type") == "http"
+            and str(scope.get("method", "GET")).upper() == "HEAD"
+        )
 
         async def tracked_send(event: dict):
             nonlocal response_sent
-            if isinstance(event, dict) and event.get("type") == "http.response.start":
-                response_sent = True
+            if isinstance(event, dict):
+                event_type = event.get("type")
+                if event_type == "http.response.start":
+                    response_sent = True
+                elif is_head_request and event_type == "http.response.body" and event.get("body"):
+                    # RFC 9110 §9.3.2: a HEAD response never carries a body,
+                    # whoever produced it (route handler, error page, static app...).
+                    event = {**event, "body": b""}
             return await send(event)
 
         session_id, session_data, session_persisted = await self._init_request_session(scope)
@@ -991,26 +1046,29 @@ class TinApp():
             self.session['csrf_token'] = TinaHandler.generate_csrf_token()
 
         response_body = b''
-        target_routes = []
         if self.req_type == 'websocket':
             ctx_ws = current_session.get()
             if ctx_ws is not None:
                 ctx_ws["is_streaming"] = True
             req_ws_path = self.path.rstrip('/') or '/'
-            for routedict in self.ws_routes:
-                route_ws_path = routedict.path.rstrip('/') or '/'
-                if route_ws_path == req_ws_path:
-                    ws = WebSocket(scope, receive, send) # type: ignore
-                    try:
-                        await routedict.func(ws)
-                    except (WSDisconnection, BrokenPipeError, ConnectionResetError):
-                        pass
-                    finally:
-                        if hasattr(ws, "_cancel_heartbeat"):
-                            ws._cancel_heartbeat()
-                        await self.save_session(only_if_dirty=True)
-                        current_session.reset(session_token) # type: ignore
-                    return
+            for index, entry in enumerate(self.ws_routes):
+                ws_route = entry if isinstance(entry, Route) else self._coerce_route(entry, "websocket")
+                if ws_route is not entry:
+                    self.ws_routes[index] = ws_route
+                ws_args = ws_route.resolve(req_ws_path)
+                if ws_args is None:
+                    continue
+                ws = WebSocket(scope, receive, send) # type: ignore
+                try:
+                    await ws_route.func(ws, *ws_args)
+                except (WSDisconnection, BrokenPipeError, ConnectionResetError):
+                    pass
+                finally:
+                    if hasattr(ws, "_cancel_heartbeat"):
+                        ws._cancel_heartbeat()
+                    await self.save_session(only_if_dirty=True)
+                    current_session.reset(session_token) # type: ignore
+                return
             # No matching WebSocket route: reject cleanly per ASGI WebSocket spec
             try:
                 await send({"type": "websocket.close", "code": 1000})
@@ -1019,115 +1077,85 @@ class TinApp():
             finally:
                 current_session.reset(session_token) # type: ignore
             return
-        elif self.path in map(lambda entry: entry.get('path'), self.sse_routes):
-            target_routes = self.sse_routes
-        elif self.method == 'head':
-            target_routes = self.head_routes
-        elif self.method == 'get':
-            target_routes = self.get_routes
-        elif self.method == 'post':
-            target_routes = self.post_routes
-        elif self.method == 'put':
-            target_routes = self.put_routes
-        elif self.method == 'patch':
-            target_routes = self.patch_routes
-        elif self.method == 'delete':
-            target_routes = self.delete_routes
-        else:
-            await self.next(self.scope, receive, send) # type: ignore
-            await self.save_session(only_if_dirty=True)
-            return current_session.reset(session_token) # type: ignore
-        
-        if self.path == '/tinademo':
-            await demo_app(self.scope, receive, send) # type: ignore
+
+        method = str(scope.get('method', 'GET')).upper()
+        path = self.path
+
+        if path == '/tinademo' and method in ('GET', 'HEAD'):
+            await demo_app(self.scope, receive, tracked_send) # type: ignore
             await self.save_session()
             return current_session.reset(session_token) # type: ignore
-        
-        curr_route = None
-        if target_routes == self.sse_routes:
-            for routedict in self.sse_routes:
-                if routedict.path.startswith(self.path):
-                    response_body = await routedict.func() 
-        else:
-            for route in target_routes:
-                if route.match(self.path):
-                    if not getattr(route.func, "_is_mounted", False):
-                        if self.method.lower() in ['post', 'put', 'patch']:
-                            chunks = []
-                            while True:
-                                msg = await receive()
-                                chunk = msg.get('body') or b''
-                                if chunk:
-                                    chunks.append(chunk)
-                                if not msg.get('more_body', False):
-                                    break
-                            body = b''.join(chunks)
-                            if b'form-data' in body:
-                                self.forms = await TinaHandler.form_list(scope, body) # type: ignore
-                                self.form = None
-                                for f in self.forms:
-                                    if 'filename' in f:
-                                        self.form = f
-                                        break
-                                if not self.form and self.forms:
-                                    self.form = self.forms[0]
-                            else:
-                                self.form = await TinaHandler.form(scope, body) # type: ignore
-                                self.forms = [self.form]
-                        else:
-                            self.form = await TinaHandler.form(scope, b'') # type: ignore
-                            self.forms = [self.form]
-                    try:
-                        if inspect.iscoroutinefunction(route.func):
-                            response_body = await route.func(*route.args, **route.kwargs)
-                            if response_body is None:
-                                response_body = b""
-                            elif not inspect.isasyncgen(response_body):
-                                response_body = to_bytes(response_body) # type: ignore
-                        else: 
-                            raw_resp = await asyncio.to_thread(route.func, *route.args, **route.kwargs)
-                            response_body = b"" if raw_resp is None else to_bytes(raw_resp) # type: ignore
-                    except TinAException as exc:
-                        await self.error(exc.value)
-                        await self.save_session()
-                        return current_session.reset(session_token) # type: ignore
-                    except Exception as exc:
-                        logger.exception("Exception occurred while handling path %s", self.path)
-                        await self.error(500, str(exc))
-                        await self.save_session()
-                        return current_session.reset(session_token) # type: ignore
-                    curr_route = route
-                    break
+
+        route, route_args, allowed = self._resolve_route(method, path)
+
+        if route is None:
+            if allowed and method == 'OPTIONS' and self.auto_options:
+                await self._send_options(allowed)
+                await self.save_session(only_if_dirty=True)
+                return current_session.reset(session_token) # type: ignore
+            if allowed and self.strict_methods:
+                await self._send_method_not_allowed(allowed)
+                await self.save_session(only_if_dirty=True)
+                return current_session.reset(session_token) # type: ignore
+            return await self._delegate_to_next(scope, receive, tracked_send, session_token)
+
+        stream_headers = [
+            (b'content-type', b'text/event-stream'),
+            (b'cache-control', b'no-cache'),
+            (b'x-accel-buffering', b'no'),
+        ]
+
+        if route.kind == 'sse' and is_head_request:
+            # Advertise the stream without starting the generator.
+            await tracked_send(SmartDict(type='http.response.start', status=200, headers=[*stream_headers, *self._stream_cookie_headers()])) # type: ignore
+            await tracked_send(SmartDict(type='http.response.body', body=b'', more_body=False)) # type: ignore
+            await self.save_session(only_if_dirty=True)
+            return current_session.reset(session_token) # type: ignore
+
+        if not getattr(route.func, "_is_mounted", False):
+            await self._parse_request_body(scope, receive, method)
+
+        try:
+            response_body = await self._invoke_handler(route, route_args) # type: ignore
+        except TinAException as exc:
+            await self.error(exc.value)
+            await self.save_session()
+            return current_session.reset(session_token) # type: ignore
+        except Exception as exc:
+            logger.exception("Exception occurred while handling path %s", self.path)
+            await self.error(500, str(exc))
+            await self.save_session()
+            return current_session.reset(session_token) # type: ignore
+
         if inspect.isasyncgen(response_body):
             ctx_sse = current_session.get()
             if ctx_sse is not None:
                 ctx_sse["is_streaming"] = True
             try:
-                response_headers = [
-                    (b'content-type', b'text/event-stream'), 
-                    (b'cache-control', b'no-cache'), 
-                    (b'x-accel-buffering', b'no')
-                    ]
+                response_headers = [*stream_headers, *self._stream_cookie_headers()]
                 startdict = SmartDict(type='http.response.start', status=200, headers=response_headers) # type: ignore
-                await send(startdict)
-                async for item in response_body:
-                    try:
-                        if len(item) == 0: # type: ignore
-                            bodydict = SmartDict(type='http.response.body', body=b'', more_body=False) # type: ignore
-                            await send(bodydict)
+                await tracked_send(startdict)
+                if is_head_request:
+                    await tracked_send(SmartDict(type='http.response.body', body=b'', more_body=False)) # type: ignore
+                else:
+                    async for item in response_body:
+                        try:
+                            if len(item) == 0: # type: ignore
+                                bodydict = SmartDict(type='http.response.body', body=b'', more_body=False) # type: ignore
+                                await tracked_send(bodydict)
+                                break
+                            bodydict = SmartDict(type='http.response.body', body=to_bytes(item), more_body=True) # type: ignore
+                            await tracked_send(bodydict)
+                        except (BrokenPipeError, ConnectionResetError, OSError):
+                            with contextlib.suppress(StopAsyncIteration, GeneratorExit, Exception):
+                                await response_body.asend("stop") # type: ignore
                             break
-                        bodydict = SmartDict(type='http.response.body', body=to_bytes(item), more_body=True) # type: ignore
-                        await send(bodydict)
-                    except (BrokenPipeError, ConnectionResetError, OSError):
-                        with contextlib.suppress(StopAsyncIteration, GeneratorExit, Exception):
-                            await response_body.asend("stop") # type: ignore
-                        break
-                    except asyncio.CancelledError:
-                        raise
-                    except Exception:
-                        with contextlib.suppress(StopAsyncIteration, GeneratorExit, Exception):
-                            await response_body.asend("stop") # type: ignore
-                        break
+                        except asyncio.CancelledError:
+                            raise
+                        except Exception:
+                            with contextlib.suppress(StopAsyncIteration, GeneratorExit, Exception):
+                                await response_body.asend("stop") # type: ignore
+                            break
             except (BrokenPipeError, ConnectionResetError, OSError):
                 pass
             except asyncio.CancelledError:
@@ -1138,10 +1166,6 @@ class TinApp():
                     scope.get('path'),
                     exc,
                 )
-                task = asyncio.create_task(response_body.__anext__())
-                task.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await task
             finally:
                 with contextlib.suppress(Exception, asyncio.CancelledError):
                     await response_body.aclose()
@@ -1155,63 +1179,253 @@ class TinApp():
 
         elif len(response_body):
             await self.save_session()
-            total_len = 0
             if not isinstance(response_body, (tuple, list)):
                 response_body = [response_body]
             total_len = sum(map(len, response_body))
-            response_headers = [(b'content-type', curr_route.content_type.encode('utf-8')), (b'content-length', str(total_len).encode('utf-8'))] # type: ignore
-            if hasattr(curr_route, 'content_disposition') and curr_route.content_disposition: # type: ignore
-                response_headers = [*response_headers, (b'content-disposition', to_bytes(curr_route.content_disposition))] # type: ignore
+            response_headers = [(b'content-type', to_bytes(route.content_type)), (b'content-length', str(total_len).encode('utf-8'))] # type: ignore
+            if route.content_disposition:
+                response_headers.append((b'content-disposition', to_bytes(route.content_disposition))) # type: ignore
             if len(self.cookies_set):
                 response_headers += self.cookies_set
                 self.cookies_set = []
             try:
                 startdict = SmartDict(type='http.response.start', status=200, headers=response_headers) # type: ignore
-                await send(startdict)
-            except:
+                await tracked_send(startdict)
+            except Exception:
                 pass
-            for item in iter(response_body):
-                try:
-                    bodydict = SmartDict(type='http.response.body', body=item, more_body=True) # type: ignore
-                    await send(bodydict)
-                except:
-                    break
+            if not is_head_request:
+                for item in iter(response_body):
+                    try:
+                        bodydict = SmartDict(type='http.response.body', body=item, more_body=True) # type: ignore
+                        await tracked_send(bodydict)
+                    except Exception:
+                        break
             try:
                 bodydict = SmartDict(type='http.response.body', body=b'', more_body=False) # type: ignore
-                await send(bodydict)
-            except:
+                await tracked_send(bodydict)
+            except Exception:
                 pass
             current_session.reset(session_token) # type: ignore
         else:
+            # The handler matched but produced no body and sent nothing itself:
+            # answer ``204 No Content`` (flushing any queued cookies) instead of
+            # silently falling through to the next app (which used to yield 404).
             try:
-                if scope.get('protocol') is None:
-                    scope['protocol'] = 'HTTP/1.1'
-                await asyncio.create_task(self.next(scope, receive, tracked_send))
-                await asyncio.sleep(0.01)
-            except (BrokenPipeError, ConnectionResetError):
-                pass
-            except asyncio.CancelledError:
-                raise
+                await self.nocontent()
+            except Exception as exc:
+                logger.debug("Exception sending 204 No Content: %s", exc)
+            finally:
+                current_session.reset(session_token) # type: ignore
+
+    # ------------------------------------------------------------------ routing helpers
+
+    @staticmethod
+    def _coerce_route(entry: Any, kind: str) -> "Route":
+        """Return ``entry`` as a :class:`Route` of ``kind`` (upgrading legacy ``{path, func}`` dicts)."""
+        if isinstance(entry, Route):
+            if entry.kind == "http" and kind != "http":
+                entry.kind = kind
+                if entry.infer_params:
+                    entry.infer_params = False
+                    entry.pattern, entry.types = entry.build_pattern()
+            return entry
+        return Route(
+            methods=["GET"],
+            path=entry.get("path", "/"),
+            func=entry.get("func"),
+            content_type="text/event-stream" if kind == "sse" else "text/html; charset=utf-8",
+            kind=kind,
+            infer_params=False,
+        )
+
+    def _resolve_route(self, method: str, path: str) -> tuple["Route | None", list | None, list[str]]:
+        """Find the route serving ``method`` + ``path``.
+
+        Resolution rules:
+
+        * Routes are tried in registration order (SSE routes first, as before).
+        * An explicit route for ``method`` always wins.
+        * ``HEAD`` falls back to the first matching ``GET`` route.
+        * When nothing accepts ``method`` but the path matches other routes,
+          the list of allowed methods is returned so the caller can answer
+          ``405`` or an automatic ``OPTIONS``.
+
+        Returns:
+            tuple: ``(route, args, allowed_methods)``; ``route`` and ``args``
+            are ``None`` when no route accepts ``method``.
+        """
+        allowed: list[str] = []
+        head_fallback: tuple[Route, list] | None = None
+        for routes_list, kind in ((self.sse_routes, "sse"), (self.routes, "http")):
+            for index, entry in enumerate(routes_list):
+                route = entry if isinstance(entry, Route) else self._coerce_route(entry, kind)
+                if route is not entry:
+                    routes_list[index] = route
+                args = route.resolve(path)
+                if args is None:
+                    continue
+                if method in route.methods:
+                    return route, args, list(route.methods)
+                if method == "HEAD" and head_fallback is None and "GET" in route.methods:
+                    head_fallback = (route, args)
+                for m in route.methods:
+                    if m not in allowed:
+                        allowed.append(m)
+        if head_fallback is not None:
+            return head_fallback[0], head_fallback[1], allowed
+        if "GET" in allowed and "HEAD" not in allowed:
+            allowed.append("HEAD")
+        if allowed and self.auto_options and "OPTIONS" not in allowed:
+            allowed.append("OPTIONS")
+        return None, None, allowed
+
+    def allowed_methods(self, path: str) -> list[str]:
+        """Return the HTTP methods that registered HTTP/SSE routes accept for ``path``.
+
+        Includes the implicit ``HEAD`` (for ``GET`` routes) and ``OPTIONS``
+        (when :attr:`auto_options` is enabled).
+
+        Args:
+            path (str): URL path to inspect (e.g., ``"/users/7"``).
+
+        Returns:
+            list[str]: Upper-case method names, empty if no route matches.
+        """
+        if len(path) > 1:
+            path = path.rstrip('/') or '/'
+        _, _, allowed = self._resolve_route("\x00", path)
+        return allowed
+
+    async def _parse_request_body(self, scope: dict, receive: Callable, method: str) -> None:
+        """Populate :attr:`form` / :attr:`forms` from the query string and request body."""
+        headers = dict((bytes(k).lower(), bytes(v)) for k, v in scope.get('headers', []) or [])
+        has_body = method in ('POST', 'PUT', 'PATCH') or (
+            method == 'DELETE'
+            and (headers.get(b'content-length', b'0').strip() not in (b'', b'0') or b'transfer-encoding' in headers)
+        )
+        if not has_body:
+            self.form = await TinaHandler.form(scope, b'') # type: ignore
+            self.forms = [self.form]
+            return
+        chunks = []
+        while True:
+            msg = await receive()
+            chunk = msg.get('body') or b''
+            if chunk:
+                chunks.append(chunk)
+            if not msg.get('more_body', False):
+                break
+        body = b''.join(chunks)
+        content_type = headers.get(b'content-type', b'')
+        is_multipart = b'multipart/form-data' in content_type or (not content_type and b'form-data' in body)
+        if is_multipart:
+            self.forms = await TinaHandler.form_list(scope, body) # type: ignore
+            self.form = None
+            for f in self.forms:
+                if 'filename' in f:
+                    self.form = f
+                    break
+            if not self.form and self.forms:
+                self.form = self.forms[0]
+        else:
+            self.form = await TinaHandler.form(scope, body) # type: ignore
+            self.forms = [self.form]
+
+    async def _invoke_handler(self, route: "Route", args: list) -> Any:
+        """Call ``route.func`` (async, sync or async-generator) and normalize its result.
+
+        Returns:
+            bytes | list | AsyncGenerator: Response payload, or an async
+            generator to be streamed as Server-Sent Events.
+        """
+        func = route.func
+        kwargs = route.kwargs or {}
+        if inspect.isasyncgenfunction(func):
+            return func(*args, **kwargs)
+        if inspect.iscoroutinefunction(func):
+            result = await func(*args, **kwargs)
+        else:
+            result = await asyncio.to_thread(func, *args, **kwargs)
+        if inspect.isawaitable(result):
+            result = await result
+        if result is None:
+            return b""
+        if inspect.isasyncgen(result):
+            return result
+        return to_bytes(result) # type: ignore
+
+    def _stream_cookie_headers(self) -> list[tuple[bytes, bytes]]:
+        """Flush queued ``Set-Cookie`` headers for a streaming (SSE) response.
+
+        The session cookie of a brand-new, never-persisted session is dropped:
+        streams don't persist empty sessions, so advertising that ID would just
+        make the browser send back an unknown token on its next request.
+        """
+        cookies = list(self.cookies_set or [])
+        self.cookies_set = []
+        ctx = current_session.get()
+        if ctx is not None and not ctx.get("session_persisted"):
+            prefix = f"{self.session_cookie_name}=".encode("latin-1")
+            cookies = [c for c in cookies if not bytes(c[1]).startswith(prefix)]
+        return cookies
+
+    async def _send_options(self, allowed: list[str]) -> None:
+        """Send an automatic ``204 No Content`` answer to ``OPTIONS`` with an ``Allow`` header."""
+        headers = [(b'allow', ", ".join(allowed).encode('latin-1')), (b'content-length', b'0')]
+        await self.send(SmartDict(type='http.response.start', status=204, headers=headers)) # type: ignore
+        await self.send(SmartDict(type='http.response.body', body=b'', more_body=False)) # type: ignore
+
+    async def _send_method_not_allowed(self, allowed: list[str]) -> None:
+        """Send ``405 Method Not Allowed`` (rendered by :meth:`error`) plus an ``Allow`` header."""
+        ctx = current_session.get()
+        allow_value = ", ".join(allowed).encode('latin-1')
+        original_send = ctx.get("send") if ctx is not None else None
+        if ctx is None or original_send is None:
+            return
+
+        async def send_with_allow(event: dict):
+            if isinstance(event, dict) and event.get("type") == "http.response.start":
+                event = {**event, "headers": [*(event.get("headers") or []), (b'allow', allow_value)]}
+            return await original_send(event)
+
+        ctx["send"] = send_with_allow
+        try:
+            await self.error(405, f"Method {self.method.upper()} is not allowed for {self.path}. Allowed: {', '.join(allowed)}.")
+        finally:
+            ctx["send"] = original_send
+
+    async def _delegate_to_next(self, scope: dict, receive: Callable, send: Callable, session_token: Any) -> None:
+        """Forward an unmatched request to the next app in the chain (static files, mounted apps...)."""
+        try:
+            if scope.get('protocol') is None:
+                scope['protocol'] = 'HTTP/1.1'
+            await asyncio.create_task(self.next(scope, receive, send))
+            await asyncio.sleep(0.01)
+            await self.save_session(only_if_dirty=True)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            excname = exc.__class__.__name__
+            logger.exception(
+                "%s: something went wrong while managing next handler of ASGI app: %s",
+                excname,
+                exc,
+            )
+            return await self.error(500, f"{excname}: {exc}")
+        finally:
+            try:
+                current_session.reset(session_token) # type: ignore
             except Exception as exc:
                 excname = exc.__class__.__name__
-                logger.exception(
-                    "%s: something went wrong while managing next handler of ASGI app: %s",
+                logger.warning(
+                    "%s: something went wrong while restoring current_session with token %s: %s",
                     excname,
+                    session_token,
                     exc,
                 )
-                return await self.error(500, f"{excname}: {exc}")
-            finally:
-                try:
-                    current_session.reset(session_token) # type: ignore
-                except Exception as exc:
-                    excname = exc.__class__.__name__
-                    logger.warning(
-                        "%s: something went wrong while restoring current_session with token %s: %s",
-                        excname,
-                        session_token,
-                        exc,
-                    )
-    
+
     async def send_static(self):
         """Serve the current request as a static file using TinA's built-in static handler.
 
@@ -1472,29 +1686,39 @@ class TinApp():
         await self.send(start_dict) # type: ignore
         await self.send(body_dict) # type: ignore
 
-    def add_route(self, route: Route, is_ws: bool = False) -> None:
+    def add_route(self, route: Route, is_ws: bool = False, is_sse: bool = False) -> Route:
         """Attach a :class:`Route` instance to the application's routing table.
 
         Binds ``route.app = self`` and ``route.func.app = self`` before
-        appending the route to ``self.ws_routes`` or ``self.routes``.
+        appending the route to ``self.ws_routes``, ``self.sse_routes``, or
+        ``self.routes``.
 
         Args:
             route (Route): Configured route object to register.
-            is_ws (bool): When ``True``, appends to ``self.ws_routes`` instead
-                of ``self.routes``. Defaults to ``False``.
+            is_ws (bool): When ``True`` (or ``route.kind == "websocket"``),
+                appends to ``self.ws_routes``. Defaults to ``False``.
+            is_sse (bool): When ``True`` (or ``route.kind == "sse"``),
+                appends to ``self.sse_routes``. Defaults to ``False``.
 
         Returns:
             Route: The registered ``Route`` instance.
         """
-        route.app = self
-        route.func.app = self
-        if is_ws:
+        route.app = self # type: ignore[attr-defined]
+        try:
+            route.func.app = self # type: ignore[attr-defined]
+        except (AttributeError, TypeError):
+            pass
+        if is_ws or route.kind == "websocket":
+            route.kind = "websocket"
             self.ws_routes.append(route)
-        else:    
+        elif is_sse or route.kind == "sse":
+            route.kind = "sse"
+            self.sse_routes.append(route)
+        else:
             self.routes.append(route)
-        return route # type: ignore
+        return route
 
-    def route(self, path, methods=['GET'], content_type="text/html; charset=utf-8", content_disposition="inline"):
+    def route(self, path, methods=None, content_type="text/html; charset=utf-8", content_disposition="inline"):
         """Register a handler function for one or more HTTP methods on ``path``.
 
         Can be stacked multiple times on the same function to bind aliases or
@@ -1505,8 +1729,8 @@ class TinApp():
         Args:
             path (str): URL path or template with optional typed parameters
                 such as ``"/users/<id:int>"`` or ``"/greet/<name:str>"``.
-            methods (list[str]): Allowed HTTP methods (e.g., ``["GET", "POST"]``).
-                Defaults to ``["GET"]``.
+            methods (list[str] | None): Allowed HTTP methods (case-insensitive,
+                e.g., ``["GET", "POST"]``). Defaults to ``["GET"]``.
             content_type (str): ``Content-Type`` header returned by this route.
                 Defaults to ``"text/html; charset=utf-8"``.
             content_disposition (str): ``Content-Disposition`` header (e.g.,
@@ -1525,8 +1749,9 @@ class TinApp():
                         return f"Thanks, {app.form.get('name', 'guest')}!"
                     return "<form method='POST'><input name='name'></form>"
         """
+        route_methods = list(methods) if methods is not None else ['GET']
         def route_adder(func):
-            self.add_route(Route(methods=methods, path=path, func=func, 
+            self.add_route(Route(methods=route_methods, path=path, func=func,
                                  content_type=content_type, content_disposition=content_disposition))
             return func
         return route_adder
@@ -1534,16 +1759,18 @@ class TinApp():
     def websocket(self, path):
         """Register a WebSocket endpoint at ``path``.
 
-        The decorated coroutine receives a single
-        :class:`~oxi.tina.websocket.WebSocket` argument representing the client
-        connection. Call ``await ws.accept()`` to complete the handshake and
-        start the automatic ping/pong heartbeat, then exchange text, binary, or
-        JSON messages with ``receive_text()``, ``send_text()``,
-        ``receive_bytes()``, ``send_bytes()``, ``receive_json()``, and
-        ``send_json()``.
+        Supports both exact paths (``"/echo"``) and typed path parameters
+        (``"/ws/room/<room:str>"``). The decorated coroutine receives a
+        :class:`~oxi.tina.websocket.WebSocket` instance as its first argument,
+        followed by any extracted path parameters. Call ``await ws.accept()``
+        to complete the handshake and start the automatic ping/pong heartbeat,
+        then exchange text, binary, or JSON messages with ``receive_text()``,
+        ``send_text()``, ``receive_bytes()``, ``send_bytes()``,
+        ``receive_json()``, and ``send_json()``.
 
         Args:
-            path (str): WebSocket URL path (e.g., ``"/ws/chat"``).
+            path (str): WebSocket URL path or template (e.g., ``"/ws/chat"``
+                or ``"/ws/room/<room:str>"``).
 
         Returns:
             Callable: Decorator that registers and returns the WebSocket handler.
@@ -1562,26 +1789,37 @@ class TinApp():
                             await ws.send_text(f"Echo: {msg}")
         """
         def route_adder(func):
-            self.ws_routes.append(SmartDict(path=path, func=func)) # type: ignore 
+            self.add_route(
+                Route(methods=["GET"], path=path, func=func, kind="websocket", infer_params=False),
+                is_ws=True,
+            )
             return func
         return route_adder
-   
+
     def sse(self, path):
         """Register a Server-Sent Events (SSE) streaming endpoint at ``path``.
 
         The decorated function must be an asynchronous generator
-        (``async def`` containing ``yield``). Each yielded string or ``bytes``
-        chunk is streamed immediately to the client with headers
-        ``Content-Type: text/event-stream``, ``Cache-Control: no-cache``, and
-        ``X-Accel-Buffering: no``. Yielding an empty chunk closes the stream
-        cleanly, and client disconnections trigger ``aclose()`` on the
-        generator.
+        (``async def`` containing ``yield``); passing a non-async-generator
+        callable raises :class:`TypeError` at registration time. Supports both
+        exact paths and typed path parameters (e.g., ``"/events/<channel:str>"``).
+        Only ``GET`` (and automatic ``HEAD``) requests are accepted; other
+        methods receive ``405 Method Not Allowed``.
+
+        Each yielded string or ``bytes`` chunk is streamed immediately to the
+        client with headers ``Content-Type: text/event-stream``,
+        ``Cache-Control: no-cache``, and ``X-Accel-Buffering: no``. Yielding an
+        empty chunk closes the stream cleanly, and client disconnections
+        trigger ``aclose()`` on the generator.
 
         Args:
-            path (str): SSE endpoint URL path (e.g., ``"/events"``).
+            path (str): SSE endpoint URL path or template (e.g., ``"/events"``).
 
         Returns:
-            Callable: Decorator that registers the async generator endpoint.
+            Callable: Decorator that registers and returns the async generator.
+
+        Raises:
+            TypeError: If the decorated object is not an async generator function.
 
         Example:
             .. code-block:: python
@@ -1595,41 +1833,67 @@ class TinApp():
                         await asyncio.sleep(1)
         """
         def route_adder(asyncgen_func):
-            @wraps(asyncgen_func)
-            async def asyncgen_wrapper(*args, **kwargs):
-                return asyncgen_func(*args, **kwargs)
-            self.sse_routes.append(SmartDict(path=path, func=asyncgen_wrapper))  # type: ignore
-            return asyncgen_wrapper
+            if not inspect.isasyncgenfunction(asyncgen_func):
+                raise TypeError(
+                    f"@app.sse('{path}') requires an async generator function "
+                    f"('async def' with 'yield'), got {asyncgen_func!r}."
+                )
+            self.add_route(
+                Route(
+                    methods=["GET"],
+                    path=path,
+                    func=asyncgen_func,
+                    content_type="text/event-stream",
+                    kind="sse",
+                    infer_params=False,
+                ),
+                is_sse=True,
+            )
+            return asyncgen_func
         return route_adder
          
-    def head(self, path, methods=["HEAD"], content_type="text/plain; charset=utf-8", content_disposition="inline"):
-        """Register a handler for HTTP ``HEAD`` requests on ``path``.
+    def head(self, path, methods=None, content_type="text/html; charset=utf-8", content_disposition="inline"):
+        """Register an explicit handler for HTTP ``HEAD`` requests on ``path``.
 
-        Shorthand for :meth:`route` with ``methods=["HEAD"]`` and default
-        ``content_type="text/plain; charset=utf-8"``.
+        Every ``@app.get`` route automatically answers ``HEAD`` requests per
+        RFC 9110 (headers only, empty body). Use ``@app.head`` when you want a
+        dedicated, lightweight ``HEAD`` handler that takes priority over the
+        automatic ``GET`` fallback. Any response body returned by the handler
+        is used to compute ``Content-Length`` and then suppressed on the wire.
 
         Args:
             path (str): URL path or parameter template.
-            methods (list[str]): HTTP methods list. Defaults to ``["HEAD"]``.
+            methods (list[str] | None): HTTP methods list. Defaults to
+                ``["HEAD"]``. Passing custom ``methods`` to a shorthand
+                decorator is deprecated; use :meth:`route` instead.
             content_type (str): Response ``Content-Type`` header.
-                Defaults to ``"text/plain; charset=utf-8"``.
+                Defaults to ``"text/html; charset=utf-8"``.
             content_disposition (str): Response ``Content-Disposition`` header.
                 Defaults to ``"inline"``.
 
         Returns:
             Callable: Route registration decorator.
         """
-        return self.route(path, methods=methods, content_type=content_type, content_disposition=content_disposition)
-        
-    def get(self, path, methods=["GET"], content_type="text/html; charset=utf-8", content_disposition="inline"):
+        return self.route(
+            path,
+            methods=methods if methods is not None else ["HEAD"],
+            content_type=content_type,
+            content_disposition=content_disposition,
+        )
+
+    def get(self, path, methods=None, content_type="text/html; charset=utf-8", content_disposition="inline"):
         """Register a handler for HTTP ``GET`` requests on ``path``.
 
         Shorthand for :meth:`route` with ``methods=["GET"]``. Query string
-        parameters are available inside the handler via :attr:`form`.
+        parameters are available inside the handler via :attr:`form`. ``HEAD``
+        requests are automatically supported unless an explicit :meth:`head`
+        route is registered for the same path.
 
         Args:
             path (str): URL path or parameter template (e.g., ``"/users/<id:int>"``).
-            methods (list[str]): HTTP methods list. Defaults to ``["GET"]``.
+            methods (list[str] | None): HTTP methods list. Defaults to
+                ``["GET"]``. Passing custom ``methods`` to a shorthand
+                decorator is deprecated; use :meth:`route` instead.
             content_type (str): Response ``Content-Type`` header.
                 Defaults to ``"text/html; charset=utf-8"``.
             content_disposition (str): Response ``Content-Disposition`` header
@@ -1639,9 +1903,14 @@ class TinApp():
         Returns:
             Callable: Route registration decorator.
         """
-        return self.route(path, methods=methods, content_type=content_type, content_disposition=content_disposition)
-        
-    def post(self, path, methods=["POST"], content_type="text/html; charset=utf-8", content_disposition="inline"):
+        return self.route(
+            path,
+            methods=methods if methods is not None else ["GET"],
+            content_type=content_type,
+            content_disposition=content_disposition,
+        )
+
+    def post(self, path, methods=None, content_type="text/html; charset=utf-8", content_disposition="inline"):
         """Register a handler for HTTP ``POST`` requests on ``path``.
 
         Shorthand for :meth:`route` with ``methods=["POST"]``. Request bodies
@@ -1651,7 +1920,9 @@ class TinApp():
 
         Args:
             path (str): URL path or parameter template.
-            methods (list[str]): HTTP methods list. Defaults to ``["POST"]``.
+            methods (list[str] | None): HTTP methods list. Defaults to
+                ``["POST"]``. Passing custom ``methods`` to a shorthand
+                decorator is deprecated; use :meth:`route` instead.
             content_type (str): Response ``Content-Type`` header.
                 Defaults to ``"text/html; charset=utf-8"``.
             content_disposition (str): Response ``Content-Disposition`` header.
@@ -1660,9 +1931,14 @@ class TinApp():
         Returns:
             Callable: Route registration decorator.
         """
-        return self.route(path, methods=methods, content_type=content_type, content_disposition=content_disposition)
-        
-    def put(self, path, methods=["PUT"], content_type="text/html; charset=utf-8", content_disposition="inline"):
+        return self.route(
+            path,
+            methods=methods if methods is not None else ["POST"],
+            content_type=content_type,
+            content_disposition=content_disposition,
+        )
+
+    def put(self, path, methods=None, content_type="text/html; charset=utf-8", content_disposition="inline"):
         """Register a handler for HTTP ``PUT`` requests on ``path``.
 
         Shorthand for :meth:`route` with ``methods=["PUT"]``. Request bodies
@@ -1670,7 +1946,9 @@ class TinApp():
 
         Args:
             path (str): URL path or parameter template.
-            methods (list[str]): HTTP methods list. Defaults to ``["PUT"]``.
+            methods (list[str] | None): HTTP methods list. Defaults to
+                ``["PUT"]``. Passing custom ``methods`` to a shorthand
+                decorator is deprecated; use :meth:`route` instead.
             content_type (str): Response ``Content-Type`` header.
                 Defaults to ``"text/html; charset=utf-8"``.
             content_disposition (str): Response ``Content-Disposition`` header.
@@ -1679,9 +1957,14 @@ class TinApp():
         Returns:
             Callable: Route registration decorator.
         """
-        return self.route(path, methods=methods, content_type=content_type, content_disposition=content_disposition)
-        
-    def patch(self, path, methods=["PATCH"], content_type="text/html; charset=utf-8", content_disposition="inline"):
+        return self.route(
+            path,
+            methods=methods if methods is not None else ["PUT"],
+            content_type=content_type,
+            content_disposition=content_disposition,
+        )
+
+    def patch(self, path, methods=None, content_type="text/html; charset=utf-8", content_disposition="inline"):
         """Register a handler for HTTP ``PATCH`` requests on ``path``.
 
         Shorthand for :meth:`route` with ``methods=["PATCH"]``. Request bodies
@@ -1689,7 +1972,9 @@ class TinApp():
 
         Args:
             path (str): URL path or parameter template.
-            methods (list[str]): HTTP methods list. Defaults to ``["PATCH"]``.
+            methods (list[str] | None): HTTP methods list. Defaults to
+                ``["PATCH"]``. Passing custom ``methods`` to a shorthand
+                decorator is deprecated; use :meth:`route` instead.
             content_type (str): Response ``Content-Type`` header.
                 Defaults to ``"text/html; charset=utf-8"``.
             content_disposition (str): Response ``Content-Disposition`` header.
@@ -1698,16 +1983,23 @@ class TinApp():
         Returns:
             Callable: Route registration decorator.
         """
-        return self.route(path, methods=methods, content_type=content_type, content_disposition=content_disposition)
-        
-    def delete(self, path, methods=["DELETE"], content_type="text/html; charset=utf-8", content_disposition="inline"):
+        return self.route(
+            path,
+            methods=methods if methods is not None else ["PATCH"],
+            content_type=content_type,
+            content_disposition=content_disposition,
+        )
+
+    def delete(self, path, methods=None, content_type="text/html; charset=utf-8", content_disposition="inline"):
         """Register a handler for HTTP ``DELETE`` requests on ``path``.
 
         Shorthand for :meth:`route` with ``methods=["DELETE"]``.
 
         Args:
             path (str): URL path or parameter template.
-            methods (list[str]): HTTP methods list. Defaults to ``["DELETE"]``.
+            methods (list[str] | None): HTTP methods list. Defaults to
+                ``["DELETE"]``. Passing custom ``methods`` to a shorthand
+                decorator is deprecated; use :meth:`route` instead.
             content_type (str): Response ``Content-Type`` header.
                 Defaults to ``"text/html; charset=utf-8"``.
             content_disposition (str): Response ``Content-Disposition`` header.
@@ -1716,7 +2008,38 @@ class TinApp():
         Returns:
             Callable: Route registration decorator.
         """
-        return self.route(path, methods=methods, content_type=content_type, content_disposition=content_disposition)
+        return self.route(
+            path,
+            methods=methods if methods is not None else ["DELETE"],
+            content_type=content_type,
+            content_disposition=content_disposition,
+        )
+
+    def options(self, path, methods=None, content_type="text/html; charset=utf-8", content_disposition="inline"):
+        """Register an explicit handler for HTTP ``OPTIONS`` requests on ``path``.
+
+        Overrides the automatic ``204 No Content`` + ``Allow`` response
+        provided when :attr:`auto_options` is ``True`` (useful for custom CORS
+        preflight handling).
+
+        Args:
+            path (str): URL path or parameter template.
+            methods (list[str] | None): HTTP methods list. Defaults to
+                ``["OPTIONS"]``.
+            content_type (str): Response ``Content-Type`` header.
+                Defaults to ``"text/html; charset=utf-8"``.
+            content_disposition (str): Response ``Content-Disposition`` header.
+                Defaults to ``"inline"``.
+
+        Returns:
+            Callable: Route registration decorator.
+        """
+        return self.route(
+            path,
+            methods=methods if methods is not None else ["OPTIONS"],
+            content_type=content_type,
+            content_disposition=content_disposition,
+        )
         
     def method_routes(self, method):
         """Return all registered HTTP routes matching ``method``.
@@ -1763,7 +2086,7 @@ class TinApp():
                     if inspect.iscoroutinefunction(func):
                         return await func(*args, **kw)
                     else:
-                        return func(*args, *kw)
+                        return await asyncio.to_thread(func, *args, **kw)
                 else:
                     await self.set_flash(level='warning', msg=failure_msg, timeout=timeout)
                     await self.redirect(f"{redirect_to}")
@@ -2294,7 +2617,7 @@ class TinApp():
         mounted_func._is_mounted = True  # type: ignore[attr-defined]
         self.route(
             mounted_path,
-            methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'],
+            methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'],
         )(mounted_func)
     
     @property
@@ -2339,6 +2662,11 @@ class TinApp():
     def patch_routes(self):
         """list[Route]: Registered routes accepting ``PATCH`` requests."""
         return self.method_routes('patch')
+
+    @property
+    def options_routes(self):
+        """list[Route]: Registered routes accepting ``OPTIONS`` requests."""
+        return self.method_routes('options')
 
     @property
     def functions(self):
