@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.10.0] - 2026-12-21 — Hardened `TemplateLight` Engine & Pluggable Template Backends
+
+### Added
+- **Pluggable template backends (`oxi/template_backends.py`, `oxi/oxiapp.py`, `oxi/config.py`, `oxi/__init__.py`)**: Introduced a minimal `TemplateBackend` interface (`render`, `render_string`, `arender`, `arender_string`, `add_filter`, `add_global`, `clear_cache`) and `resolve_template_backend()` supporting:
+  - `tina` / `oxi` / `light` *(default, zero dependencies)*: `TinaTemplateBackend` backed by Oxi's mtime-cached `TemplateLight`.
+  - `jinja2` / `jinja` *(optional)*: `Jinja2TemplateBackend` with `FileSystemLoader`, `select_autoescape`, and optional native async rendering (`enable_async=True`).
+  - `mako` *(optional)*: `MakoTemplateBackend` via `mako.lookup.TemplateLookup`.
+  - Custom `TemplateBackend` instances or `"module:attr"` import paths, configurable via `OxiApp(..., template_backend=..., template_dir=..., template_options=...)`, `app.set_template_backend(...)`, `OXI_TEMPLATE_BACKEND` / `OXI_TEMPLATE_DIR`, or `"template_backend"` / `"template_dir"` in `config.json`.
+- **First-class `OxiApp` rendering helpers (`oxi/oxiapp.py`)**: Added `await app.render(...)`, `await app.render_string(...)`, `app.render_sync(...)`, `app.render_string_sync(...)`, `app.add_template_filter(...)`, and `app.add_template_global(...)`.
+- **`TemplateLight` escaping, filters & mtime caching (`oxi/tina/template.py`)**: Added `Markup`, `escape_html`, `safe`, optional `autoescape=True`, built-in `escape`/`e`, `safe`, `trim`, `length`, and `urlencode` filters, plus a thread-safe mtime-validated LRU compilation cache (tracking both root templates and included partials) and `clear_template_cache()`.
+- **Documentation (`docs/forms_sessions.md`, `docs/api.md`)**: Documented built-in and pluggable template backends, configuration options, and full Sphinx autodoc API reference.
+
+### Fixed
+- **Literal comma corruption in `TemplateLight` (`oxi/tina/template.py`)**: Removed global `text.replace(",", " , ")` so commas in HTML, CSS, and JavaScript are preserved verbatim, scoping comma parsing exclusively to `{% for ... %}` loop targets.
+- **`TemplateSyntaxError` hierarchy & empty tag validation (`oxi/tina/template.py`)**: Changed `TemplateSyntaxError` to inherit from `Exception` (instead of `BaseException`) so ASGI error handlers catch syntax errors cleanly, and raised `TemplateSyntaxError` on empty `{% %}` / `{{ }}` tags.
+- **Spaced pipe filters (`oxi/tina/template.py`)**: Added quote-aware pipe splitting so both `{{ name | upper }}` and `{{ name|upper }}` work consistently.
+- **Include security & resource handling (`oxi/tina/template.py`)**: Added path-traversal and circular-include guards in `get_template_fullpath()` / `preprocess_template()`, UTF-8 `with open(...)` file handling, relative-first imports, removal of `os.sys.exit(-1)`, and `logger.warning()` in `swiss_army_knife()`.
+
+---
+
 ## [1.9.3] - 2026-12-21 — Streaming Flash Reload Fix, Blank Query Params & Clean Disconnect Handling
 
 ### Fixed

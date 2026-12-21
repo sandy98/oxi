@@ -342,30 +342,55 @@ async def logout():
 
 ---
 
-## Built-in Templating (`TemplateLight`)
+## Built-in & Pluggable Templating
 
-`OxiApp` includes a zero-dependency, Jinja-like template engine in `oxi.tina.template` supporting variable interpolation (`{{ var }}`), attribute/index lookup (`{{ user.name }}`), conditionals (`{% if %} ... {% elif %} ... {% else %} ... {% endif %}`), loops (`{% for item in items %} ... {% endfor %}`), file includes (`{#include partial.html #}`), comments (`{# ... #}`), and built-in pipe filters (`title`, `capitalize`, `upper`, `lower`, `toJson`):
+Following Oxi's *"Batteries Included, Zero Lock-In"* philosophy, `OxiApp` ships with a zero-dependency Jinja-like engine (`TemplateLight` in `oxi.tina.template`) **and** supports swapping in **Jinja2**, **Mako**, or any custom `TemplateBackend` without changing your route handlers.
+
+### Default Engine (`TemplateLight`)
+
+Out of the box (`template_backend="tina"`), `OxiApp` uses `TinaTemplateBackend` backed by `TemplateLight`, featuring:
+
+- Variable interpolation (`{{ var }}`) and dotted/index lookup (`{{ user.name }}`)
+- Conditionals (`{% if %} ... {% elif %} ... {% else %} ... {% endif %}`) and loops (`{% for k, v in items %} ... {% endfor %}`)
+- Traversal-safe, cycle-checked file includes (`{#include partial.html #}`) and comments (`{# ... #}`)
+- Built-in pipe filters (`title`, `capitalize`, `upper`, `lower`, `toJson`, `escape`/`e`, `safe`, `trim`, `length`, `urlencode`) — with or without spaces around `|`
+- Mtime-validated LRU compilation caching (auto-reloads when templates or included partials change on disk)
+- Optional HTML auto-escaping (`template_options={"autoescape": True}`) with `|safe` / `Markup`
 
 ```python
 from oxi.oxiapp import OxiApp
-from oxi.tina.template import render_template
 
-app = OxiApp("Templating Demo")
+app = OxiApp("Templating Demo", template_dir="templates")
+app.add_template_filter("shout", lambda s: f"{s.upper()}!")
 
-TEMPLATE = """
-<h1>Hello, {{ name|title }}!</h1>
-<ul>
-{% for item in items %}
-    <li>{{ item|upper }}</li>
-{% endfor %}
-</ul>
-"""
+@app.get("/welcome/<name:str>")
+async def welcome(name: str):
+    return await app.render("welcome.html", name=name, items=["asgi", "websockets", "sse"])
 
-@app.get("/list")
-async def show_list():
-    return render_template(TEMPLATE, name="ernesto", items=["asgi", "websockets", "sse"])
+@app.get("/inline")
+async def inline():
+    return await app.render_string("<h1>Hello, {{ name | title }}!</h1>", name="ernesto")
 ```
 
-To load template files from the `templates/` directory (configurable via `TinaHandler.config["template-dir"]`), pass the filename directly to `render_template("home.html", ...)` or load it asynchronously with `await load_template_async("home.html")`.
+Direct standalone helpers (`from oxi.tina.template import render_template, load_template_async, TemplateLight, swiss_army_knife`) and composable HTML layout helpers (`HTMLApp`, `Head`, `Body`, `NavBar`, `DropdownMenu`, `MenuItem`, `MenuSep`) remain fully supported.
 
-For rapid prototyping, `oxi.tina.template` also provides composable HTML layout helpers (`HTMLApp`, `Head`, `Body`, `NavBar`, `DropdownMenu`, `MenuItem`, `MenuSep`).
+### Pluggable Template Backends
+
+| Backend | Extra Dependency | Features |
+|---|---|---|
+| `"tina"` / `"oxi"` / `"light"` *(default)* | None | Zero-dependency `TemplateLight`, mtime-cached compilation, safe `{#include #}`, optional `autoescape=True`. |
+| `"jinja2"` / `"jinja"` | `pip install jinja2` | Full Jinja2 (`{% extends %}`, macros, `select_autoescape`, optional `enable_async=True`). |
+| `"mako"` | `pip install mako` | `mako.lookup.TemplateLookup` with Python blocks and template inheritance. |
+| `"module:attr"` or instance | — | Any custom `TemplateBackend` subclass, instance, or factory. |
+
+Configure via constructor, runtime setter, environment variable (`OXI_TEMPLATE_BACKEND`, `OXI_TEMPLATE_DIR`), or `config.json` (`"template_backend"`, `"template_dir"`):
+
+```python
+# Switch to Jinja2 with zero changes to route signatures:
+app = OxiApp(
+    "Jinja2 App",
+    template_backend="jinja2",
+    template_dir="templates",
+    template_options={"enable_async": True},
+)
+```

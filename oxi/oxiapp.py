@@ -24,6 +24,7 @@ try:
     from .config import __config__ as CONFIG
     from ._version import __version__
     from .session_backends import SessionBackend, resolve_session_backend
+    from .template_backends import TemplateBackend, resolve_template_backend
     from .tina.context import current_session
     from .tina.tinapp import TinApp
     from .tina.tinaserver import TinaHandler
@@ -35,6 +36,7 @@ except ImportError:
     from config import __config__ as CONFIG
     from _version import __version__
     from session_backends import SessionBackend, resolve_session_backend
+    from template_backends import TemplateBackend, resolve_template_backend
     from tina.context import current_session
     from tina.tinapp import TinApp
     from tina.tinaserver import TinaHandler
@@ -67,6 +69,8 @@ class OxiApp(TinApp):
             optionally shared with the ASGI lifespan ``state``.
         session_backend (SessionBackend): Active pluggable session store
             (defaults to :class:`~oxi.session_backends.SQLiteSessionBackend`).
+        template_backend (TemplateBackend): Active pluggable template engine
+            (defaults to :class:`~oxi.template_backends.TinaTemplateBackend`).
     """
     def __init__(
         self,
@@ -77,6 +81,9 @@ class OxiApp(TinApp):
         session_secret: str | bytes | None = None,
         session_cookie_name: str = "session_id",
         session_options: dict[str, Any] | None = None,
+        template_backend: str | TemplateBackend | None = None,
+        template_dir: str | None = None,
+        template_options: dict[str, Any] | None = None,
         **kw,
     ):
         """Initialize an ``OxiApp`` instance.
@@ -100,6 +107,16 @@ class OxiApp(TinApp):
                 Defaults to ``"session_id"``.
             session_options (dict | None): Extra keyword arguments forwarded
                 to the resolved session backend constructor.
+            template_backend (str | TemplateBackend | None): Template engine
+                name (``"tina"``/``"oxi"``/``"light"``, ``"jinja2"``/``"jinja"``,
+                ``"mako"``, or ``"module:attr"``), a custom
+                :class:`~oxi.template_backends.TemplateBackend` instance, or
+                ``None`` to resolve from ``OXI_TEMPLATE_BACKEND`` /
+                ``config.json`` (defaulting to ``"tina"``).
+            template_dir (str | None): Directory containing template files.
+                Defaults to ``config["template_dir"]`` (``"templates"``).
+            template_options (dict | None): Extra keyword arguments forwarded
+                to the resolved template backend constructor.
             **kw: Keyword arguments forwarded to :class:`~oxi.tina.tinapp.TinApp`.
                 An optional ``state`` dictionary may also be passed to seed
                 ``self.private_state``.
@@ -112,6 +129,11 @@ class OxiApp(TinApp):
             session_backend,
             session_secret=session_secret,
             session_options=session_options,
+        )
+        self.template_backend: TemplateBackend = self._build_template_backend(
+            template_backend,
+            template_dir=template_dir,
+            template_options=template_options,
         )
         super(OxiApp, self).__init__(*args, **kw)
         self.session_ttl = int(
@@ -177,6 +199,85 @@ class OxiApp(TinApp):
             self.session_ttl = int(session_ttl)
         self.session_backend.initialize()
         return self.session_backend
+
+    def _build_template_backend(
+        self,
+        backend: str | TemplateBackend | None,
+        *,
+        template_dir: str | None = None,
+        template_options: dict[str, Any] | None = None,
+    ) -> TemplateBackend:
+        spec = backend
+        if spec is None:
+            spec = os.environ.get("OXI_TEMPLATE_BACKEND") or CONFIG.get("template_backend", "tina")
+        tdir = (
+            template_dir
+            if template_dir is not None
+            else os.environ.get("OXI_TEMPLATE_DIR") or CONFIG.get("template_dir", "templates")
+        )
+        return resolve_template_backend(
+            spec,
+            template_dir=tdir,
+            options=dict(template_options or {}),
+        )
+
+    def set_template_backend(
+        self,
+        backend: str | TemplateBackend,
+        *,
+        template_dir: str | None = None,
+        template_options: dict[str, Any] | None = None,
+    ) -> TemplateBackend:
+        """Replace the active template engine backend at runtime.
+
+        Args:
+            backend (str | TemplateBackend): Backend name (``"tina"``,
+                ``"jinja2"``, ``"mako"``), ``"module:attr"`` path, or a
+                :class:`~oxi.template_backends.TemplateBackend` instance.
+            template_dir (str | None): Optional new template directory.
+            template_options (dict | None): Optional backend-specific arguments.
+
+        Returns:
+            TemplateBackend: The newly activated template backend.
+        """
+        self.template_backend = self._build_template_backend(
+            backend,
+            template_dir=template_dir,
+            template_options=template_options,
+        )
+        return self.template_backend
+
+    def add_template_filter(self, name: str, func: Callable[..., Any]) -> None:
+        """Register a filter callable on :attr:`template_backend`."""
+        self.template_backend.add_filter(name, func)
+
+    def add_template_global(self, name: str, value: Any) -> None:
+        """Register a global variable or helper on :attr:`template_backend`."""
+        self.template_backend.add_global(name, value)
+
+    async def render(self, template_name: str, **context: Any) -> str:
+        """Asynchronously render a template file via :attr:`template_backend`.
+
+        Args:
+            template_name (str): Template filename relative to ``template_dir``.
+            **context: Variables passed into the template.
+
+        Returns:
+            str: Rendered output string.
+        """
+        return await self.template_backend.arender(template_name, **context)
+
+    async def render_string(self, source: str, **context: Any) -> str:
+        """Asynchronously render a template string via :attr:`template_backend`."""
+        return await self.template_backend.arender_string(source, **context)
+
+    def render_sync(self, template_name: str, **context: Any) -> str:
+        """Synchronously render a template file via :attr:`template_backend`."""
+        return self.template_backend.render(template_name, **context)
+
+    def render_string_sync(self, source: str, **context: Any) -> str:
+        """Synchronously render a template string via :attr:`template_backend`."""
+        return self.template_backend.render_string(source, **context)
 
     def _init_session_store(self) -> None:
         self.session_backend.initialize()

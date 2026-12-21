@@ -37,6 +37,14 @@ This section contains the automatically generated API documentation for the Oxi 
    :show-inheritance:
 ```
 
+## Template Backends
+
+```{eval-rst}
+.. automodule:: oxi.template_backends
+   :members: TemplateBackend, TinaTemplateBackend, Jinja2TemplateBackend, MakoTemplateBackend, resolve_template_backend
+   :show-inheritance:
+```
+
 ## WebSockets
 
 ```{eval-rst}

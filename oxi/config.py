@@ -18,6 +18,7 @@ DEFAULT_CONFIG: dict = {
     "index_files": ["index.html", "index.htm", "index.php"],
     "log_dir": "logs",
     "static_dir": "static",
+    "template_backend": "tina",
     "template_dir": "templates",
     "uploads_dir": "uploads",
     "max_body_size": 104857600,

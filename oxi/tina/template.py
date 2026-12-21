@@ -1,26 +1,29 @@
 #! -*- coding: utf_8 -*-
 
-import enum, random, os, re, json, inspect, asyncio
+import asyncio, enum, hashlib, html as _html, inspect, json, logging, os, random, re, threading
+from collections import OrderedDict
 from io import StringIO
+from urllib.parse import quote as _url_quote
 import xml.etree.ElementTree as ET
 from xml.dom import minidom
 from html.parser import HTMLParser
 
+logger = logging.getLogger("oxi.template")
+logger.addHandler(logging.NullHandler())
 
 try:
-    from tina.tinaserver import TinaHandler
-    from tina.utils import SmartDict, aopen
-except:
+    from . import __version__ as tina_version
+    from .tinaserver import TinaHandler
+    from .utils import SmartDict, aopen
+except ImportError:
     try:
-        from tinaserver import TinaHandler
-        from utils import SmartDict, aopen
-    except:
-        print("Error importing local modules in template.py")
-        os.sys.exit(-1)
-try:
-    from tina import __version__ as tina_version
-except:
-    from __init__ import __version__ as tina_version
+        from tina import __version__ as tina_version
+        from tina.tinaserver import TinaHandler
+        from tina.utils import SmartDict, aopen
+    except ImportError:
+        from __init__ import __version__ as tina_version  # type: ignore
+        from tinaserver import TinaHandler  # type: ignore
+        from utils import SmartDict, aopen  # type: ignore
        
 #############################################################################################################################
 
@@ -344,8 +347,65 @@ class CodeBuilder:
         return global_namespace
 
 
-class TemplateSyntaxError(BaseException):
+class TemplateSyntaxError(Exception):
+    """Raised when a ``TemplateLight`` template contains invalid syntax or an unsafe include."""
     pass
+
+
+class Markup(str):
+    """String subclass marking content as already HTML-safe (exempt from auto-escaping)."""
+    pass
+
+
+def escape_html(value) -> Markup:
+    """HTML-escape ``value`` unless it is already wrapped in :class:`Markup`."""
+    if isinstance(value, Markup):
+        return value
+    if value is None:
+        return Markup("")
+    return Markup(_html.escape(str(value), quote=True))
+
+
+def safe(value) -> Markup:
+    """Mark ``value`` as safe HTML so auto-escaping will not escape it."""
+    if isinstance(value, Markup):
+        return value
+    return Markup("" if value is None else str(value))
+
+
+def _split_pipes(expr: str) -> list[str]:
+    """Split a template expression on top-level ``|`` pipe operators (respecting quotes)."""
+    parts: list[str] = []
+    buf: list[str] = []
+    quote: str | None = None
+    i = 0
+    n = len(expr)
+    while i < n:
+        ch = expr[i]
+        if quote is not None:
+            buf.append(ch)
+            if ch == "\\" and i + 1 < n:
+                i += 1
+                buf.append(expr[i])
+            elif ch == quote:
+                quote = None
+        else:
+            if ch in ("'", '"'):
+                quote = ch
+                buf.append(ch)
+            elif ch == "|":
+                # Preserve Python '||' if ever written, though not valid Python
+                if i + 1 < n and expr[i + 1] == "|":
+                    buf.append("||")
+                    i += 1
+                else:
+                    parts.append("".join(buf).strip())
+                    buf = []
+            else:
+                buf.append(ch)
+        i += 1
+    parts.append("".join(buf).strip())
+    return parts
 
 
 class TemplateLight:
@@ -362,32 +422,36 @@ class TemplateLight:
         </p>
         """
 
-    def __init__(self, text, **contexts):
-        """Construct a TemplateLight with the given `text`.
-        `contexts` are key-value pairs to use for future renderings.
-        These are good for filters and global values.
+    def __init__(self, text, autoescape: bool = False, **contexts):
+        """Construct a ``TemplateLight`` with the given ``text``.
+
+        Args:
+            text (str): Raw template source string.
+            autoescape (bool): When ``True``, all ``{{ ... }}`` expressions are
+                HTML-escaped via :func:`escape_html` unless wrapped in
+                :class:`Markup` (or piped through ``|safe``). Defaults to
+                ``False`` for backwards compatibility.
+            **contexts: Default filter/global key-value pairs for rendering.
         """
         self._template_text = text
+        self.autoescape = bool(autoescape)
         self.context = {}
-        # for context in contexts:
-        # self.context.update(context)
         self.context.update(contexts)
         self.all_vars = set()
         self.loop_vars = set()
 
         code = CodeBuilder()
-        code.add_line("def render_function(context, do_dots):")
+        code.add_line("def render_function(context, do_dots, to_out):")
         code.indent()
         vars_code = code.add_section()
         code.add_line("result = []")
         code.add_line("append_result = result.append")
         code.add_line("extend_result = result.extend")
-        code.add_line("to_str = str")
 
         buffered = []
 
         def flush_output():
-            """Force `buffered` to the code builder."""
+            """Force ``buffered`` to the code builder."""
             if len(buffered) == 1:
                 code.add_line("append_result(%s)" % buffered[0])
             elif len(buffered) > 1:
@@ -395,7 +459,6 @@ class TemplateLight:
             del buffered[:]
 
         ops_stack = []
-        text = text.replace(",", " , ")
         tokens = re.split(r"(?s)({{.*?}}|{%.*?%}|{#.*?#})", text)
 
         for token in tokens:
@@ -404,30 +467,33 @@ class TemplateLight:
                 continue
             elif token.startswith('{{'):
                 # An expression to evaluate.
-                expr = self._expr_code(token[2:-2].strip())
-                buffered.append("to_str({0})".format(expr))
+                inner = token[2:-2].strip()
+                if not inner:
+                    self._syntax_error("Empty expression tag", token)
+                expr = self._expr_code(inner)
+                buffered.append("to_out({0})".format(expr))
             elif token.startswith('{%'):
                 # Action tag: split into words and parse further.
                 flush_output()
-                words = token[2:-2].strip().split()
+                tag_body = token[2:-2].strip()
+                if not tag_body:
+                    self._syntax_error("Empty action tag", token)
+                words = tag_body.split()
                 if words[0] == 'if':
-                    # An if statement: evaluate the expression to determine if.
-                    # if len(words) != 2:
-                    #    self._syntax_error("Don't understand if", token)
+                    if len(words) < 2:
+                        self._syntax_error("Don't understand if", token)
                     ops_stack.append('if')
                     code.add_line("if {0}:".format(
                         self._expr_code(' '.join(words[1:]))))
                     code.indent()
                 elif words[0] == 'elif':
-                    # An elif statement: evaluate the expression to determine else.
-                    #print("Uso de 'else' en el template detectado.")
-                    # if len(words) != 2:
-                    #    self._syntax_error("Don't understand elif", token)
+                    if len(words) < 2:
+                        self._syntax_error("Don't understand elif", token)
                     if not ops_stack:
                         self._syntax_error(
                             "'elif' without previous 'if'", token)
                     start_what = ops_stack.pop()
-                    if (start_what != "if"):
+                    if start_what != "if":
                         self._syntax_error(
                             "'elif' without previous 'if'", token)
                     ops_stack.append('if')
@@ -436,15 +502,13 @@ class TemplateLight:
                         self._expr_code(' '.join(words[1:]))))
                     code.indent()
                 elif words[0] == 'else':
-                    # An else statement: evaluate the expression to determine else.
-                    #print("Uso de 'else' en el template detectado.")
                     if len(words) != 1:
                         self._syntax_error("Don't understand else", token)
                     if not ops_stack:
                         self._syntax_error(
                             "'Else' without previous 'if'", token)
                     start_what = ops_stack.pop()
-                    if (start_what != "if"):
+                    if start_what != "if":
                         self._syntax_error(
                             "'Else' without previous 'if'", token)
                     ops_stack.append('else')
@@ -452,20 +516,27 @@ class TemplateLight:
                     code.add_line("else:")
                     code.indent()
                 elif words[0] == 'for':
-                    # A loop: iterate over expression result.
-                    if words[-2] != 'in':
+                    # Parse: {% for k, v in iterable_expr %}
+                    for_body = tag_body[3:].strip()
+                    in_idx = for_body.rfind(" in ")
+                    if in_idx == -1:
+                        self._syntax_error("Don't understand for", token)
+                    targets_str = for_body[:in_idx].strip()
+                    iter_expr = for_body[in_idx + 4:].strip()
+                    if not targets_str or not iter_expr:
+                        self._syntax_error("Don't understand for", token)
+                    loopvars = [v.strip() for v in targets_str.split(",") if v.strip()]
+                    if not loopvars:
                         self._syntax_error("Don't understand for", token)
                     ops_stack.append('for')
-                    loopvars = list(filter(lambda x: x != ',', words[1:-2]))
                     for loopvar in loopvars:
                         self._variable(loopvar, self.loop_vars)
-                    deco_loopvars = list(map(lambda v: f"c_{v}", loopvars))
+                    deco_loopvars = [f"c_{v}" for v in loopvars]
                     line_to_add = "for {0} in {1}:".format(
-                        " , ".join(deco_loopvars), self._expr_code(words[-1]))
+                        ", ".join(deco_loopvars), self._expr_code(iter_expr))
                     code.add_line(line_to_add)
                     code.indent()
                 elif words[0].startswith('end'):
-                    # Endsomething.  Pop the ops stack.
                     if len(words) != 1:
                         self._syntax_error("Don't understand end", token)
                     end_what = words[0][3:]
@@ -478,7 +549,7 @@ class TemplateLight:
                 else:
                     self._syntax_error("Don't understand tag", words[0])
             else:
-                # Literal content.  If it isn't empty, output it.
+                # Literal content. If it isn't empty, output it verbatim.
                 if token:
                     buffered.append(repr(token))
 
@@ -533,15 +604,16 @@ class TemplateLight:
         #    vars_set.add(self._expr_code(subvar))
 
     def _expr_code(self, expr):
-        """Generate a Python expression for `expr`."""
-        nonisobar = r"[^\s]\|[^\s]"
-        if re.findall(nonisobar, expr):
-            pipes = expr.split("|")
+        """Generate a Python expression for ``expr``."""
+        pipes = _split_pipes(expr)
+        if len(pipes) > 1:
             code = self._expr_code(pipes[0])
             for func in pipes[1:]:
+                if not func:
+                    self._syntax_error("Empty filter name", expr)
                 self._variable(func, self.all_vars)
                 code = "c_%s(%s)" % (func, code)
-        elif "." in expr:
+        elif "." in expr and not self._is_string(expr.strip()):
             dots = expr.split(".")
             code = self._expr_code(dots[0])
             args = ", ".join(repr(d) for d in dots[1:])
@@ -568,7 +640,7 @@ class TemplateLight:
         return code
 
     def _syntax_error(self, msg, thing):
-        """Raise a syntax error using `msg`, and showing `thing`."""
+        """Raise a syntax error using ``msg``, and showing ``thing``."""
         raise TemplateSyntaxError("%s: %r" % (msg, thing))
 
     def _do_dots(self, value, *dots):
@@ -586,103 +658,230 @@ class TemplateLight:
         return value
 
     def render(self, **context):
-        """Render this template by applying it to `context`.
-        `context` is a dictionary of values to use in this rendering.
+        """Render this template by applying it to ``context``.
+
+        Args:
+            **context: Variables and filters for this render call.
+
+        Returns:
+            str: Rendered output string.
         """
-        # Make the complete context we'll use.
-        render_context = dict(self.context)
+        render_context = dict(self.template_filters)
+        if self.context:
+            render_context.update(self.context)
         if context:
             render_context.update(context)
-        return self._render_function(render_context, self._do_dots)
-    
+        to_out = escape_html if self.autoescape else str
+        return self._render_function(render_context, self._do_dots, to_out)
+
     template_filters = {}
 
 TemplateLight.template_filters['title'] = str.title
 TemplateLight.template_filters['capitalize'] = str.capitalize
 TemplateLight.template_filters['upper'] = str.upper
-TemplateLight.template_filters['lower'] = str.lower 
+TemplateLight.template_filters['lower'] = str.lower
 TemplateLight.template_filters['toJson'] = lambda x: json.dumps(x, ensure_ascii=False)
+TemplateLight.template_filters['escape'] = escape_html
+TemplateLight.template_filters['e'] = escape_html
+TemplateLight.template_filters['safe'] = safe
+TemplateLight.template_filters['trim'] = lambda x: "" if x is None else str(x).strip()
+TemplateLight.template_filters['length'] = len
+TemplateLight.template_filters['urlencode'] = lambda x: _url_quote("" if x is None else str(x), safe="")
 
-def get_template_dir():
-    templates_root = TinaHandler.config.get(
-        'template-dir', 'templates')
-    return os.path.join(os.getcwd(), templates_root)
+_TEMPLATE_CACHE_LOCK = threading.Lock()
+_TEMPLATE_CACHE_MAX = 128
+# File cache: (abs_path, autoescape) -> (deps_mtimes_tuple, TemplateLight)
+_FILE_TEMPLATE_CACHE: OrderedDict[tuple[str, bool], tuple[tuple[tuple[str, float], ...], TemplateLight]] = OrderedDict()
+# String cache: (sha256_hex, template_dir, autoescape) -> (deps_mtimes_tuple, TemplateLight)
+_STR_TEMPLATE_CACHE: OrderedDict[tuple[str, str, bool], tuple[tuple[tuple[str, float], ...], TemplateLight]] = OrderedDict()
 
-def get_template_fullpath(template_file):
-    return os.path.join(get_template_dir(), template_file)
 
-def _load_template_sync(template_filename):
-    path = get_template_fullpath(template_filename)
+def clear_template_cache() -> None:
+    """Clear the compiled ``TemplateLight`` file and string caches."""
+    with _TEMPLATE_CACHE_LOCK:
+        _FILE_TEMPLATE_CACHE.clear()
+        _STR_TEMPLATE_CACHE.clear()
+
+
+def _cache_put(cache: OrderedDict, key, value) -> None:
+    cache[key] = value
+    cache.move_to_end(key)
+    while len(cache) > _TEMPLATE_CACHE_MAX:
+        cache.popitem(last=False)
+
+
+def _deps_valid(deps_mtimes: tuple[tuple[str, float], ...]) -> bool:
+    for dep_path, saved_mtime in deps_mtimes:
+        try:
+            if os.path.getmtime(dep_path) != saved_mtime:
+                return False
+        except OSError:
+            return False
+    return True
+
+
+def _snapshot_mtimes(paths: list[str]) -> tuple[tuple[str, float], ...]:
+    snap = []
+    for p in paths:
+        try:
+            snap.append((p, os.path.getmtime(p)))
+        except OSError:
+            snap.append((p, -1.0))
+    return tuple(snap)
+
+
+def get_template_dir(template_dir: str | None = None) -> str:
+    """Return the absolute path to the active templates directory."""
+    if template_dir is not None:
+        return os.path.abspath(template_dir)
+    templates_root = TinaHandler.config.get('template-dir', 'templates')
+    return os.path.abspath(os.path.join(os.getcwd(), templates_root))
+
+
+def get_template_fullpath(template_file: str, template_dir: str | None = None) -> str:
+    """Resolve ``template_file`` inside ``template_dir`` while rejecting path traversal."""
+    base_dir = os.path.realpath(get_template_dir(template_dir))
+    candidate = os.path.realpath(os.path.join(base_dir, template_file))
+    try:
+        inside = os.path.commonpath([base_dir, candidate]) == base_dir
+    except ValueError:
+        inside = False
+    if not inside:
+        raise TemplateSyntaxError(
+            f"Template path escapes template directory: {template_file!r}"
+        )
+    return candidate
+
+
+def _load_template_sync(template_filename: str, template_dir: str | None = None) -> str:
+    path = get_template_fullpath(template_filename, template_dir=template_dir)
     with open(path, "r", encoding="utf-8") as fp:
         return fp.read()
 
-def load_template(template_filename):
-    path = get_template_fullpath(template_filename)
-    fp = open(path, "r", encoding="utf-8")
-    tpl = fp.read()
-    fp.close()
-    return tpl
 
-async def load_template_async(template_filename):
-    return await asyncio.to_thread(load_template, template_filename)
-    
-def preprocess_template(tpl_str=TemplateLight.test_tpl):
+def load_template(template_filename: str, template_dir: str | None = None) -> str:
+    """Read a template file synchronously as UTF-8 from the templates directory."""
+    return _load_template_sync(template_filename, template_dir=template_dir)
+
+
+async def load_template_async(template_filename: str, template_dir: str | None = None) -> str:
+    """Read a template file asynchronously in a worker thread."""
+    return await asyncio.to_thread(_load_template_sync, template_filename, template_dir)
+
+
+def preprocess_template(
+    tpl_str=TemplateLight.test_tpl,
+    *,
+    template_dir: str | None = None,
+    _seen: frozenset[str] | None = None,
+    _deps: list[str] | None = None,
+) -> str:
+    """Expand ``{#include filename #}`` directives recursively with traversal & cycle guards."""
+    seen = _seen or frozenset()
     ftpl = StringIO(tpl_str)
     lines = ftpl.readlines()
     ftpl.close()
     for index, line in enumerate(lines):
         stripline = line.strip()
-        # m = re.match(r"^\{\#include\s+(?P<inc_file>.+?)\s+\#\}$", stripline)
         if stripline.startswith('{#include') and stripline.endswith("#}"):
-            # m = re.match(r"^(.+?)\s+(.+?)\s+(\#\})$", stripline)
-            m = re.split(r"\s+", stripline)
-            if m:
-                # inc_file = m.groupdict().get("inc_file")
-                # inc_file = m.groups()[1]
-                inc_file = m[1]
-                if not inc_file:
-                    raise TemplateSyntaxError(
-                        "Include directiva must refer to a file")
-                fullpath = get_template_fullpath(
-                    inc_file.replace("\"", "").replace("'", ""))
-                if os.path.exists(fullpath) and os.path.isfile(fullpath):
-                    fp = open(fullpath)
+            parts = re.split(r"\s+", stripline)
+            if len(parts) < 2 or not parts[1] or parts[1] == "#}":
+                raise TemplateSyntaxError("Include directive must refer to a file")
+            inc_file = parts[1].strip("\"'")
+            if not inc_file:
+                raise TemplateSyntaxError("Include directive must refer to a file")
+            fullpath = get_template_fullpath(inc_file, template_dir=template_dir)
+            if fullpath in seen:
+                raise TemplateSyntaxError(f"Circular template include detected: {inc_file!r}")
+            if os.path.exists(fullpath) and os.path.isfile(fullpath):
+                if _deps is not None:
+                    _deps.append(fullpath)
+                with open(fullpath, "r", encoding="utf-8") as fp:
                     new_tpl_str = fp.read()
-                    fp.close()
-                    replace_line = preprocess_template(
-                        new_tpl_str)
-                    lines[index] = replace_line
-            else:
-                raise TemplateSyntaxError(
-                    "Included file {0} in line {1} does not exist.".format(inc_file, index))
+                lines[index] = preprocess_template(
+                    new_tpl_str,
+                    template_dir=template_dir,
+                    _seen=seen | {fullpath},
+                    _deps=_deps,
+                )
     return "".join(lines)
 
-def compile_template(tpl_str=TemplateLight.test_tpl):
+
+def compile_template(
+    tpl_str=TemplateLight.test_tpl,
+    *,
+    template_dir: str | None = None,
+    autoescape: bool = False,
+    use_cache: bool = True,
+):
+    """Compile a template filename or source string into a :class:`TemplateLight`.
+
+    Compiled templates are cached in a bounded mtime-validated LRU cache so
+    edits on disk are picked up automatically without recompiling on every
+    request.
+    """
     if not tpl_str:
         return None
-    words = tpl_str.split()
-    if len(words) == 1:
-        fullpath = get_template_fullpath(tpl_str)
-        if os.path.exists(fullpath) and os.path.isfile(fullpath):
-            # fp = open(fullpath)
-            # tpl_str = fp.read()
-            # fp.close()
-            tpl_str = load_template(tpl_str)
 
-    return TemplateLight(preprocess_template(tpl_str),
-                            **TemplateLight.template_filters)
+    base_dir = get_template_dir(template_dir)
+    words = tpl_str.split()
+    is_file = False
+    fullpath: str | None = None
+    if len(words) == 1 and "\n" not in tpl_str and "{{" not in tpl_str and "{%" not in tpl_str:
+        try:
+            candidate = get_template_fullpath(tpl_str, template_dir=base_dir)
+            if os.path.exists(candidate) and os.path.isfile(candidate):
+                is_file = True
+                fullpath = candidate
+        except TemplateSyntaxError:
+            # Literal single-word string that isn't a template filename
+            pass
+
+    if is_file and fullpath is not None:
+        cache_key = (fullpath, bool(autoescape))
+        if use_cache:
+            with _TEMPLATE_CACHE_LOCK:
+                hit = _FILE_TEMPLATE_CACHE.get(cache_key)
+                if hit is not None and _deps_valid(hit[0]):
+                    _FILE_TEMPLATE_CACHE.move_to_end(cache_key)
+                    return hit[1]
+        deps: list[str] = [fullpath]
+        with open(fullpath, "r", encoding="utf-8") as fp:
+            source = fp.read()
+        expanded = preprocess_template(source, template_dir=base_dir, _seen=frozenset({fullpath}), _deps=deps)
+        compiled = TemplateLight(expanded, autoescape=autoescape)
+        if use_cache:
+            with _TEMPLATE_CACHE_LOCK:
+                _cache_put(_FILE_TEMPLATE_CACHE, cache_key, (_snapshot_mtimes(deps), compiled))
+        return compiled
+
+    digest = hashlib.sha256(tpl_str.encode("utf-8")).hexdigest()
+    str_key = (digest, base_dir, bool(autoescape))
+    if use_cache:
+        with _TEMPLATE_CACHE_LOCK:
+            hit = _STR_TEMPLATE_CACHE.get(str_key)
+            if hit is not None and _deps_valid(hit[0]):
+                _STR_TEMPLATE_CACHE.move_to_end(str_key)
+                return hit[1]
+    deps = []
+    expanded = preprocess_template(tpl_str, template_dir=base_dir, _deps=deps)
+    compiled = TemplateLight(expanded, autoescape=autoescape)
+    if use_cache:
+        with _TEMPLATE_CACHE_LOCK:
+            _cache_put(_STR_TEMPLATE_CACHE, str_key, (_snapshot_mtimes(deps), compiled))
+    return compiled
+
 
 def render_template(tpl_str=TemplateLight.test_tpl, **kw):
-    if tpl_str.__class__.__name__ == "TemplateLight":
+    """Render a :class:`TemplateLight`, template filename, or template string."""
+    if isinstance(tpl_str, TemplateLight):
         return tpl_str.render(**kw)
-    elif tpl_str.__class__.__name__ == "str":
-        compiled = compile_template(preprocess_template(tpl_str))
+    if isinstance(tpl_str, str):
+        compiled = compile_template(tpl_str)
         if compiled:
             return compiled.render(**kw)
-        else:
-            return None
-    else:
         return None
+    return None
 
     # End of template related stuff
 
@@ -750,7 +949,6 @@ def swiss_army_knife(records, **kwargs):
         'full': True,
         'parentClass': '',
         'emptyMsg': 'No records found.',
-        'selected': 0,
         'size': None
     })
     options.update(kwargs)
@@ -803,7 +1001,7 @@ def swiss_army_knife(records, **kwargs):
         prettyhtml = minidom.parseString(prepared_rendered).toprettyxml(indent="  ")
         return prettyhtml
     except Exception as e:
-        print(f"Error parsing template: {e}")
+        logger.warning("Error pretty-printing swiss_army_knife template: %s", e)
         return rendered
     
 # End of special templates
