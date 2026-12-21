@@ -307,8 +307,11 @@ class TinaHandler():
             try:
                 writer.write(body) 
                 await writer.drain()
+            except ConnectionError:
+                raise
             except Exception as exc:
-                print(f"Exception occured while sending data to remote host on route '{scope.get('path')}': {exc}")
+                if "connection lost" not in str(exc).lower():
+                    print(f"Exception occured while sending data to remote host on route '{scope.get('path')}': {exc}")
                 raise 
 
             if event.get("more_body", False) is False:
@@ -316,8 +319,11 @@ class TinaHandler():
                 try:
                     writer.close()
                     await writer.wait_closed()
+                except ConnectionError:
+                    return
                 except Exception as exc:
-                    print(f"Exception occured while closing connection to remote host: {exc}")
+                    if "connection lost" not in str(exc).lower():
+                        print(f"Exception occured while closing connection to remote host: {exc}")
                     raise
 
         try:
@@ -328,7 +334,11 @@ class TinaHandler():
             else:
                 # print("Returning content via ASGI function")
                 await self.app(scope, receive, send)
+        except ConnectionError:
+            return
         except Exception as exc:
+            if "connection lost" in str(exc).lower():
+                return
             etype, _, tb = sys.exc_info()
             info = f"""Exception '{etype}' occurred while sending response
             at line {tb.tb_lineno} of file {tb.tb_frame.f_code.co_filename}.""" # type: ignore
@@ -642,10 +652,10 @@ class TinaHandler():
         if query_string and len(query_string):
             try:
                 # print(f"Parsing query string: {query_string.decode('latin-1')}")
-                query_dict = dict(parse_qsl(query_string.decode('latin-1')))
+                query_dict = dict(parse_qsl(query_string.decode('latin-1'), keep_blank_values=True))
             except:
                 # print(f"Parsing query string: {query_string}")
-                query_dict = dict(parse_qsl(query_string))
+                query_dict = dict(parse_qsl(query_string, keep_blank_values=True))
 
         if not len(body):
             return [query_dict]
@@ -1510,11 +1520,11 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
                 "more_body": False
             })
 
-        except BrokenPipeError as bpErr:
-            print(f"Broken pipe ({errno.EPIPE}). Leaving intent of sending {scope.get('path')}.")
+        except ConnectionError:
             return
         except Exception as exc:
-            print(f"Exception ({exc}). Leaving intent of sending {scope.get('path')}.")
+            if "connection lost" not in str(exc).lower():
+                print(f"Exception ({exc}). Leaving intent of sending {scope.get('path')}.")
             return
 
     async def send_file(filepath):
@@ -1589,11 +1599,11 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
                 "more_body": False
             })
 
-        except BrokenPipeError as bpErr:
-            print(f"Broken pipe ({errno.EPIPE}). Leaving intent of sending {scope.get('path')}.")
+        except ConnectionError:
             return
         except Exception as exc:
-            print(f"Exception ({exc}). Leaving intent of sending {scope.get('path')}.")
+            if "connection lost" not in str(exc).lower():
+                print(f"Exception ({exc}). Leaving intent of sending {scope.get('path')}.")
             return
         finally:
             try:
