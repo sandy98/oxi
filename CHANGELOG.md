@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.9.3] - 2026-12-21 — Streaming Flash Reload Fix, Blank Query Params & Clean Disconnect Handling
+
+### Fixed
+- **Prevent stale flash overwrites on streaming routes (`oxi/tina/tinapp.py`)**: Updated `get_flash()` and `get_flashes()` to call `await self.reload_session()` *before* popping when `self.session_id and self._should_reload_flashes(reload)` is true, preventing long-lived SSE/WebSocket handlers from popping stale in-memory flashes and overwriting newer flashes on `save_session()`.
+- **Preserve blank query-string parameters (`oxi/tina/tinaserver.py`)**: Passed `keep_blank_values=True` to `parse_qsl()` in `TinaHandler.form_list()` for query strings (matching POST body parsing) so explicit empty parameters such as `?search=` are preserved as `""`.
+- **Suppress noisy client disconnect logs (`oxi/tina/tinaserver.py`)**: Suppressed `ConnectionError` and `"Connection lost"` console noise in `http_handler`, `send`, `send_file`, and `send_mp4` on normal client/SSE disconnects while still re-raising on `writer.drain()` so SSE generators terminate cleanly.
+
+---
+
 ## [1.9.1] - 2026-12-21 — Concurrency-Safe Routing, RFC 9110 `HEAD`, `405`/`OPTIONS` & Unified SSE/WS Routes
 
 ### Added

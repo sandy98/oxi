@@ -2373,7 +2373,8 @@ class TinApp():
         On ordinary HTTP requests, uses the session already loaded for the
         request (avoiding a redundant second store read). Inside long-lived
         SSE/WebSocket handlers (or whenever ``reload=True``), reloads from the
-        session backend automatically if no matching flash is in memory.
+        session backend before popping so newer flashes written by concurrent
+        requests are never overwritten.
 
         Args:
             level (str | None): Optional category filter; when set, pops only
@@ -2400,17 +2401,13 @@ class TinApp():
                     return SmartDict(popped) # type: ignore
             return None
 
+        if self.session_id and self._should_reload_flashes(reload):
+            await self.reload_session()
+
         found = _pop_from(self.session)
         if found is not None:
             await self.save_session()
             return found
-
-        if self.session_id and self._should_reload_flashes(reload):
-            data = await self.reload_session()
-            found = _pop_from(data)
-            if found is not None:
-                await self.save_session()
-                return found
 
         return None
 
@@ -2453,17 +2450,13 @@ class TinApp():
                 self._write_flash_queue(remaining)
             return matched
 
+        if self.session_id and self._should_reload_flashes(reload):
+            await self.reload_session()
+
         items = _pop_all(self.session)
         if items:
             await self.save_session()
             return items
-
-        if self.session_id and self._should_reload_flashes(reload):
-            data = await self.reload_session()
-            items = _pop_all(data)
-            if items:
-                await self.save_session()
-                return items
 
         return []
 
