@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.10.1] - 2026-12-21 — Request-Scoped `app.files` for Multipart Uploads
+
+### Added
+- **Request-scoped `app.files` property (`oxi/tina/tinapp.py`, `docs/forms_sessions.md`)**: Added `app.files` (`list[dict]`) backed by `current_session`, automatically populated during `multipart/form-data` parsing with all uploaded file parts containing a non-empty `"filename"` (excluding query-string dicts, plain fields, and blank `<input type="file">` submissions, and defaulting to `[]` on non-multipart requests) while keeping `app.form` and `app.forms` 100% backwards-compatible.
+
+---
+
 ## [1.10.0] - 2026-12-21 — Hardened `TemplateLight` Engine & Pluggable Template Backends
 
 ### Added

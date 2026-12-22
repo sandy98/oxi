@@ -18,6 +18,7 @@ Inside any route handler, the following request-scoped properties are populated 
 | `app.send` | `Callable` | ASGI `send` coroutine. |
 | `app.form` | `dict` | Merged query string + parsed body fields (or first uploaded file for multipart). |
 | `app.forms` | `list[dict]` | All parsed form parts (essential for `multipart/form-data` uploads). |
+| `app.files` | `list[dict]` | Subset of `app.forms` containing only uploaded file parts with a non-empty `"filename"`. |
 | `app.session` | `SmartDict` | Persistent SQLite-backed session dictionary for the current client. |
 | `app.session_id` | `str` | Hex session token from the `session_id` cookie. |
 
@@ -69,10 +70,11 @@ async def subscribe():
     return json.dumps({"subscribed": bool(email), "email": email})
 ```
 
-### Multipart Forms & File Uploads (`app.forms`)
+### Multipart Forms & File Uploads (`app.forms` and `app.files`)
 
-When a client submits a `multipart/form-data` form (such as an HTML form with `<input type="file">`), `OxiApp` parses every part into `app.forms`:
+When a client submits a `multipart/form-data` form (such as an HTML form with `<input type="file">`), `OxiApp` parses every part into `app.forms` and populates `app.files` with all uploaded file parts (those with a non-empty `"filename"`):
 
+- `app.files` is a `list[dict]` of uploaded files only (empty `[]` on non-multipart requests or when optional `<input type="file">` fields are left blank), making `for f in app.files:` the cleanest way to handle single or multi-file uploads.
 - `app.forms[0]` is a `dict` of any URL query string parameters.
 - Each subsequent element in `app.forms` is a `dict` representing a multipart field with:
   - `"name"`: Form field name (`str`).

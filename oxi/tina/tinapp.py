@@ -515,6 +515,22 @@ class TinApp():
             ctx['forms'] = newforms # type: ignore
 
     @property
+    def files(self):
+        """list[dict]: Uploaded file parts from the current ``multipart/form-data`` request.
+
+        Subset of :attr:`forms` containing every part with a non-empty
+        ``"filename"`` key (excluding query-string dicts, plain text fields,
+        and empty ``<input type="file">`` submissions). Defaults to an empty
+        list on non-multipart requests.
+        """
+        return self._ctx().get('files', []) # type: ignore
+    @files.setter
+    def files(self, newfiles):
+        ctx = current_session.get()
+        if ctx is not None:
+            ctx['files'] = newfiles # type: ignore
+
+    @property
     def scope(self):
         """dict: Raw ASGI connection ``scope`` for the current request."""
         return self._ctx().get('scope') # type: ignore
@@ -1306,6 +1322,7 @@ class TinApp():
         if not has_body:
             self.form = await TinaHandler.form(scope, b'') # type: ignore
             self.forms = [self.form]
+            self.files = []
             return
         chunks = []
         while True:
@@ -1320,9 +1337,13 @@ class TinApp():
         is_multipart = b'multipart/form-data' in content_type or (not content_type and b'form-data' in body)
         if is_multipart:
             self.forms = await TinaHandler.form_list(scope, body) # type: ignore
+            self.files = [
+                f for f in self.forms
+                if isinstance(f, dict) and f.get('filename')
+            ]
             self.form = None
             for f in self.forms:
-                if 'filename' in f:
+                if isinstance(f, dict) and 'filename' in f:
                     self.form = f
                     break
             if not self.form and self.forms:
@@ -1330,6 +1351,7 @@ class TinApp():
         else:
             self.form = await TinaHandler.form(scope, body) # type: ignore
             self.forms = [self.form]
+            self.files = []
 
     async def _invoke_handler(self, route: "Route", args: list) -> Any:
         """Call ``route.func`` (async, sync or async-generator) and normalize its result.
