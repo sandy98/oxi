@@ -45,6 +45,14 @@ This section contains the automatically generated API documentation for the Oxi 
    :show-inheritance:
 ```
 
+## Authentication Backends & Security Helpers
+
+```{eval-rst}
+.. automodule:: oxi.auth_backends
+   :members: AuthBackend, SessionAuthBackend, JWTAuthBackend, BasicAuthBackend, APIKeyAuthBackend, CompositeAuthBackend, resolve_auth_backend, hash_password, verify_password, needs_rehash, create_jwt, verify_jwt
+   :show-inheritance:
+```
+
 ## WebSockets
 
 ```{eval-rst}

@@ -23,6 +23,7 @@ try:
     # When imported as a package (e.g., `import oxi.oxiapp`)
     from .config import __config__ as CONFIG
     from ._version import __version__
+    from .auth_backends import AuthBackend, JWTAuthBackend, create_jwt, verify_jwt, resolve_auth_backend
     from .session_backends import SessionBackend, resolve_session_backend
     from .template_backends import TemplateBackend, resolve_template_backend
     from .tina.context import current_session
@@ -35,6 +36,7 @@ except ImportError:
     # When run as a script or dynamically loaded
     from config import __config__ as CONFIG
     from _version import __version__
+    from auth_backends import AuthBackend, JWTAuthBackend, create_jwt, verify_jwt, resolve_auth_backend
     from session_backends import SessionBackend, resolve_session_backend
     from template_backends import TemplateBackend, resolve_template_backend
     from tina.context import current_session
@@ -71,6 +73,8 @@ class OxiApp(TinApp):
             (defaults to :class:`~oxi.session_backends.SQLiteSessionBackend`).
         template_backend (TemplateBackend): Active pluggable template engine
             (defaults to :class:`~oxi.template_backends.TinaTemplateBackend`).
+        auth_backend (AuthBackend): Active pluggable authentication backend
+            (defaults to :class:`~oxi.auth_backends.SessionAuthBackend`).
     """
     def __init__(
         self,
@@ -84,6 +88,9 @@ class OxiApp(TinApp):
         template_backend: str | TemplateBackend | None = None,
         template_dir: str | None = None,
         template_options: dict[str, Any] | None = None,
+        auth_backend: str | AuthBackend | list | tuple | None = None,
+        auth_secret: str | bytes | None = None,
+        auth_options: dict[str, Any] | None = None,
         **kw,
     ):
         """Initialize an ``OxiApp`` instance.
@@ -117,6 +124,18 @@ class OxiApp(TinApp):
                 Defaults to ``config["template_dir"]`` (``"templates"``).
             template_options (dict | None): Extra keyword arguments forwarded
                 to the resolved template backend constructor.
+            auth_backend (str | AuthBackend | Sequence | None): Authentication
+                backend name (``"session"``, ``"jwt"``/``"bearer"``,
+                ``"basic"``, ``"apikey"``, a sequence for
+                :class:`~oxi.auth_backends.CompositeAuthBackend`, or
+                ``"module:attr"``), a custom
+                :class:`~oxi.auth_backends.AuthBackend` instance, or ``None``
+                to resolve from ``OXI_AUTH_BACKEND`` / ``config.json``
+                (defaulting to ``"session"``).
+            auth_secret (str | bytes | None): Signing secret for ``"jwt"``
+                (falls back to ``OXI_AUTH_SECRET`` or ``config["auth_secret"]``).
+            auth_options (dict | None): Extra keyword arguments forwarded to
+                the resolved auth backend constructor.
             **kw: Keyword arguments forwarded to :class:`~oxi.tina.tinapp.TinApp`.
                 An optional ``state`` dictionary may also be passed to seed
                 ``self.private_state``.
@@ -134,6 +153,11 @@ class OxiApp(TinApp):
             template_backend,
             template_dir=template_dir,
             template_options=template_options,
+        )
+        self.auth_backend: AuthBackend = self._build_auth_backend(
+            auth_backend,
+            auth_secret=auth_secret,
+            auth_options=auth_options,
         )
         super(OxiApp, self).__init__(*args, **kw)
         self.session_ttl = int(
@@ -278,6 +302,141 @@ class OxiApp(TinApp):
     def render_string_sync(self, source: str, **context: Any) -> str:
         """Synchronously render a template string via :attr:`template_backend`."""
         return self.template_backend.render_string(source, **context)
+
+    def _build_auth_backend(
+        self,
+        backend: str | AuthBackend | list | tuple | None,
+        *,
+        auth_secret: str | bytes | None = None,
+        auth_options: dict[str, Any] | None = None,
+    ) -> AuthBackend:
+        spec = backend
+        if spec is None:
+            spec = os.environ.get("OXI_AUTH_BACKEND") or CONFIG.get("auth_backend", "session")
+        secret = (
+            auth_secret
+            if auth_secret is not None
+            else os.environ.get("OXI_AUTH_SECRET") or CONFIG.get("auth_secret")
+        )
+        return resolve_auth_backend(
+            spec,
+            secret_key=secret,
+            options=dict(auth_options or {}),
+        )
+
+    def set_auth_backend(
+        self,
+        backend: str | AuthBackend | list | tuple,
+        *,
+        auth_secret: str | bytes | None = None,
+        auth_options: dict[str, Any] | None = None,
+    ) -> AuthBackend:
+        """Replace the active authentication backend at runtime.
+
+        Args:
+            backend (str | AuthBackend | Sequence): Backend name (``"session"``,
+                ``"jwt"``, ``"basic"``, ``"apikey"``), sequence for
+                :class:`~oxi.auth_backends.CompositeAuthBackend`,
+                ``"module:attr"`` path, or an :class:`~oxi.auth_backends.AuthBackend`
+                instance.
+            auth_secret (str | bytes | None): Optional signing secret for ``"jwt"``.
+            auth_options (dict | None): Optional backend-specific arguments.
+
+        Returns:
+            AuthBackend: The newly activated authentication backend.
+        """
+        self.auth_backend = self._build_auth_backend(
+            backend,
+            auth_secret=auth_secret,
+            auth_options=auth_options,
+        )
+        return self.auth_backend
+
+    async def _authenticate_request(self) -> Any | None:
+        return await self.auth_backend.authenticate(self)
+
+    async def login(self, user: Any, **options: Any) -> Any:
+        """Authenticate ``user`` through :attr:`auth_backend`."""
+        return await self.auth_backend.login(self, user, **options)
+
+    async def logout(self) -> None:
+        """Log out the current request through :attr:`auth_backend`."""
+        await self.auth_backend.logout(self)
+
+    def _user_has_roles(
+        self,
+        user: Any,
+        roles: list[str] | tuple[str, ...] | set[str],
+        *,
+        require_all: bool = False,
+    ) -> bool:
+        return self.auth_backend.has_roles(user, roles, require_all=require_all)
+
+    async def _on_unauthorized(
+        self,
+        *,
+        redirect_to: str = "/",
+        failure_msg: str = "Login required.",
+        timeout: int = 3,
+        api: bool | None = None,
+        next_param: str | None = None,
+    ) -> None:
+        await self.auth_backend.on_unauthorized(
+            self,
+            redirect_to=redirect_to,
+            failure_msg=failure_msg,
+            timeout=timeout,
+            api=api,
+            next_param=next_param,
+        )
+
+    async def _on_forbidden(
+        self,
+        *,
+        redirect_to: str = "/",
+        failure_msg: str = "Forbidden.",
+        timeout: int = 3,
+        api: bool | None = None,
+    ) -> None:
+        await self.auth_backend.on_forbidden(
+            self,
+            redirect_to=redirect_to,
+            failure_msg=failure_msg,
+            timeout=timeout,
+            api=api,
+        )
+
+    def create_token(
+        self,
+        payload: dict[str, Any],
+        *,
+        expires_in: int | None = None,
+        secret: str | bytes | None = None,
+    ) -> str:
+        """Create an HS256 JWT using the active :class:`JWTAuthBackend` or an explicit secret."""
+        if isinstance(self.auth_backend, JWTAuthBackend) and secret is None:
+            return self.auth_backend.create_token(payload, expires_in=expires_in)
+        resolved_secret = secret or os.environ.get("OXI_AUTH_SECRET") or CONFIG.get("auth_secret")
+        if not resolved_secret:
+            raise ValueError(
+                "No JWT secret configured. Pass secret=..., set OXI_AUTH_SECRET, or use auth_backend='jwt'."
+            )
+        return create_jwt(payload, resolved_secret, expires_in=3600 if expires_in is None else expires_in)
+
+    def verify_token(
+        self,
+        token: str,
+        *,
+        secret: str | bytes | None = None,
+        leeway: int = 0,
+    ) -> dict[str, Any] | None:
+        """Verify an HS256 JWT using the active :class:`JWTAuthBackend` or an explicit secret."""
+        if isinstance(self.auth_backend, JWTAuthBackend) and secret is None:
+            return self.auth_backend.verify_token(token)
+        resolved_secret = secret or os.environ.get("OXI_AUTH_SECRET") or CONFIG.get("auth_secret")
+        if not resolved_secret:
+            return None
+        return verify_jwt(token, resolved_secret, leeway=leeway)
 
     def _init_session_store(self) -> None:
         self.session_backend.initialize()

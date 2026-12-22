@@ -302,44 +302,79 @@ async def flash_stream():
 
 ---
 
-## Route Protection with `@app.login_required`
+## Authentication, Authorization, Passwords & CSRF
 
-Protect routes with the built-in `@app.login_required` decorator. It verifies that `app.session.user` is present and contains `"fullname"` plus either `"username"` or `"email"`. Unauthenticated visitors automatically receive a warning flash message and a `303` redirect to `redirect_to`:
+Following Oxi's *"Batteries Included, Zero Lock-In"* philosophy, `OxiApp` provides zero-dependency authentication, role-based access control, salted password hashing (`scrypt`/`pbkdf2_hmac`), HS256 JWT tokens, and CSRF protection out of the box — while letting you swap in any custom `AuthBackend` (OAuth2, OIDC, PyJWT, database tokens, etc.).
+
+### Session Auth, Password Hashing & CSRF (Default)
 
 ```python
 from oxi.oxiapp import OxiApp
+from oxi.auth_backends import hash_password, verify_password
 
 app = OxiApp("Auth Demo")
+USERS = {"alice": {"username": "alice", "fullname": "Alice", "role": "admin", "pw": hash_password("secret")}}
 
 @app.post("/login")
+@app.csrf_protect(redirect_to="/login")
 async def do_login():
-    username = app.form.get("username", "")
-    password = app.form.get("password", "")
-    if username == "alice" and password == "secret":
-        await app.rotate_session()
-        await app.set_session_value("user", {
-            "username": username,
-            "fullname": "Alice Example",
-            "email": "alice@example.com",
-        })
-        await app.set_flash("info", "Welcome back!")
+    record = USERS.get(app.form.get("username", ""))
+    if record and verify_password(app.form.get("password", ""), record["pw"]):
+        # Rotates session ID (fixation defense) and stores session["user"]
+        await app.login({"username": record["username"], "fullname": record["fullname"], "role": record["role"]})
+        await app.flash("Welcome back!", "success")
         await app.redirect("/dashboard")
         return b""
-    await app.set_flash("error", "Invalid credentials.")
+    await app.flash("Invalid credentials.", "error")
     await app.redirect("/login")
     return b""
 
 @app.get("/dashboard")
-@app.login_required(redirect_to="/login", failure_msg="Please sign in first.")
+@app.login_required(redirect_to="/login", failure_msg="Please sign in first.", next_param="next")
 async def dashboard():
-    user = app.session.user
-    return f"<h1>Dashboard</h1><p>Signed in as {user['fullname']} ({user['username']})</p>"
+    user = await app.current_user()
+    return f"<h1>Dashboard</h1><p>Signed in as {user['fullname']}</p>"
+
+@app.get("/admin")
+@app.roles_required("admin", redirect_to="/dashboard", forbidden_msg="Admins only.")
+async def admin_panel():
+    return "<h1>Admin Panel</h1>"
 
 @app.get("/logout")
 async def logout():
-    await app.delete_session()
+    await app.logout()
     await app.redirect("/")
     return b""
+```
+
+`app.verify_csrf()` validates `app.form.get("csrf_token")` or the `X-CSRF-Token` / `X-CSRFToken` header against `app.session["csrf_token"]` using constant-time `hmac.compare_digest`.
+
+### Pluggable Auth Backends
+
+| Backend | Extra Deps | Behavior |
+|---|---|---|
+| `"session"` *(default)* | None | Stores user in `app.session["user"]`; auto-rotates on `login()`; redirects (`303` + flash) on unauthorized. |
+| `"jwt"` / `"bearer"` | None (stdlib HS256) | Reads `Authorization: Bearer <token>` (or optional cookie); `app.create_token()` / `app.verify_token()`; returns `401`/`403` JSON. |
+| `"basic"` | None | HTTP Basic Auth (`Authorization: Basic ...`) with `verify` callback or `users` map; returns `401` + `WWW-Authenticate`. |
+| `"apikey"` | None | Reads `X-API-Key` header (or optional query param); returns `401` JSON. |
+| `[backend1, backend2]` | None | `CompositeAuthBackend` — tries each backend in order (e.g., browser sessions + API Bearer JWT). |
+| `"module:attr"` or instance | — | Any custom `AuthBackend` subclass, instance, or factory. |
+
+Configure via `OxiApp(..., auth_backend="jwt", auth_secret="...")`, `app.set_auth_backend(...)`, `OXI_AUTH_BACKEND` / `OXI_AUTH_SECRET`, or `config.json` (`"auth_backend"`):
+
+```python
+api = OxiApp("JWT API", session_backend="none", auth_backend="jwt", auth_secret="change-me")
+
+@api.post("/token", content_type="application/json")
+async def issue_token():
+    token = api.create_token({"sub": "alice", "roles": ["admin"]}, expires_in=3600)
+    return f'{{"access_token": "{token}"}}'
+
+@api.get("/api/me", content_type="application/json")
+@api.roles_required("admin")
+async def api_me():
+    user = await api.current_user()
+    return f'{{"sub": "{user["sub"]}"}}'
 ```
 
 ---

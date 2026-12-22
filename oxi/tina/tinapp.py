@@ -13,7 +13,7 @@
 # pyright: reportAssignmentType=false
 
 
-import sqlite3, asyncio, re, inspect, json, os, time, random, contextlib, io, logging, html
+import sqlite3, asyncio, re, inspect, json, os, time, random, contextlib, io, logging, html, hmac
 import multiprocessing, threading
 import argparse, secrets
 from functools import reduce, wraps
@@ -21,7 +21,7 @@ from typing import Callable, Any
 from http import HTTPStatus
 from http.cookies import SimpleCookie
 from uuid import uuid4
-from urllib.parse import quote_plus, unquote_plus
+from urllib.parse import quote_plus, unquote_plus, urlencode
 
 logger = logging.getLogger("oxi.app")
 logger.addHandler(logging.NullHandler())
@@ -2074,47 +2074,288 @@ class TinApp():
         """
         return [r for r in self.routes if method.upper() in r.methods]
 
-    def login_required(self, redirect_to: str= '/', failure_msg: str='Login required.', timeout:int=3):
-        """Decorator protecting a route so only authenticated sessions can access it.
+    def verify_csrf(self, token: str | None = None) -> bool:
+        """Verify the CSRF token for the current request using constant-time comparison.
 
-        Checks whether ``app.session.user`` is truthy and contains ``"fullname"``
-        plus either ``"username"`` or ``"email"``. If the check fails, stores a
-        warning flash message via :meth:`set_flash` and redirects the client to
-        ``redirect_to``.
+        Checks ``token`` (if explicitly provided), then ``app.form.get("csrf_token")``,
+        then the ``X-CSRF-Token`` / ``X-CSRFToken`` request header against
+        ``app.session.get("csrf_token")``.
 
         Args:
-            redirect_to (str): Destination URL for unauthenticated requests.
-                Defaults to ``"/"``.
-            failure_msg (str): Warning flash message queued before redirecting.
-                Defaults to ``"Login required."``.
+            token (str | None): Optional explicit token to validate.
+
+        Returns:
+            bool: ``True`` if the token matches the active session's CSRF token.
+        """
+        expected = self.session.get("csrf_token")
+        if not expected or not isinstance(expected, str):
+            return False
+        provided = token
+        if provided is None and isinstance(self.form, dict):
+            val = self.form.get("csrf_token")
+            if isinstance(val, str):
+                provided = val
+        if not provided and self.scope:
+            for k, v in self.scope.get("headers", []) or []:
+                lk = bytes(k).lower()
+                if lk in (b"x-csrf-token", b"x-csrftoken"):
+                    provided = bytes(v).decode("latin-1").strip()
+                    break
+        if not provided or not isinstance(provided, str):
+            return False
+        return hmac.compare_digest(provided.encode("utf-8"), expected.encode("utf-8"))
+
+    def csrf_protect(
+        self,
+        *,
+        failure_msg: str = "Invalid or missing CSRF token.",
+        redirect_to: str | None = None,
+        status_code: int = 403,
+        timeout: int = 5,
+    ):
+        """Decorator enforcing CSRF token verification on state-changing HTTP methods.
+
+        Safe methods (``GET``, ``HEAD``, ``OPTIONS``) pass through automatically.
+        For ``POST``, ``PUT``, ``PATCH``, and ``DELETE``, validates via
+        :meth:`verify_csrf` and either responds with ``status_code`` (default
+        ``403 Forbidden``) or flashes an error and redirects to ``redirect_to``.
+        """
+        def decorator(func):
+            @wraps(func)
+            async def csrf_wrapper(*args, **kw):
+                if self.method not in ("get", "head", "options") and not self.verify_csrf():
+                    if redirect_to:
+                        await self.set_flash(level="error", msg=failure_msg, timeout=timeout)
+                        await self.redirect(redirect_to)
+                        return b""
+                    await self.error(status_code, failure_msg)
+                    return b""
+                if inspect.iscoroutinefunction(func):
+                    return await func(*args, **kw)
+                return await asyncio.to_thread(func, *args, **kw)
+            return csrf_wrapper
+        return decorator
+
+    async def _authenticate_request(self) -> Any | None:
+        """Resolve the authenticated user for the current request (overridable)."""
+        user = self.session.get("user")
+        if not user:
+            return None
+        if isinstance(user, dict) and not isinstance(user, SmartDict):
+            return SmartDict(user)  # type: ignore
+        return user
+
+    async def current_user(self) -> Any | None:
+        """Return the authenticated user for the current request, or ``None``."""
+        return await self._authenticate_request()
+
+    async def login(self, user: Any, *, rotate: bool = True, **options: Any) -> Any:
+        """Log in ``user`` by rotating the session ID and persisting ``session["user"]``.
+
+        Rotating the session ID defends against session-fixation attacks.
+        """
+        _ = options
+        if rotate:
+            await self.rotate_session()
+        await self.set_session_value("user", user)
+        return user
+
+    async def logout(self) -> None:
+        """Log out the current user by deleting and expiring the active session."""
+        await self.delete_session()
+
+    def _user_has_roles(
+        self,
+        user: Any,
+        roles: list[str] | tuple[str, ...] | set[str],
+        *,
+        require_all: bool = False,
+    ) -> bool:
+        wanted = {str(r).strip().lower() for r in roles if str(r).strip()}
+        if not wanted:
+            return True
+        found: set[str] = set()
+        if isinstance(user, dict):
+            single = user.get("role") or user.get("rol")
+            multi = user.get("roles")
+        else:
+            single = getattr(user, "role", None) or getattr(user, "rol", None)
+            multi = getattr(user, "roles", None)
+        for source in (single, multi):
+            if isinstance(source, str) and source.strip():
+                found.add(source.strip().lower())
+            elif isinstance(source, (list, tuple, set)):
+                for item in source:
+                    if item is not None and str(item).strip():
+                        found.add(str(item).strip().lower())
+        return wanted.issubset(found) if require_all else bool(wanted.intersection(found))
+
+    async def _on_unauthorized(
+        self,
+        *,
+        redirect_to: str = "/",
+        failure_msg: str = "Login required.",
+        timeout: int = 3,
+        api: bool | None = None,
+        next_param: str | None = None,
+    ) -> None:
+        if api:
+            body = json.dumps({"error": failure_msg or "Unauthorized", "status": 401}, ensure_ascii=False).encode("utf-8")
+            await self.send({  # type: ignore
+                "type": "http.response.start",
+                "status": 401,
+                "headers": [
+                    (b"content-type", b"application/json; charset=utf-8"),
+                    (b"content-length", str(len(body)).encode("utf-8")),
+                ],
+            })
+            await self.send({"type": "http.response.body", "body": body, "more_body": False})  # type: ignore
+            return
+        await self.set_flash(level="warning", msg=failure_msg, timeout=timeout)
+        dest = str(redirect_to)
+        if next_param:
+            req_path = self.path or "/"
+            qs = (self.scope or {}).get("query_string") or b""
+            if isinstance(qs, bytes):
+                qs = qs.decode("latin-1")
+            full_next = f"{req_path}?{qs}" if qs else req_path
+            if full_next.startswith("/") and not full_next.startswith("//"):
+                sep = "&" if "?" in dest else "?"
+                dest = f"{dest}{sep}{urlencode({next_param: full_next})}"
+        await self.redirect(dest)
+
+    async def _on_forbidden(
+        self,
+        *,
+        redirect_to: str = "/",
+        failure_msg: str = "Forbidden.",
+        timeout: int = 3,
+        api: bool | None = None,
+    ) -> None:
+        if api:
+            body = json.dumps({"error": failure_msg or "Forbidden", "status": 403}, ensure_ascii=False).encode("utf-8")
+            await self.send({  # type: ignore
+                "type": "http.response.start",
+                "status": 403,
+                "headers": [
+                    (b"content-type", b"application/json; charset=utf-8"),
+                    (b"content-length", str(len(body)).encode("utf-8")),
+                ],
+            })
+            await self.send({"type": "http.response.body", "body": body, "more_body": False})  # type: ignore
+            return
+        await self.set_flash(level="error", msg=failure_msg, timeout=timeout)
+        await self.redirect(str(redirect_to))
+
+    def login_required(
+        self,
+        redirect_to: str = '/',
+        failure_msg: str = 'Login required.',
+        timeout: int = 3,
+        *,
+        roles: str | list[str] | tuple[str, ...] | set[str] | None = None,
+        require_all: bool = False,
+        check: Callable[[Any], Any] | None = None,
+        forbidden_msg: str = 'Forbidden.',
+        api: bool | None = None,
+        next_param: str | None = None,
+    ):
+        """Decorator protecting a route so only authenticated (and optionally authorized) users can access it.
+
+        Resolves the current user via :meth:`current_user` (which delegates to
+        ``OxiApp.auth_backend`` when using :class:`~oxi.oxiapp.OxiApp`, or
+        checks ``app.session.user`` in standalone ``TinApp``). Unauthenticated
+        requests either redirect with a warning flash (interactive/session
+        backends) or return ``401 Unauthorized`` JSON (API/token backends or
+        ``api=True``).
+
+        Args:
+            redirect_to (str): Destination URL for unauthenticated browser
+                requests. Defaults to ``"/"``.
+            failure_msg (str): Warning flash message (or JSON error detail) for
+                unauthenticated requests. Defaults to ``"Login required."``.
             timeout (int): Display timeout in seconds stored in the flash
                 payload. Defaults to ``3``.
+            roles (str | Sequence[str] | None): Optional role name or collection
+                of allowed roles (checked against ``user["role"]``,
+                ``user["rol"]``, or ``user["roles"]``).
+            require_all (bool): When ``True``, the user must possess *all*
+                specified ``roles`` instead of any single one. Defaults to ``False``.
+            check (Callable | None): Optional sync or async predicate
+                ``(user) -> bool`` for custom authorization rules.
+            forbidden_msg (str): Message used when authenticated but failing
+                ``roles`` or ``check``. Defaults to ``"Forbidden."``.
+            api (bool | None): Force ``401``/``403`` JSON responses (``True``)
+                or redirect+flash (``False``). ``None`` chooses automatically
+                based on the active auth backend.
+            next_param (str | None): Optional query parameter name (e.g.,
+                ``"next"``) appended to ``redirect_to`` with the requested URL.
 
         Returns:
             Callable: Decorator wrapping the protected handler.
-
-        Example:
-            .. code-block:: python
-
-                @app.get("/dashboard")
-                @app.login_required(redirect_to="/login", failure_msg="Please sign in.")
-                async def dashboard():
-                    return f"Welcome back, {app.session.user['fullname']}!"
         """
+        role_list = [roles] if isinstance(roles, str) else list(roles) if roles else []
+
         def handle_login(func):
             @wraps(func)
             async def login_wrapper(*args, **kw):
-                if 'user' in self.session and self.session.get('user') and 'fullname' in self.session.user and ('username' in self.session.user or 'email' in self.session.user):
-                    if inspect.iscoroutinefunction(func):
-                        return await func(*args, **kw)
-                    else:
-                        return await asyncio.to_thread(func, *args, **kw)
-                else:
-                    await self.set_flash(level='warning', msg=failure_msg, timeout=timeout)
-                    await self.redirect(f"{redirect_to}")
+                user = await self._authenticate_request()
+                if not user:
+                    await self._on_unauthorized(
+                        redirect_to=redirect_to,
+                        failure_msg=failure_msg,
+                        timeout=timeout,
+                        api=api,
+                        next_param=next_param,
+                    )
                     return b''
+
+                authorized = True
+                if role_list and not self._user_has_roles(user, role_list, require_all=require_all):
+                    authorized = False
+                if authorized and check is not None:
+                    res = check(user)
+                    if inspect.isawaitable(res):
+                        res = await res
+                    authorized = bool(res)
+
+                if not authorized:
+                    await self._on_forbidden(
+                        redirect_to=redirect_to,
+                        failure_msg=forbidden_msg,
+                        timeout=timeout,
+                        api=api,
+                    )
+                    return b''
+
+                if inspect.iscoroutinefunction(func):
+                    return await func(*args, **kw)
+                return await asyncio.to_thread(func, *args, **kw)
             return login_wrapper
         return handle_login
+
+    def roles_required(
+        self,
+        *roles: str,
+        redirect_to: str = '/',
+        failure_msg: str = 'Login required.',
+        forbidden_msg: str = 'Forbidden.',
+        timeout: int = 3,
+        require_all: bool = False,
+        api: bool | None = None,
+        next_param: str | None = None,
+    ):
+        """Shorthand for :meth:`login_required` requiring one or more user roles."""
+        return self.login_required(
+            redirect_to=redirect_to,
+            failure_msg=failure_msg,
+            timeout=timeout,
+            roles=list(roles),
+            require_all=require_all,
+            forbidden_msg=forbidden_msg,
+            api=api,
+            next_param=next_param,
+        )
     
     def get_cookies(self) -> list[tuple[bytes, bytes]]:
         """Parse and URL-decode all cookies sent in the current request.

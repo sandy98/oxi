@@ -7,7 +7,7 @@ if __name__ == "__main__" and not __package__:
 
 from ._version import __version__
 from .config import __config__
-from . import config, server, static, oxiapp, utils, tina, apps, session_backends, template_backends
+from . import config, server, static, oxiapp, utils, tina, apps, session_backends, template_backends, auth_backends
 from .oxiapp import OxiApp
 
 # Backwards-compatible namespace alias for `from oxi.app import OxiApp`
@@ -36,6 +36,7 @@ __all__ = [
     "app",
     "session_backends",
     "template_backends",
+    "auth_backends",
     "utils",
     "apps",
 ]

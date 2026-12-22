@@ -62,6 +62,8 @@ async def index():
     <a href='/echoroom.html'><strong>Echo Websocket App</strong></a>
     <span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
     <a href='/chatroom.html'><strong>Have some chat!</strong></a>
+    <span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
+    <a href='/showtime'><strong>Show Time (SSE)</strong></a>
     </p>
     <hr>
     <p style='font-size: 1.2rem;'>
@@ -427,6 +429,93 @@ async def post_test_error():
     code = app.form.get('code', 404)
     err_msg = app.form.get('err_msg', 'Unknown error.')
     await app.redirect(f"/raise/{code}?err_msg={err_msg}")
+
+@app.sse('/ssetime')
+async def sse_time():
+    while True:
+        signal = yield f"event: timeinfo\ndata: {datetime.now().strftime('%H:%M:%S')}\n\n"
+        if signal == "stop":
+            break
+        await asyncio.sleep(1)
+
+@app.get('/showtime')
+async def show_time():
+    return """<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Oxi SSE Time Example</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            margin: 0;
+            padding: 2rem 1rem;
+            background: #f5f5f5;
+        }
+        .clock {
+            padding: 1em 1.5em;
+            border-radius: 8px;
+            color: white;
+            background: #6f6f6f;
+            margin: 1.5rem;
+            margin-bottom: 0.5rem;
+            text-align: center;
+            min-width: 33%;
+        }
+        .centered {
+            display: flex;
+            flex-direction: row;
+            justify-content: center;
+        }
+        .home-wrap {
+            text-align: center;
+            margin-top: 2.5rem;
+        }
+        .home-wrap button {
+            padding: 0.5rem 1.25rem;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="centered">
+        <h1 id="clock" class="clock">Server time: --:--:--</h1>
+    </div>
+    <div class="centered">
+        <h1 id="lclock" class="clock">Browser time: --:--:--</h1>
+    </div>
+    <div class="home-wrap">
+        <button onclick="location.href='/';">Home</button>
+    </div>
+    <script>
+        const pad = (str, len) => {
+            str = str.toString();
+            const dif = len - str.length;
+            if (dif <= 0) return str;
+            return "0".repeat(dif) + str;
+        };
+        const getltime = () => {
+            const d = new Date();
+            return `${pad(d.getHours(), 2)}:${pad(d.getMinutes(), 2)}:${pad(d.getSeconds(), 2)}`;
+        };
+        const serverclock = document.getElementById('clock');
+        const localclock = document.getElementById('lclock');
+        let eSrc;
+        const start_sse = () => {
+            eSrc = new EventSource("/ssetime");
+            eSrc.addEventListener('timeinfo', e => {
+                serverclock.textContent = 'Server time: ' + e.data;
+                localclock.textContent = 'Browser time: ' + getltime();
+            });
+        };
+        start_sse();
+        window.onbeforeunload = () => { if (eSrc) eSrc.close(); };
+    </script>
+</body>
+</html>
+"""
 
 app.mount(wsgi_app, mounted_path="/wsgi")
 app.mount(flask_app, mounted_path="/flask")

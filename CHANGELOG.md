@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.11.0] - 2026-12-22 — Pluggable Auth Backends, Password Hashing, HS256 JWT, CSRF & SSE Clock Demo
+
+### Added
+- **Pluggable authentication backends (`oxi/auth_backends.py`, `oxi/oxiapp.py`, `oxi/config.py`, `oxi/__init__.py`)**: Introduced `AuthBackend` and `resolve_auth_backend()` supporting:
+  - `session` / `tina` / `oxi` *(default, zero dependencies)*: `SessionAuthBackend` backed by `app.session["user"]` with automatic session-ID rotation on `login()` and session cleanup on `logout()`.
+  - `jwt` / `bearer` *(zero dependencies)*: `JWTAuthBackend` with stdlib HS256 JWT (`create_jwt()` / `verify_jwt()`), `app.create_token()` / `app.verify_token()`, optional cookie fallback, and `401 Unauthorized` + `WWW-Authenticate: Bearer`.
+  - `basic` *(zero dependencies)*: `BasicAuthBackend` (RFC 7617) supporting custom `verify` callbacks or `users` maps (plaintext or salted hashes).
+  - `apikey` *(zero dependencies)*: `APIKeyAuthBackend` (`X-API-Key` header or optional query param).
+  - `CompositeAuthBackend`: Chain multiple backends (e.g., browser sessions + API Bearer JWT) on one app.
+  - Custom `AuthBackend` instances or `"module:attr"` import paths, configurable via `OxiApp(..., auth_backend=..., auth_secret=..., auth_options=...)`, `app.set_auth_backend(...)`, `OXI_AUTH_BACKEND` / `OXI_AUTH_SECRET`, or `"auth_backend"` in `config.json`.
+- **Zero-dependency password hashing & CSRF protection (`oxi/auth_backends.py`, `oxi/tina/tinapp.py`)**: Added salted `hash_password()` (`scrypt` / `pbkdf2_sha256`), constant-time `verify_password()`, and `needs_rehash()`, plus `app.verify_csrf()` (form field or `X-CSRF-Token` / `X-CSRFToken` header) and `@app.csrf_protect(...)`.
+- **Upgraded auth helpers & role-based access control (`oxi/tina/tinapp.py`, `oxi/oxiapp.py`)**: Added `await app.login(user)`, `await app.logout()`, `await app.current_user()`, and `@app.roles_required(*roles)`, and extended `@app.login_required(...)` with `roles`, `require_all`, `check`, `api=True/False`, and `next_param` while keeping 100% backwards compatibility with existing callers.
+- **SSE clock example in demo app (`oxi/apps/demo.py`, `oxi/apps/static/index.html`)**: Added `/showtime` and `@app.sse('/ssetime')` (ported from TinA's SSE time demo) and linked it in the navigation bar under *Real-Time (WS & SSE)*.
+- **Documentation (`docs/forms_sessions.md`, `docs/api.md`)**: Documented password hashing, CSRF protection, session/JWT/Basic/APIKey/Composite auth backends, role checks, and full Sphinx autodoc API reference.
+
+---
+
 ## [1.10.2] - 2026-12-22 — Guard Empty Duplicate Form Params & `swiss_army_knife` `selected` Default
 
 ### Fixed
