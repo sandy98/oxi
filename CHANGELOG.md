@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.11.4] - 2026-12-22 — Demo Password Visibility Toggle & Form Spacing Polish
+
+### Changed
+- **Password reveal/hide toggle & spacing (`oxi/apps/static/css/index.css`, `oxi/apps/demo.py`, `oxi/apps/static/login.html`)**: Added an inline eye/eye-off toggle button on password fields in `/auth` and `login.html`, and improved spacing above the *Sign In (CSRF-Protected)* submit button.
+
+---
+
 ## [1.11.3] - 2026-12-22 — Mobile-First Demo App Redesign, Docs Menu & `/about` Page
 
 ### Added

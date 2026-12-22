@@ -703,11 +703,22 @@ async def auth_home():
         <form method="POST" action="/auth/login">
             <input type="hidden" name="csrf_token" value="{html.escape(csrf)}">
             <input type="hidden" name="next" value="{html.escape(next_url)}">
-            <label for="username">Username</label>
-            <input id="username" name="username" type="text" value="alice" required>
-            <label for="password">Password</label>
-            <input id="password" name="password" type="password" value="secret" required>
-            <button type="submit">Sign In (CSRF-Protected)</button>
+            <div class="oxi-field">
+                <label for="username">Username</label>
+                <input id="username" name="username" type="text" value="alice" required>
+            </div>
+            <div class="oxi-field">
+                <label for="password">Password</label>
+                <div class="oxi-pw-wrap">
+                    <input id="password" name="password" type="password" value="secret" required>
+                    <button type="button" class="oxi-pw-toggle" aria-label="Show password" title="Show/hide password" onclick="togglePassword('password', this)">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div class="oxi-actions" style="margin-top: 0.75rem;">
+                <button type="submit">Sign In (CSRF-Protected)</button>
+            </div>
         </form>
         <div class="nav">
             <a class="btn" href="/auth/dashboard">Dashboard (@login_required)</a>
@@ -726,6 +737,15 @@ async def auth_home():
         <pre id="jwt-out">Click a button to test Bearer JWT...</pre>
     </div>
     <script>
+        const EYE_OPEN = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+        const EYE_OFF = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+        function togglePassword(inputId, btn) {{
+            const inp = document.getElementById(inputId);
+            const show = inp.type === 'password';
+            inp.type = show ? 'text' : 'password';
+            btn.innerHTML = show ? EYE_OFF : EYE_OPEN;
+            btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        }}
         async function mintAndCall() {{
             const out = document.getElementById('jwt-out');
             const tokRes = await fetch('/auth/token', {{ method: 'POST' }});
