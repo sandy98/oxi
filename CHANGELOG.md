@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.11.3] - 2026-12-22 — Mobile-First Demo App Redesign, Docs Menu & `/about` Page
+
+### Added
+- **Docs menu & `/about` page (`oxi/apps/static/index.html`, `oxi/apps/demo.py`)**: Added a rightmost *Docs* dropdown linking to Read the Docs (`https://oxi.readthedocs.io`), GitHub `README.md`, and the new `@app.get("/about")` page showcasing Oxi's philosophy, live runtime snapshot (version, Python runtime, active backends, registered route counts), and Bicchiere → TinA → Oxi lineage.
+
+### Changed
+- **Mobile-first styling across the entire demo app (`oxi/apps/static/css/index.css`, `oxi/apps/static/*.html`, `oxi/apps/demo.py`)**: Unified `index.html`, `chatroom.html`, `echoroom.html`, `login.html`, `test_visitors.html`, and all dynamic `demo.py` pages (`/home`, `/test_error`, `/showtime`, `/auth*`, `/about`) with a shared mobile-first design system featuring 44px touch targets, fluid typography, responsive cards/grids, and zero horizontal overflow.
+
+---
+
 ## [1.11.2] - 2026-12-22 — Interactive Auth Showcase in `apps.demo`
 
 ### Added

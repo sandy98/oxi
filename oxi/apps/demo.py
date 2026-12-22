@@ -50,75 +50,74 @@ async def index():
     global visitors
     visitors += 1
     form = app.form
-    formstr = "<p style='font-size: 1.2rem; color: #888;'>Form data received:<br>"
-    for k in form.keys():
-        formstr += f"<b>{k}</b>: {form[k]}<br>"
-    formstr += "</p>"
-    link2nada = """
-    <p>&nbsp;</p>
-    <p style='font-size: 1.2rem;'>
-    <a href='/nada'>The meaning of <strong>Nothing...</strong></a>
-    <span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
-    <a href='/test_visitors'><strong>Stress Test</strong></a>
-    <span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
-    <a href='/auth'><strong>Auth, Roles, CSRF &amp; JWT Demo</strong></a>
-    </p>
-    <hr>
-    <p style='font-size: 1.2rem;'>
-    <a href='/echoroom.html'><strong>Echo Websocket App</strong></a>
-    <span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
-    <a href='/chatroom.html'><strong>Have some chat!</strong></a>
-    <span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
-    <a href='/showtime'><strong>Show Time (SSE)</strong></a>
-    </p>
-    <hr>
-    <p style='font-size: 1.2rem;'>
-    <a href='/img'><strong>Images</strong></a>
-    <span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
-    <a href='/videos'><strong>Videos</strong></a>
-    <span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
-    <a href='/muzik'><strong>Music</strong></a>
-    <span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
-    <a href='/docs'><strong>Documents</strong></a>
-    </p>
-    <hr>
-    <p style='font-size: 1.2rem;'>
-        <a href='/oxi_info.php'><strong>PHP Info</strong></a>
-        <span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
-        <a href='/login_test'><strong>Form Handling Test / CGI-PHP (POST)</strong></a>
-    </p>
-    """
-    return f"""
-    <!DOCTYPE html>
-    <html>
-    <head>
-        <meta charset="UTF-8">
-        <title>Hello, World!</title>
-        <style>
-            body {{
-                font-family: 'Arial', sans-serif;
-                font-size: 1.1rem;
-                background-color: #f0f0f0;
-                margin: 0;
-                padding: 1rem;
-            }}
-            a {{
-                text-decoration: none; 
-                font-weight: bold; 
-                color: green;
-            }}  
-        </style>
-    </head>
-    <body>    
-    <h1 style="text-align: center; margin-top: 1.5rem; color: steelblue; font-family: 'Arial', sans-serif;">
-        Hello from {app.name} / v.{app.version}!
-    </h1>
-    <p style="font-size: 2rem; font-weight: bold; color: #333;">You're visitor # {visitors}!</p>
-    {formstr}
-    {link2nada}
-    </body>
-    </html>
-    """
+    formstr = ""
+    if form:
+        items = "".join(
+            f"<li><code>{html.escape(str(k))}</code>: {html.escape(str(form[k]))}</li>"
+            for k in form.keys()
+        )
+        formstr = f"<div class='oxi-card'><h3>Form Data Received</h3><ul>{items}</ul></div>"
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{html.escape(app.name)}</title>
+    <link rel="stylesheet" href="/css/index.css">
+</head>
+<body>
+    <main class="oxi-container">
+        <div class="oxi-card" style="text-align: center;">
+            <img src="/img/oxi_1_rounded.jpg" alt="Oxi Logo" class="oxi-logo">
+            <h1>Hello from {html.escape(app.name)} / v.{html.escape(str(app.version))}!</h1>
+            <p style="font-size: 1.25rem; font-weight: 700; color: var(--oxi-text);">
+                You're visitor # {visitors}!
+            </p>
+            <div class="oxi-actions" style="justify-content: center;">
+                <a class="oxi-btn" href="/">Main Menu</a>
+                <a class="oxi-btn oxi-btn-accent" href="/about">About Oxi</a>
+            </div>
+        </div>
+        {formstr}
+        <div class="oxi-grid">
+            <div class="oxi-feature-card">
+                <h3>Demo Goodies</h3>
+                <div class="oxi-actions">
+                    <a class="oxi-btn" href="/auth">Auth Test</a>
+                    <a class="oxi-btn oxi-btn-accent" href="/test_visitors">Stress Test</a>
+                    <a class="oxi-btn oxi-btn-alt" href="/nada">Nothing...</a>
+                </div>
+            </div>
+            <div class="oxi-feature-card">
+                <h3>Real-Time</h3>
+                <div class="oxi-actions">
+                    <a class="oxi-btn" href="/chatroom.html">Chat (WS)</a>
+                    <a class="oxi-btn oxi-btn-accent" href="/echoroom.html">Echo (WS)</a>
+                    <a class="oxi-btn oxi-btn-alt" href="/showtime">Clock (SSE)</a>
+                </div>
+            </div>
+            <div class="oxi-feature-card">
+                <h3>Static &amp; Media</h3>
+                <div class="oxi-actions">
+                    <a class="oxi-btn oxi-btn-alt" href="/img">Images</a>
+                    <a class="oxi-btn oxi-btn-alt" href="/videos">Videos</a>
+                    <a class="oxi-btn oxi-btn-alt" href="/muzik">Music</a>
+                    <a class="oxi-btn oxi-btn-alt" href="/documents">Documents</a>
+                </div>
+            </div>
+            <div class="oxi-feature-card">
+                <h3>CGI, PHP &amp; Forms</h3>
+                <div class="oxi-actions">
+                    <a class="oxi-btn oxi-btn-accent" href="/oxi_info.php">PHP Info</a>
+                    <a class="oxi-btn" href="/login_test">Form &amp; Upload Test</a>
+                    <a class="oxi-btn oxi-btn-alt" href="/test_error">Error Test</a>
+                </div>
+            </div>
+        </div>
+    </main>
+    <footer class="oxi-footer">&copy; 2026 Domingo E. Savoretti &mdash; Oxi v.{html.escape(str(app.version))}</footer>
+</body>
+</html>"""
 
 tlock = threading.Lock()
 connections = []
@@ -391,44 +390,45 @@ async def ll():
 
 @app.get('/test_error')
 async def get_test_error():
-    frm_pre_template = """
-    <style>
-        body {
-            background: #f0f0f0;
-        }
-        div, input, select, option, button {
-            font-size: 1.5rem;
-        }
-    </style>
-    <div>
-    <form method="POST">
-        <p>
-            <label>Code &nbsp;</label>
-            <select name="code">
-"""
-    frm_post_template = """
-            </select>    
-        </p>
-        <p>
-            <label>Message &nbsp; </label>
-            <input type="text" name="err_msg" value="Something went veeery wrong!" style="width: 50rem;" />
-        </p>
-        <p>
-            <input type="reset" value="Reset" />
-            <input type="submit" value="Submit" />
-        <p>
-    </form>
-    </div>
-    <hr>
-    <div style="text-align: center;">
-        <button onclick="location.href='/';">Home</button>
-    </div>
-"""
-    options = ""
-    for entry in HTTPStatus:
-        options += f'<option value="{entry.value}">{entry.value} {entry.phrase}</option>' if entry.value > 399 else ""
-
-    return f"{frm_pre_template}{options}{frm_post_template}"
+    options = "".join(
+        f'<option value="{entry.value}">{entry.value} {entry.phrase}</option>'
+        for entry in HTTPStatus
+        if entry.value > 399
+    )
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Error Test — Oxi Demo</title>
+    <link rel="stylesheet" href="/css/index.css">
+</head>
+<body>
+    <main class="oxi-container oxi-container-narrow">
+        <div class="oxi-card">
+            <h1 style="text-align: center;">HTTP Error Test</h1>
+            <p style="color: var(--oxi-muted); text-align: center;">
+                Pick any HTTP 4xx/5xx status code and custom message to preview Oxi's unified error page.
+            </p>
+            <form method="POST">
+                <div class="oxi-field">
+                    <label for="err-code">Status Code</label>
+                    <select id="err-code" name="code">{options}</select>
+                </div>
+                <div class="oxi-field">
+                    <label for="err-msg">Message</label>
+                    <input id="err-msg" type="text" name="err_msg" value="Something went veeery wrong!">
+                </div>
+                <div class="oxi-actions">
+                    <input type="submit" value="Trigger Error">
+                    <input type="reset" value="Reset">
+                    <a class="oxi-btn oxi-btn-alt" href="/">Home</a>
+                </div>
+            </form>
+        </div>
+    </main>
+</body>
+</html>"""
 
 @app.post('/test_error')
 async def post_test_error():
@@ -452,49 +452,37 @@ async def show_time():
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Oxi SSE Time Example</title>
+    <link rel="stylesheet" href="/css/index.css">
     <style>
-        body {
-            font-family: sans-serif;
-            margin: 0;
-            padding: 2rem 1rem;
-            background: #f5f5f5;
-        }
         .clock {
-            padding: 1em 1.5em;
-            border-radius: 8px;
-            color: white;
-            background: #6f6f6f;
-            margin: 1.5rem;
-            margin-bottom: 0.5rem;
+            padding: 1.15rem 1.25rem;
+            border-radius: 10px;
+            color: #fff;
+            background: #546e7a;
+            margin: 0 0 1rem;
             text-align: center;
-            min-width: 33%;
+            font-variant-numeric: tabular-nums;
+            font-size: clamp(1.3rem, 5vw, 1.9rem);
         }
-        .centered {
-            display: flex;
-            flex-direction: row;
-            justify-content: center;
-        }
-        .home-wrap {
-            text-align: center;
-            margin-top: 2.5rem;
-        }
-        .home-wrap button {
-            padding: 0.5rem 1.25rem;
-            font-size: 1rem;
-            cursor: pointer;
+        .clock-server {
+            background: var(--oxi-primary);
         }
     </style>
 </head>
 <body>
-    <div class="centered">
-        <h1 id="clock" class="clock">Server time: --:--:--</h1>
-    </div>
-    <div class="centered">
-        <h1 id="lclock" class="clock">Browser time: --:--:--</h1>
-    </div>
-    <div class="home-wrap">
-        <button onclick="location.href='/';">Home</button>
-    </div>
+    <main class="oxi-container oxi-container-narrow">
+        <div class="oxi-card">
+            <h1 style="text-align: center;">Server-Sent Events Clock</h1>
+            <p style="color: var(--oxi-muted); text-align: center;">
+                Live 1-second ticks pushed over <code>GET /ssetime</code> via <code>EventSource</code>.
+            </p>
+            <div id="clock" class="clock clock-server">Server time: --:--:--</div>
+            <div id="lclock" class="clock">Browser time: --:--:--</div>
+            <div class="oxi-actions" style="justify-content: center;">
+                <a class="oxi-btn oxi-btn-alt" href="/">Home</a>
+            </div>
+        </div>
+    </main>
     <script>
         const pad = (str, len) => {
             str = str.toString();
@@ -522,6 +510,93 @@ async def show_time():
 </body>
 </html>
 """
+
+
+@app.get("/about")
+async def about_oxi():
+    py_ver = sys.version.split()[0]
+    http_count = len(app.routes)
+    ws_count = len(app.ws_routes)
+    sse_count = len(app.sse_routes)
+    sess_name = getattr(app.session_backend, "name", "sqlite")
+    tpl_name = getattr(app.template_backend, "name", "tina")
+    auth_name = getattr(app.auth_backend, "name", "session")
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>About Oxi v.{html.escape(str(app.version))}</title>
+    <link rel="stylesheet" href="/css/index.css">
+</head>
+<body>
+    <main class="oxi-container">
+        <section class="oxi-hero">
+            <img src="/img/oxi_1_rounded.jpg" alt="Oxi Logo" class="oxi-logo">
+            <h1>About Oxi</h1>
+            <span class="oxi-badge">Version {html.escape(str(app.version))} &bull; Python {html.escape(py_ver)}</span>
+        </section>
+
+        <div class="oxi-card">
+            <h2>Batteries Included, Zero Lock-In</h2>
+            <p>
+                <strong>Oxi</strong> combines a polyglot ASGI/WSGI server (<code>OxiServer</code> — available as a
+                high-throughput <strong>C++</strong> engine, a <strong>Julia</strong> engine, and a pure
+                <strong>Python</strong> engine) with a modern, lightweight ASGI framework (<code>OxiApp</code>).
+            </p>
+            <p>
+                Every core capability ships ready to use with zero external dependencies — native RFC 6455 WebSockets,
+                Server-Sent Events, SQLite WAL sessions, FIFO flash queues, multipart/JSON form &amp; file uploads,
+                <code>TemplateLight</code> templating, salted <code>scrypt</code> auth &amp; HS256 JWT, static serving,
+                and CGI/PHP — while remaining completely pluggable (<code>jinja2</code>, <code>mako</code>,
+                <code>redis</code>, <code>wsproto</code>, <code>websockets</code>, or your own custom backends) and
+                interoperable with any ASGI or WSGI app.
+            </p>
+        </div>
+
+        <div class="oxi-card">
+            <h2>Live Runtime Snapshot</h2>
+            <div class="oxi-specs">
+                <div class="oxi-spec-item">
+                    <span class="oxi-spec-label">Oxi Version</span>
+                    <span class="oxi-spec-value">{html.escape(str(app.version))}</span>
+                </div>
+                <div class="oxi-spec-item">
+                    <span class="oxi-spec-label">Python Runtime</span>
+                    <span class="oxi-spec-value">{html.escape(py_ver)}</span>
+                </div>
+                <div class="oxi-spec-item">
+                    <span class="oxi-spec-label">Active Backends</span>
+                    <span class="oxi-spec-value">session={html.escape(sess_name)}, template={html.escape(tpl_name)}, auth={html.escape(auth_name)}</span>
+                </div>
+                <div class="oxi-spec-item">
+                    <span class="oxi-spec-label">Registered Routes</span>
+                    <span class="oxi-spec-value">{http_count} HTTP &bull; {ws_count} WebSocket &bull; {sse_count} SSE</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="oxi-card">
+            <h2>Lineage &amp; Tribute</h2>
+            <p>
+                Oxi builds on the lessons of its predecessors — <strong>Bicchiere</strong> (2022, single-file WSGI +
+                WebSockets) and <strong>TinA</strong> (ASGI + SSE + TemplateLight) — distilled into a fast,
+                standards-compliant stack. It is dedicated in loving memory to <strong>Oxi</strong>, a faithful
+                companion whose name lives on in every request this server handles.
+            </p>
+            <div class="oxi-actions">
+                <a class="oxi-btn" href="https://oxi.readthedocs.io" target="_blank" rel="noopener">Read the Docs</a>
+                <a class="oxi-btn oxi-btn-accent" href="https://github.com/sandy98/oxi" target="_blank" rel="noopener">GitHub Repo</a>
+                <a class="oxi-btn oxi-btn-accent" href="https://pypi.org/project/oxi/" target="_blank" rel="noopener">PyPI Package</a>
+                <a class="oxi-btn oxi-btn-alt" href="/">Home</a>
+            </div>
+        </div>
+    </main>
+    <footer class="oxi-footer">
+        &copy; 2026 Domingo E. Savoretti &mdash; Oxi v.{html.escape(str(app.version))}
+    </footer>
+</body>
+</html>"""
 
 # ---------------------------------------------------------------------------
 # Auth Demo: Session Auth + scrypt passwords + CSRF + Roles + HS256 Bearer JWT
@@ -574,22 +649,29 @@ def _auth_page(title: str, body_html: str) -> str:
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{html.escape(title)} — Oxi Auth Demo</title>
+    <link rel="stylesheet" href="/css/index.css">
     <style>
-        body {{ font-family: system-ui, sans-serif; background: #f4f6f8; color: #222; margin: 0; padding: 2rem 1rem; }}
-        .card {{ max-width: 640px; margin: 0 auto 1.25rem; background: #fff; padding: 1.6rem 2rem; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }}
-        h1, h2 {{ margin-top: 0; color: #00695c; }}
-        label {{ display: block; margin-top: 0.75rem; font-weight: 600; }}
-        input[type=text], input[type=password] {{ width: 100%; box-sizing: border-box; padding: 0.55rem; margin-top: 0.25rem; border: 1px solid #ccc; border-radius: 5px; font-size: 1rem; }}
-        button, .btn {{ display: inline-block; margin-top: 1rem; padding: 0.55rem 1.1rem; border: none; border-radius: 5px; background: teal; color: #fff; font-size: 0.95rem; text-decoration: none; cursor: pointer; }}
+        .card {{ background: var(--oxi-card); border: 1px solid var(--oxi-border); border-radius: var(--oxi-radius); box-shadow: var(--oxi-shadow); padding: 1.25rem; margin-bottom: 1rem; }}
+        .nav {{ display: flex; flex-direction: column; gap: 0.6rem; margin-top: 1rem; }}
+        .nav > * {{ width: 100%; }}
+        .btn {{ display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.55rem 1.05rem; border-radius: 6px; background: var(--oxi-primary); color: #fff; font-weight: 600; text-decoration: none; }}
+        .btn:hover {{ background: var(--oxi-primary-dark); text-decoration: none; }}
         .btn-alt {{ background: #546e7a; }}
-        .btn-danger {{ background: #c62828; }}
-        .nav {{ display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }}
-        code {{ background: #eef2f5; padding: 0.15rem 0.4rem; border-radius: 4px; }}
-        pre {{ background: #263238; color: #eceff1; padding: 0.9rem; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }}
+        .btn-alt:hover {{ background: #3e525c; }}
+        .btn-danger {{ background: var(--oxi-danger); }}
+        .btn-danger:hover {{ background: #a31f1f; }}
+        label {{ display: block; margin-top: 0.75rem; font-weight: 600; }}
+        @media (min-width: 640px) {{
+            .card {{ padding: 1.6rem 2rem; }}
+            .nav {{ flex-direction: row; flex-wrap: wrap; }}
+            .nav > * {{ width: auto; }}
+        }}
     </style>
 </head>
 <body>
-    {body_html}
+    <main class="oxi-container oxi-container-narrow">
+        {body_html}
+    </main>
 </body>
 </html>"""
 

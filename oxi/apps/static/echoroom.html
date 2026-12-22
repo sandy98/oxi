@@ -1,84 +1,89 @@
 <!DOCTYPE html>
-<html>
-    <head>
-        <title>Oxi Chat</title>
-        <style>
-            body {
-                font-family: Arial, Helvetica, sans-serif;
-                font-size: 1.5rem;
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Oxi WebSocket Echo Server</title>
+    <link rel="stylesheet" href="/css/index.css">
+    <style>
+        #messages {
+            list-style: disc;
+            padding-left: 1.25rem;
+            margin: 0 0 1rem;
+            min-height: 180px;
+            max-height: 48vh;
+            overflow-y: auto;
+            background: #f8fafc;
+            border: 1px solid var(--oxi-border);
+            border-radius: 8px;
+            padding: 0.75rem 1.25rem 0.75rem 2rem;
+            font-family: monospace;
+            font-size: 0.92rem;
+            color: var(--oxi-text);
+        }
+        #messages li {
+            margin-bottom: 0.45rem;
+            word-break: break-word;
+        }
+        .echo-form {
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+        }
+        @media (min-width: 640px) {
+            .echo-form {
+                flex-direction: row;
             }
-            input[type="text"] {
-                font-family: monospace;
-                font-size: 1.5rem;
+            .echo-form input[type="text"] {
+                flex: 1;
+                min-width: 0;
             }
-            ul {
-                font-weight: bold;
-                color: steelblue;
-                list-style:disc;
+        }
+    </style>
+</head>
+<body>
+    <main class="oxi-container oxi-container-narrow">
+        <div class="oxi-card">
+            <h1 style="text-align: center;">Oxi WebSocket Echo Server</h1>
+            <ul id="messages"></ul>
+            <form class="echo-form" action="" onsubmit="sendMessage(event)">
+                <input type="text" id="messageText" autocomplete="off" placeholder="Type a message to echo...">
+                <button type="submit" class="oxi-btn oxi-btn-accent">Send</button>
+            </form>
+            <div class="oxi-actions" style="justify-content: center;">
+                <a class="oxi-btn oxi-btn-alt" href="/">Home</a>
+            </div>
+        </div>
+    </main>
+    <script>
+        var ws = new WebSocket(location.origin.replace('http', 'ws') + '/echo');
+        ws.onopen = () => ws.send("Hello, I'm the new WS client!");
+        ws.onmessage = function(event) {
+            try {
+                if (!event.data.length) return;
+                var messages = document.getElementById('messages');
+                var message = document.createElement('li');
+                message.innerHTML = event.data.replace(/\'(.+)\'/, '<span style="color: #c62828; font-weight: bold;">$1</span>');
+                messages.appendChild(message);
+                messages.scrollTop = messages.scrollHeight;
+            } catch(e) {
+                console.error(e);
             }
-            ul li {
-                margin-bottom: 0.5rem;
-            }
-            
-            button {
-                background: steelblue;
-                color: white;
-                font-size: 1.5rem;
-            }
-            button:hover {
-                background: rgb(172, 117, 172);
-                box-shadow: inset;
-            }
-            button:active {
-                background: purple;
-            }
-        </style>
-    </head>
-    <body>
-        <h1 style="text-align: center; color: steelblue;">Oxi WebSocket Echo Server</h1>
-        <hr>
-        <ul id='messages' style="font-size: 1rem; font-weight: normal; font-family: monospace; color: black;">
-        </ul>
-        <form action="" onsubmit="sendMessage(event)">
-            <input type="text" id="messageText" autocomplete="off" style="width: 50em; height: 2rem; min-height: 2rem;"/>
-            <button>Send</button>
-        </form>
-        <hr>
-        <p style="text-align: center;"><button onclick="location.href = '/';">Home</button></p>
-        <script>
-            // var ws = new WebSocket("ws://localhost:8410/ws_echo");
-            var ws = new WebSocket(location.origin.replace('http', 'ws') + '/echo');
-            ws.onopen = () => ws.send("Hello, I'm the new WS client!");
-            ws.onmessage = function(event) {
-                try {
-                    if (!event.data.length) return;
-                    var messages = document.getElementById('messages');
-                    var message = document.createElement('li');
-                    message.innerHTML = event.data.replace(/\'(.+)\'/, '<span style="color: red; font-weight: bold;">$1</span>')
-                    //var content = document.createTextNode(event.data);
-                    //message.appendChild(content);
-                    messages.appendChild(message);
-                    document.body.scrollHeight = document.body.scrollTop;
-                } catch(e) {
-                    console.error(e);
+        };
+        function sendMessage(event) {
+            try {
+                event.preventDefault();
+                var input = document.getElementById("messageText");
+                if (input.value.length) {
+                    const d = new Date();
+                    const ftime = `${d.getHours()}:${d.getMinutes()}:${d.getSeconds()}`;
+                    ws.send(`Sent at [${ftime}] - <strong style="color: green;">${input.value}</strong>`);
+                    input.value = '';
                 }
-            };
-            function sendMessage(event) {
-                try {
-                    event.preventDefault();
-                    var input = document.getElementById("messageText");
-                    if (input.value.length) {
-                        console.log(`Sending ${input.value}\n`)
-                        const d = new Date()
-                        const ftime = `${d.getHours()}:${d.getMinutes()}:${d.getSeconds()}`;
-                        ws.send(`Sent at [${ftime}] - <strong style="color: green; font-size: 1.2rem;">${input.value}</strong>`);
-                        input.value = '';
-                    }
-                } catch(e) {
-                    console.error(e);
-                }
+            } catch(e) {
+                console.error(e);
             }
-        </script>
-    </body>
+        }
+    </script>
+</body>
 </html>
-

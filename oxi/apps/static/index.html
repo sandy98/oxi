@@ -3,12 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="A minimal HTML5 document">
+    <meta name="description" content="OxiServer & OxiApp — Polyglot ASGI/WSGI Web Server and Framework">
     <title>OxiServer Demo App</title>
-    <link rel="stylesheet" href="css/index.css"> <!-- Optional: Link to your CSS -->
+    <link rel="stylesheet" href="/css/index.css">
     <script src="https://unpkg.com/@esavoretti/flexmenu" type="module"></script>
-    <script src="js/index.js" type="module"></script> 
-    <!-- Optional: Link to your JavaScript -->
+    <script src="/js/index.js" type="module"></script>
 </head>
 <body>
     <nav>
@@ -106,31 +105,63 @@
                     Print Env (Python)
                 </menu-item>
             </menu-list>
-            <!--
-            <menu-list menu-title="Documentation">
-                <menu-item href="#getting-started">Getting Started</menu-item>
+            <menu-list menu-title="Docs">
+                <menu-item href="https://oxi.readthedocs.io" use-default-handler>
+                    Docs
+                </menu-item>
+                <menu-item href="https://github.com/sandy98/oxi/blob/main/README.md" use-default-handler>
+                    Readme
+                </menu-item>
                 <menu-separator></menu-separator>
-                <menu-item href="#color-label">Color Label</menu-item>
-                <menu-item href="#menu-item">Menu Item</menu-item>
-                <menu-item href="#menu-list">Menu List</menu-item>
-                <menu-item href="#main-menu">Main Menu</menu-item>
-                <menu-item href="#hamburger-button">Hamburger Button</menu-item>
+                <menu-item href="/about" use-default-handler>
+                    About
+                </menu-item>
             </menu-list>
-            <menu-item href="#configuration">Configuration</menu-item>
-            <menu-item href="#about">About</menu-item>
-            -->
-        </flex-menu>        
+        </flex-menu>
     </nav>
-    <header>
-        <h1>Welcome to OxiServer</h1>
-    </header>
-    <main>
-        <h2 style="color: green; text-align: left;">
-            This is <span style="color: steelblue; font-weight: bold;">Oxi</span>, full stack web server!
-        </h2>
+
+    <main class="oxi-container">
+        <section class="oxi-hero">
+            <img src="/img/oxi_1_rounded.jpg" alt="Oxi Logo" class="oxi-logo">
+            <h1>Welcome to OxiServer</h1>
+            <p style="color: var(--oxi-muted); max-width: 600px; margin: 0 auto 0.75rem;">
+                This is <strong style="color: var(--oxi-accent);">Oxi</strong> — a polyglot ASGI/WSGI web engine &amp; batteries-included Python framework with zero lock-in.
+            </p>
+            <span class="oxi-badge">C++ &bull; Julia &bull; Python</span>
+        </section>
+
+        <section class="oxi-grid oxi-grid-3">
+            <article class="oxi-feature-card">
+                <h3>Real-Time (WS &amp; SSE)</h3>
+                <p>Native RFC 6455 WebSockets with binary/large-frame support and Server-Sent Events streaming.</p>
+                <div class="oxi-actions">
+                    <a class="oxi-btn" href="/chatroom.html">Chatroom</a>
+                    <a class="oxi-btn oxi-btn-accent" href="/showtime">SSE Clock</a>
+                </div>
+            </article>
+
+            <article class="oxi-feature-card">
+                <h3>Auth, Sessions &amp; CSRF</h3>
+                <p>Pluggable sessions, FIFO flash queues, salted scrypt passwords, roles, CSRF, and HS256 JWT.</p>
+                <div class="oxi-actions">
+                    <a class="oxi-btn" href="/auth">Auth Test</a>
+                    <a class="oxi-btn oxi-btn-alt" href="/home">Visitor Counter</a>
+                </div>
+            </article>
+
+            <article class="oxi-feature-card">
+                <h3>Polyglot &amp; Interop</h3>
+                <p>Mount Flask, FastAPI, ASGI, WSGI, static files, and CGI/PHP scripts side by side.</p>
+                <div class="oxi-actions">
+                    <a class="oxi-btn" href="/about">About Oxi</a>
+                    <a class="oxi-btn oxi-btn-accent" href="https://oxi.readthedocs.io" target="_blank" rel="noopener">Docs</a>
+                </div>
+            </article>
+        </section>
     </main>
-    <footer>
-        <p>&copy; 2026 Domingo E. Savoretti</p>
+
+    <footer class="oxi-footer">
+        &copy; 2026 Domingo E. Savoretti &mdash; OxiServer &amp; OxiApp
     </footer>
 </body>
 </html>
