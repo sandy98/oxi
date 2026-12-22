@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.11.2] - 2026-12-22 — Interactive Auth Showcase in `apps.demo`
+
+### Added
+- **Interactive Auth demo (`oxi/apps/demo.py`, `oxi/apps/static/index.html`)**: Added `/auth`, `/auth/login`, `/auth/dashboard`, `/auth/admin`, `/auth/logout`, `/auth/token`, and `/auth/api/me` demonstrating salted `scrypt` passwords (`alice` admin / `bob` viewer), `@app.csrf_protect`, session rotation via `await app.login()`, `@app.login_required(..., next_param="next")`, `@app.roles_required("admin")`, FIFO flash banners, and live HS256 Bearer JWT testing, linked as *Auth Test* in the demo menu.
+
+---
+
 ## [1.11.1] - 2026-12-22 — `AuthBackend.has_roles` Type Annotation Fix
 
 ### Fixed

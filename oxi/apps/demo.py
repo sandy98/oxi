@@ -3,7 +3,7 @@
 
 # pyright: reportMissingImports=false
 
-import asyncio, sys, os, threading, multiprocessing, random
+import asyncio, html, json, sys, os, threading, multiprocessing, random, secrets
 from datetime import datetime
 from mimetypes import types_map
 from pathlib import Path
@@ -24,6 +24,10 @@ sys.path.insert(0, str(grandparentpath))
 from tina.websocket import WebSocket, CONNECTED
 from utils import encode_image, to_bytes, bytes_to_human_readable
 from oxiapp import OxiApp
+try:
+    from oxi.auth_backends import hash_password, verify_password, create_jwt, verify_jwt
+except ImportError:
+    from auth_backends import hash_password, verify_password, create_jwt, verify_jwt
 from static import static_app # type: ignore
 from server import run
 from apps.simple_wsgi import application as wsgi_app
@@ -56,6 +60,8 @@ async def index():
     <a href='/nada'>The meaning of <strong>Nothing...</strong></a>
     <span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
     <a href='/test_visitors'><strong>Stress Test</strong></a>
+    <span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
+    <a href='/auth'><strong>Auth, Roles, CSRF &amp; JWT Demo</strong></a>
     </p>
     <hr>
     <p style='font-size: 1.2rem;'>
@@ -516,6 +522,266 @@ async def show_time():
 </body>
 </html>
 """
+
+# ---------------------------------------------------------------------------
+# Auth Demo: Session Auth + scrypt passwords + CSRF + Roles + HS256 Bearer JWT
+# ---------------------------------------------------------------------------
+
+DEMO_AUTH_USERS = {
+    "alice": {
+        "username": "alice",
+        "fullname": "Alice Admin",
+        "email": "alice@oxi.local",
+        "role": "admin",
+        "password_hash": hash_password("secret"),
+    },
+    "bob": {
+        "username": "bob",
+        "fullname": "Bob Viewer",
+        "email": "bob@oxi.local",
+        "role": "viewer",
+        "password_hash": hash_password("secret"),
+    },
+}
+DEMO_JWT_SECRET = os.environ.get("OXI_AUTH_SECRET") or secrets.token_hex(32)
+
+
+async def _render_auth_flashes() -> str:
+    flashes = await app.get_flashes()
+    if not flashes:
+        return ""
+    palette = {
+        "success": ("#e8f5e9", "#2e7d32"),
+        "info": ("#e3f2fd", "#1565c0"),
+        "warning": ("#fff8e1", "#e65100"),
+        "error": ("#ffebee", "#c62828"),
+    }
+    parts = []
+    for f in flashes:
+        bg, fg = palette.get(str(f.level), ("#eeeeee", "#333333"))
+        parts.append(
+            f'<div style="padding:0.7rem 1rem;margin-bottom:0.8rem;border-radius:6px;'
+            f'background:{bg};color:{fg};border-left:4px solid {fg};font-weight:bold;">'
+            f'[{html.escape(str(f.level).upper())}] {html.escape(str(f.msg))}</div>'
+        )
+    return "".join(parts)
+
+
+def _auth_page(title: str, body_html: str) -> str:
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{html.escape(title)} — Oxi Auth Demo</title>
+    <style>
+        body {{ font-family: system-ui, sans-serif; background: #f4f6f8; color: #222; margin: 0; padding: 2rem 1rem; }}
+        .card {{ max-width: 640px; margin: 0 auto 1.25rem; background: #fff; padding: 1.6rem 2rem; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }}
+        h1, h2 {{ margin-top: 0; color: #00695c; }}
+        label {{ display: block; margin-top: 0.75rem; font-weight: 600; }}
+        input[type=text], input[type=password] {{ width: 100%; box-sizing: border-box; padding: 0.55rem; margin-top: 0.25rem; border: 1px solid #ccc; border-radius: 5px; font-size: 1rem; }}
+        button, .btn {{ display: inline-block; margin-top: 1rem; padding: 0.55rem 1.1rem; border: none; border-radius: 5px; background: teal; color: #fff; font-size: 0.95rem; text-decoration: none; cursor: pointer; }}
+        .btn-alt {{ background: #546e7a; }}
+        .btn-danger {{ background: #c62828; }}
+        .nav {{ display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }}
+        code {{ background: #eef2f5; padding: 0.15rem 0.4rem; border-radius: 4px; }}
+        pre {{ background: #263238; color: #eceff1; padding: 0.9rem; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }}
+    </style>
+</head>
+<body>
+    {body_html}
+</body>
+</html>"""
+
+
+@app.get("/auth")
+async def auth_home():
+    user = await app.current_user()
+    flashes_html = await _render_auth_flashes()
+    next_url = str(app.form.get("next", "") or "")
+    if not (next_url.startswith("/") and not next_url.startswith("//")):
+        next_url = ""
+    csrf = app.session.get("csrf_token", "")
+    status_html = (
+        f"<p>Signed in as <strong>{html.escape(user['fullname'])}</strong> "
+        f"(<code>{html.escape(user['username'])}</code>, role: <code>{html.escape(user['role'])}</code>)</p>"
+        if user
+        else "<p>Not signed in yet.</p>"
+    )
+    body = f"""
+    <div class="card">
+        <h1>Oxi Auth Demo</h1>
+        {flashes_html}
+        {status_html}
+        <p style="font-size:0.92rem;color:#555;">
+            Demo accounts (salted <code>scrypt</code> hashes):<br>
+            &bull; <code>alice</code> / <code>secret</code> (role: <code>admin</code>)<br>
+            &bull; <code>bob</code> / <code>secret</code> (role: <code>viewer</code>)
+        </p>
+        <form method="POST" action="/auth/login">
+            <input type="hidden" name="csrf_token" value="{html.escape(csrf)}">
+            <input type="hidden" name="next" value="{html.escape(next_url)}">
+            <label for="username">Username</label>
+            <input id="username" name="username" type="text" value="alice" required>
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" value="secret" required>
+            <button type="submit">Sign In (CSRF-Protected)</button>
+        </form>
+        <div class="nav">
+            <a class="btn" href="/auth/dashboard">Dashboard (@login_required)</a>
+            <a class="btn btn-alt" href="/auth/admin">Admin (@roles_required)</a>
+            <a class="btn btn-danger" href="/auth/logout">Logout</a>
+            <a class="btn btn-alt" href="/">Home</a>
+        </div>
+    </div>
+    <div class="card">
+        <h2>Bearer JWT API Test (HS256)</h2>
+        <p style="font-size:0.92rem;color:#555;">
+            Sign in above, then mint an HS256 token via <code>POST /auth/token</code> and call <code>GET /auth/api/me</code>.
+        </p>
+        <button type="button" onclick="mintAndCall()">Mint JWT &amp; Call /auth/api/me</button>
+        <button type="button" class="btn-alt" onclick="callWithoutToken()">Call /auth/api/me (No Token → 401)</button>
+        <pre id="jwt-out">Click a button to test Bearer JWT...</pre>
+    </div>
+    <script>
+        async function mintAndCall() {{
+            const out = document.getElementById('jwt-out');
+            const tokRes = await fetch('/auth/token', {{ method: 'POST' }});
+            const tokData = await tokRes.json();
+            if (!tokRes.ok) {{
+                out.textContent = 'POST /auth/token -> ' + tokRes.status + '\\n' + JSON.stringify(tokData, null, 2);
+                return;
+            }}
+            const meRes = await fetch('/auth/api/me', {{
+                headers: {{ 'Authorization': 'Bearer ' + tokData.access_token }}
+            }});
+            const meData = await meRes.json();
+            out.textContent = 'Token: ' + tokData.access_token.slice(0, 48) + '...\\n\\n'
+                + 'GET /auth/api/me -> ' + meRes.status + '\\n'
+                + JSON.stringify(meData, null, 2);
+        }}
+        async function callWithoutToken() {{
+            const out = document.getElementById('jwt-out');
+            const res = await fetch('/auth/api/me');
+            out.textContent = 'GET /auth/api/me (no token) -> ' + res.status + '\\n'
+                + JSON.stringify(await res.json(), null, 2);
+        }}
+    </script>
+    """
+    return _auth_page("Sign In", body)
+
+
+@app.post("/auth/login")
+@app.csrf_protect(redirect_to="/auth", failure_msg="Invalid or missing CSRF token.")
+async def auth_login():
+    username = str(app.form.get("username", "")).strip()
+    password = str(app.form.get("password", ""))
+    next_url = str(app.form.get("next", "") or "")
+    if not (next_url.startswith("/") and not next_url.startswith("//")):
+        next_url = "/auth/dashboard"
+
+    record = DEMO_AUTH_USERS.get(username)
+    if record and verify_password(password, record["password_hash"]):
+        await app.login({
+            "username": record["username"],
+            "fullname": record["fullname"],
+            "email": record["email"],
+            "role": record["role"],
+        })
+        await app.flash(f"Welcome back, {record['fullname']}! Session ID rotated.", "success")
+        await app.redirect(next_url)
+        return b""
+
+    await app.flash("Invalid username or password.", "error")
+    await app.redirect("/auth")
+    return b""
+
+
+@app.get("/auth/dashboard")
+@app.login_required(redirect_to="/auth", failure_msg="Please sign in to view the dashboard.", next_param="next")
+async def auth_dashboard():
+    user = await app.current_user()
+    flashes_html = await _render_auth_flashes()
+    body = f"""
+    <div class="card">
+        <h1>Dashboard</h1>
+        {flashes_html}
+        <p><strong>User:</strong> {html.escape(user['fullname'])} (<code>{html.escape(user['username'])}</code>)</p>
+        <p><strong>Email:</strong> {html.escape(user['email'])}</p>
+        <p><strong>Role:</strong> <code>{html.escape(user['role'])}</code></p>
+        <p><strong>Active Session ID:</strong> <code>{html.escape(str(app.session_id)[:20])}...</code></p>
+        <div class="nav">
+            <a class="btn" href="/auth/admin">Admin Panel (@roles_required)</a>
+            <a class="btn btn-alt" href="/auth">Back to Auth Demo</a>
+            <a class="btn btn-danger" href="/auth/logout">Logout</a>
+            <a class="btn btn-alt" href="/">Home</a>
+        </div>
+    </div>
+    """
+    return _auth_page("Dashboard", body)
+
+
+@app.get("/auth/admin")
+@app.roles_required(
+    "admin",
+    redirect_to="/auth/dashboard",
+    failure_msg="Please sign in first.",
+    forbidden_msg="Admins only! Try signing in as 'alice' (role: admin).",
+)
+async def auth_admin():
+    user = await app.current_user()
+    flashes_html = await _render_auth_flashes()
+    body = f"""
+    <div class="card">
+        <h1>Admin Panel</h1>
+        {flashes_html}
+        <p>Access granted to <strong>{html.escape(user['fullname'])}</strong> (role: <code>{html.escape(user['role'])}</code>).</p>
+        <div class="nav">
+            <a class="btn" href="/auth/dashboard">Dashboard</a>
+            <a class="btn btn-alt" href="/auth">Auth Demo</a>
+            <a class="btn btn-danger" href="/auth/logout">Logout</a>
+        </div>
+    </div>
+    """
+    return _auth_page("Admin Panel", body)
+
+
+@app.get("/auth/logout")
+async def auth_logout():
+    await app.logout()
+    await app.flash("You have been signed out.", "info")
+    await app.redirect("/auth")
+    return b""
+
+
+@app.post("/auth/token", content_type="application/json")
+async def auth_issue_token():
+    user = await app.current_user()
+    if not user:
+        await app._on_unauthorized(api=True, failure_msg="Sign in at /auth first to mint a demo JWT.")
+        return b""
+    token = create_jwt(
+        {"sub": user["username"], "fullname": user["fullname"], "role": user["role"]},
+        DEMO_JWT_SECRET,
+        expires_in=300,
+    )
+    return json.dumps({"access_token": token, "token_type": "Bearer", "expires_in": 300})
+
+
+@app.get("/auth/api/me", content_type="application/json")
+async def auth_api_me():
+    auth_hdr = ""
+    for k, v in (app.scope or {}).get("headers", []):
+        if bytes(k).lower() == b"authorization":
+            auth_hdr = bytes(v).decode("latin-1")
+            break
+    token = auth_hdr[7:].strip() if auth_hdr.lower().startswith("bearer ") else ""
+    claims = verify_jwt(token, DEMO_JWT_SECRET) if token else None
+    if not claims:
+        await app._on_unauthorized(api=True, failure_msg="Missing or invalid Bearer JWT.")
+        return b""
+    return json.dumps({"authenticated": True, "claims": claims})
+
 
 app.mount(wsgi_app, mounted_path="/wsgi")
 app.mount(flask_app, mounted_path="/flask")
