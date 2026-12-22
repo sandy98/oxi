@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.11.1] - 2026-12-22 — `AuthBackend.has_roles` Type Annotation Fix
+
+### Fixed
+- **Accept `Iterable[str]` in `AuthBackend.has_roles` (`oxi/auth_backends.py`)**: Widened the `roles` parameter annotation from `Sequence[str]` to `Iterable[str]` so `set[str]` role collections type-check cleanly in Pylance/Pyright.
+
+---
+
 ## [1.11.0] - 2026-12-22 — Pluggable Auth Backends, Password Hashing, HS256 JWT, CSRF & SSE Clock Demo
 
 ### Added

@@ -29,7 +29,7 @@ import logging
 import os
 import secrets
 import time
-from typing import Any, Callable, Sequence
+from typing import Any, Callable, Iterable, Sequence
 from urllib.parse import quote, urlencode
 
 logger = logging.getLogger("oxi.auth")
@@ -364,7 +364,7 @@ class AuthBackend:
     def has_roles(
         self,
         user: Any,
-        roles: Sequence[str],
+        roles: Iterable[str],
         *,
         require_all: bool = False,
     ) -> bool:
