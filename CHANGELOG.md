@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.10.2] - 2026-12-22 — Guard Empty Duplicate Form Params & `swiss_army_knife` `selected` Default
+
+### Fixed
+- **Guard empty duplicate params in `form_list` (`oxi/tina/tinaserver.py`)**: Prevented an empty duplicate value (`""`) in query strings or `application/x-www-form-urlencoded` bodies from overwriting an earlier non-empty value for the same key (e.g., `?selected=5&selected=`), while preserving explicit single blank parameters such as `?search=`.
+- **Safe `selected` default in `swiss_army_knife` (`oxi/tina/template.py`)**: Defaulted `options.selected` to `0` whenever it is `None`, `""`, or whitespace-only before formatting `{% if record['{idColumn}'] == {selected} %}`.
+
+---
+
 ## [1.10.1] - 2026-12-21 — Request-Scoped `app.files` for Multipart Uploads
 
 ### Added

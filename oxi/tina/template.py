@@ -952,6 +952,8 @@ def swiss_army_knife(records, **kwargs):
         'size': None
     })
     options.update(kwargs)
+    if options.selected is None or (isinstance(options.selected, str) and not options.selected.strip()):
+        options.selected = 0
     if not len(records):
         return f"""
         <p class='{options.parentClass}'>{options.emptyMsg}</p>

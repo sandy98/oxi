@@ -647,15 +647,23 @@ class TinaHandler():
         else:
             query_string = b''
 
+        def _qsl_to_dict(raw) -> dict:
+            parsed: dict = {}
+            for k, v in parse_qsl(raw, keep_blank_values=True):
+                if v == "" and k in parsed and parsed[k] != "":
+                    continue
+                parsed[k] = v
+            return parsed
+
         query_dict = {}
         response = []
         if query_string and len(query_string):
             try:
                 # print(f"Parsing query string: {query_string.decode('latin-1')}")
-                query_dict = dict(parse_qsl(query_string.decode('latin-1'), keep_blank_values=True))
+                query_dict = _qsl_to_dict(query_string.decode('latin-1'))
             except:
                 # print(f"Parsing query string: {query_string}")
-                query_dict = dict(parse_qsl(query_string, keep_blank_values=True))
+                query_dict = _qsl_to_dict(query_string)
 
         if not len(body):
             return [query_dict]
@@ -672,7 +680,7 @@ class TinaHandler():
                 form_logger.debug("%s is not a valid form encoding", content_type)
                 return []
             if content_type == enctypes[0]:
-                response = [query_dict, dict(parse_qsl(body.decode('latin-1'), keep_blank_values=True))]
+                response = [query_dict, _qsl_to_dict(body.decode('latin-1'))]
             elif content_type == b'application/json':
                 charset = b'utf-8'
                 if b'charset' in content_type:
