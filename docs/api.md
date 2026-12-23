@@ -69,6 +69,13 @@ This section contains the automatically generated API documentation for the Oxi 
    :show-inheritance:
 ```
 
+## VisualOxi Form Designer
+
+```{eval-rst}
+.. automodule:: oxi.visualform
+   :members: mount_visualform, create_visualform_app, model_to_form_spec, generate_html, generate_oxi_model, generate_oxi_routes
+```
+
 ## WebSockets
 
 ```{eval-rst}

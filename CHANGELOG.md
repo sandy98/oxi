@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.14.0] - 2026-12-23 — `VisualOxi` Browser-Based Drag-and-Drop Form Designer
+
+### Added
+- **VisualOxi Form Designer (`oxi/visualform.py`, `oxi/__init__.py`, `pyproject.toml`, `docs/api.md`)**: Introduced a zero-dependency, Visual Basic-inspired browser form studio served by Oxi:
+  - Three-pane IDE with drag-and-drop **Controls Palette** (inputs, selection, layout & action controls), responsive 1- or 2-column **Interactive Canvas** (drag reordering, up/down/duplicate/delete, undo/redo), and live **Property Inspector**.
+  - **OxiModel Bridge & Code Generation**: import any `OxiModel.schema()` onto the canvas (`model_to_form_spec`), preview live in an iframe, and export **HTML5 / TemplateLight** (`generate_html`), **`OxiModel` Python** (`generate_oxi_model`), **`OxiApp` ASGI Routes** (`generate_oxi_routes`), and **`.oxiform.json`** specs.
+  - Mountable in any `OxiApp` via `mount_visualform()` / `create_visualform_app()` and launchable standalone via the new `visualoxi` CLI entry point.
+- **Demo VisualOxi showcase (`oxi/apps/demo.py`, `oxi/apps/static/index.html`)**: Mounted VisualOxi at `/visualform` with `DemoNote` and `DemoContact` available in the *Import OxiModel* dropdown (`allow_save=False` on public demo), linked under *Demo App goodies → VisualOxi Designer*.
+
+---
+
 ## [1.13.0] - 2026-12-23 — Auto-Generated Mobile-First `OxiAdmin` UI
 
 ### Added

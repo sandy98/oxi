@@ -28,6 +28,7 @@ try:
     from oxi.auth_backends import hash_password, verify_password, create_jwt, verify_jwt
     from oxi.model import OxiDB, OxiModel, Field, ValidationError
     from oxi.admin import mount_admin
+    from oxi.visualform import mount_visualform
     from oxi.static import static_app  # type: ignore
     from oxi.server import run
     from oxi.apps.simple_wsgi import application as wsgi_app
@@ -41,6 +42,7 @@ except ImportError:
     from auth_backends import hash_password, verify_password, create_jwt, verify_jwt
     from model import OxiDB, OxiModel, Field, ValidationError
     from admin import mount_admin
+    from visualform import mount_visualform
     from static import static_app  # type: ignore
     from server import run
     from apps.simple_wsgi import application as wsgi_app
@@ -1150,6 +1152,15 @@ mount_admin(
     login_url="/auth",
     home_url="/",
     on_access=_demo_admin_on_access,
+)
+
+mount_visualform(
+    app,
+    prefix="/visualform",
+    title="VisualOxi — Demo Form Designer",
+    models=[DemoNote, DemoContact],
+    allow_save=False,
+    home_url="/",
 )
 
 
