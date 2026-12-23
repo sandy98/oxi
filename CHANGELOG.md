@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.11.6] - 2026-12-22 — Copy Demo Static Assets in `scaffolding --demo`
+
+### Fixed
+- **Bundle demo static resources on `scaffolding --demo` (`oxi/scaffolding.py`)**: Automatically copy `css/index.css`, `js/chat.js`, `chatroom.html`, `echoroom.html`, `login.html`, `test_visitors.html`, `favicon.ico`, `oxi_info.php`, `cgiform.php`, and `cgi-bin/` into `<project>/static/` when `--demo` is selected so the mounted `/demo` app renders with full styling and interactive features.
+
+---
+
 ## [1.11.5] - 2026-12-22 — Upgraded Mobile-First `scaffolding` CLI & `--demo` Mode
 
 ### Changed

@@ -266,12 +266,37 @@ def scaffold_project(target_dir: Path, *, include_demo: bool = False, app_name: 
         build_index_template(include_demo=include_demo),
     )
 
-    # Optional demo.py copied alongside app.py
+    # Optional demo.py + demo static assets copied when --demo is opted
     if include_demo:
         demo_src = OXI_PKG_DIR / "apps" / "demo.py"
         demo_dst = target_dir / "demo.py"
         shutil.copy2(demo_src, demo_dst)
         print(f"  📋 Copied {demo_dst}")
+
+        demo_static_src = OXI_PKG_DIR / "apps" / "static"
+        demo_static_files = [
+            "css/index.css",
+            "js/chat.js",
+            "chatroom.html",
+            "echoroom.html",
+            "login.html",
+            "test_visitors.html",
+            "favicon.ico",
+            "oxi_info.php",
+            "cgiform.php",
+        ]
+        for rel in demo_static_files:
+            src_file = demo_static_src / rel
+            if src_file.is_file():
+                dst_file = target_dir / "static" / rel
+                dst_file.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src_file, dst_file)
+                print(f"  📦 Copied {dst_file}")
+
+        cgi_src = demo_static_src / "cgi-bin"
+        if cgi_src.is_dir():
+            shutil.copytree(cgi_src, target_dir / "static" / "cgi-bin", dirs_exist_ok=True)
+            print(f"  📦 Copied {target_dir / 'static' / 'cgi-bin'}")
 
     # Main app.py
     write_file(
