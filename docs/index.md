@@ -14,6 +14,8 @@ OxiServer is a high-performance, polyglot web ecosystem for serving Python appli
 
 It's not just another ASGI framework. It's a **unified server** and **batteries-included ASGI micro-framework** that serves static assets at wire speed, runs CGI and PHP natively, hosts ASGI/WSGI apps, speaks WebSockets and Server-Sent Events (SSE) out of the box, and handles forms, file uploads, and SQLite-backed sessions with zero external dependencies.
 
+> 🌐 **Try Oxi Live:** Explore the running full-stack Demo App (Auth, Notes CRUD, Admin UI, VisualOxi Form Designer, WebSockets, SSE, and CGI/PHP) at **[https://oxidemo.servepics.com](https://oxidemo.servepics.com)**.
+
 ### 🧭 Philosophy: Batteries Included, Zero Lock-In
 
 Oxi is designed to give you every building block expected of a modern web stack — routing, RFC 6455 WebSockets, SSE, form and upload parsing, sessions, flash messages, templates, static serving, and CGI/PHP — **ready to run out of the box**, without ever locking you into its defaults:

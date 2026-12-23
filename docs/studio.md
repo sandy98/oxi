@@ -148,7 +148,7 @@ mount_visualform(
 ```
 
 Capabilities:
-- **Controls Palette**: drag-and-drop (or click-to-add) Text, Email, Password, Integer, Decimal, Textarea, Date, Date & Time, File Upload, Dropdown Select, Checkbox, Radio Group, Heading, Note, Divider, Submit & Reset Buttons.
+- **Controls Palette**: drag-and-drop (or click-to-add) Text, Email, Password, **Oxi Password (`<oxi-password>` Web Component)**, Integer, Decimal, Textarea, Date, Date & Time, File Upload, Dropdown Select, Checkbox, Radio Group, **Data Grid (`<table>` — Display & Editable Line Items)**, Heading, Note, Divider, Submit & Reset Buttons.
 - **Interactive Canvas**: responsive 1- or 2-column grid, drag-and-drop reordering, quick up/down/duplicate/delete, and Undo/Redo.
 - **Property Inspector**: live editing of control attributes and form settings.
 - **OxiModel Import & 4-Tab Code Generation**: import any `OxiModel`, preview live in an iframe, and export **HTML5 / TemplateLight**, **`OxiModel` Python**, **`OxiApp` ASGI Routes**, and **`.oxiform.json`**.
@@ -157,13 +157,15 @@ Capabilities:
 
 ## 6. Try Everything in the Demo App (`rundemo`)
 
+Try the live hosted demo at **[https://oxidemo.servepics.com](https://oxidemo.servepics.com)**, or run it locally:
+
 ```bash
 rundemo
 # or: oxi-studio demo
 ```
 
 The demo app includes live interactive pages for all Oxi Studio features:
-- `/auth` — Session Auth (`scrypt`), CSRF, Roles, and HS256 Bearer JWT
-- `/notes` — Live `OxiModel` async SQLite CRUD
-- `/admin` — Live `OxiAdmin` managing `DemoNote` & `DemoContact`
-- `/visualform` — Live `VisualOxi` Form Designer with `DemoNote` & `DemoContact` model import
+- [`/auth`](https://oxidemo.servepics.com/auth) — Session Auth (`scrypt`), CSRF, Roles, and HS256 Bearer JWT
+- [`/notes`](https://oxidemo.servepics.com/notes) — Live `OxiModel` async SQLite CRUD
+- [`/admin`](https://oxidemo.servepics.com/admin) — Live `OxiAdmin` managing `DemoNote` & `DemoContact`
+- [`/visualform`](https://oxidemo.servepics.com/visualform) — Live `VisualOxi` Form Designer with `DemoNote` & `DemoContact` model import

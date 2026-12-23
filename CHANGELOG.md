@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.14.6] - 2026-12-23 — Live Demo Site Links in README & Docs
+
+### Changed
+- **Live Demo showcase links (`README.md`, `docs/index.md`, `docs/studio.md`)**: Featured the live hosted Oxi Demo App (`https://oxidemo.servepics.com`) and direct links to its interactive `/auth`, `/notes`, `/admin`, and `/visualform` pages in the README and Sphinx documentation, and documented the `<oxi-password>` Web Component and Data Grid (`<table>`) widget in `docs/studio.md`.
+
+---
+
 ## [1.14.5] - 2026-12-23 — VisualOxi Data Grid (`<table>`) Widget
 
 ### Added

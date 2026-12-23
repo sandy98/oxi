@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Current version: <strong>1.14.5</strong>
+  Current version: <strong>1.14.6</strong>
 </p>
 
 <p align="center">
@@ -34,6 +34,8 @@ It's not just another ASGI framework. It's a **unified server** that serves stat
 ---
 
 📚 **[Read the Full Documentation on Read the Docs](https://oxi.readthedocs.io/)**
+&nbsp;&middot;&nbsp;
+🌐 **[Try the Live Demo App](https://oxidemo.servepics.com)**
 
 ## 🌍 The Oxi Ecosystem
 
