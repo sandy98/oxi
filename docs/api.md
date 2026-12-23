@@ -53,6 +53,14 @@ This section contains the automatically generated API documentation for the Oxi 
    :show-inheritance:
 ```
 
+## Data Models & Database Backends
+
+```{eval-rst}
+.. automodule:: oxi.model
+   :members: OxiDB, OxiModel, Field, ValidationError, DatabaseBackend, SQLiteDatabaseBackend, resolve_database_backend
+   :show-inheritance:
+```
+
 ## WebSockets
 
 ```{eval-rst}

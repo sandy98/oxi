@@ -26,6 +26,7 @@ try:
     from oxi.utils import encode_image, to_bytes, bytes_to_human_readable
     from oxi.oxiapp import OxiApp
     from oxi.auth_backends import hash_password, verify_password, create_jwt, verify_jwt
+    from oxi.model import OxiDB, OxiModel, Field, ValidationError
     from oxi.static import static_app  # type: ignore
     from oxi.server import run
     from oxi.apps.simple_wsgi import application as wsgi_app
@@ -37,6 +38,7 @@ except ImportError:
     from utils import encode_image, to_bytes, bytes_to_human_readable
     from oxiapp import OxiApp
     from auth_backends import hash_password, verify_password, create_jwt, verify_jwt
+    from model import OxiDB, OxiModel, Field, ValidationError
     from static import static_app  # type: ignore
     from server import run
     from apps.simple_wsgi import application as wsgi_app
@@ -93,6 +95,7 @@ async def index():
                 <h3>Demo Goodies</h3>
                 <div class="oxi-actions">
                     <a class="oxi-btn" href="/auth">Auth Test</a>
+                    <a class="oxi-btn oxi-btn-accent" href="/notes">Model CRUD</a>
                     <a class="oxi-btn oxi-btn-accent" href="/test_visitors">Stress Test</a>
                     <a class="oxi-btn oxi-btn-alt" href="/nada">Nothing...</a>
                 </div>
@@ -892,6 +895,202 @@ async def auth_api_me():
         await app._on_unauthorized(api=True, failure_msg="Missing or invalid Bearer JWT.")
         return b""
     return json.dumps({"authenticated": True, "claims": claims})
+
+
+# ---------------------------------------------------------------------------
+# OxiModel CRUD Demo: Zero-dependency async SQLite Notes Manager (/notes)
+# ---------------------------------------------------------------------------
+
+demo_notes_db = OxiDB(os.path.join(os.getcwd(), "data", "demo_notes.sqlite"))
+
+
+class DemoNote(OxiModel):
+    __db__ = demo_notes_db
+    __table__ = "demo_notes"
+
+    id: int = Field(primary_key=True, auto_increment=True)
+    title: str = Field(required=True, max_length=120, label="Title", placeholder="e.g. Try Oxi Studio")
+    category: str = Field(default="general", choices=["general", "work", "idea"], label="Category")
+    done: bool = Field(default=False, label="Done")
+    created_at: str = Field(field_type="datetime", auto_now_add=True, editable=False)
+
+
+demo_notes_db.bind(app)
+_demo_notes_ready = False
+
+
+async def _ensure_demo_notes() -> None:
+    global _demo_notes_ready
+    if _demo_notes_ready:
+        return
+    await DemoNote.create_table()
+    if await DemoNote.count() == 0:
+        await DemoNote.create(title="Explore OxiModel async SQLite CRUD", category="work", done=False)
+        await DemoNote.create(title="Try Oxi Studio scaffolding --demo", category="idea", done=True)
+    _demo_notes_ready = True
+
+
+@app.get("/notes")
+async def notes_list():
+    await _ensure_demo_notes()
+    q = str(app.form.get("q", "") or "").strip()
+    status_filter = str(app.form.get("status", "all") or "all").strip().lower()
+    where = {}
+    if status_filter == "open":
+        where["done"] = False
+    elif status_filter == "done":
+        where["done"] = True
+    notes = await DemoNote.filter(search=q or None, order_by="-id", **where)
+    total = await DemoNote.count()
+    flashes_html = await _render_auth_flashes()
+    csrf = app.session.get("csrf_token", "")
+
+    rows_html = []
+    for n in notes:
+        badge_bg = "#e8f5e9" if n.done else "#fff8e1"
+        badge_fg = "#2e7d32" if n.done else "#e65100"
+        state_lbl = "Done" if n.done else "Open"
+        title_style = "text-decoration:line-through;color:var(--oxi-muted);" if n.done else "font-weight:700;"
+        rows_html.append(
+            f'<div class="oxi-spec-item" style="display:flex;flex-direction:column;gap:0.5rem;">'
+            f'  <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;flex-wrap:wrap;">'
+            f'    <span style="{title_style}">{html.escape(n.title)}</span>'
+            f'    <span class="oxi-badge" style="background:{badge_bg};color:{badge_fg};">{state_lbl} &bull; {html.escape(n.category)}</span>'
+            f'  </div>'
+            f'  <div class="oxi-actions" style="margin-top:0.25rem;">'
+            f'    <form method="POST" action="/notes/{n.id}/toggle" style="margin:0;">'
+            f'      <input type="hidden" name="csrf_token" value="{html.escape(csrf)}">'
+            f'      <button type="submit" class="oxi-btn oxi-btn-accent" style="min-height:36px;padding:0.35rem 0.75rem;font-size:0.88rem;">'
+            f'        {"Reopen" if n.done else "Mark Done"}'
+            f'      </button>'
+            f'    </form>'
+            f'    <form method="POST" action="/notes/{n.id}/delete" style="margin:0;">'
+            f'      <input type="hidden" name="csrf_token" value="{html.escape(csrf)}">'
+            f'      <button type="submit" class="oxi-btn oxi-btn-danger" style="min-height:36px;padding:0.35rem 0.75rem;font-size:0.88rem;">Delete</button>'
+            f'    </form>'
+            f'  </div>'
+            f'</div>'
+        )
+    list_block = (
+        "".join(rows_html)
+        if rows_html
+        else '<p style="color:var(--oxi-muted);text-align:center;">No notes match your filter.</p>'
+    )
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OxiModel Notes CRUD — Oxi Demo</title>
+    <link rel="stylesheet" href="/css/index.css">
+</head>
+<body>
+    <main class="oxi-container oxi-container-narrow">
+        <div class="oxi-card">
+            <h1 style="text-align:center;">OxiModel CRUD Demo</h1>
+            <p style="color:var(--oxi-muted);text-align:center;">
+                Zero-dependency async SQLite WAL via <code>DemoNote(OxiModel)</code> &bull; Total notes: <strong>{total}</strong>
+            </p>
+            {flashes_html}
+            <form method="POST" action="/notes/create">
+                <input type="hidden" name="csrf_token" value="{html.escape(csrf)}">
+                <div class="oxi-field">
+                    <label for="note-title">New Note</label>
+                    <input id="note-title" name="title" type="text" placeholder="e.g. Build Oxi Admin UI" required maxlength="120">
+                </div>
+                <div class="oxi-field">
+                    <label for="note-cat">Category</label>
+                    <select id="note-cat" name="category">
+                        <option value="general">General</option>
+                        <option value="work">Work</option>
+                        <option value="idea">Idea</option>
+                    </select>
+                </div>
+                <div class="oxi-actions">
+                    <button type="submit">Add Note</button>
+                    <a class="oxi-btn oxi-btn-accent" href="/notes/json">JSON API</a>
+                    <a class="oxi-btn oxi-btn-alt" href="/">Home</a>
+                </div>
+            </form>
+        </div>
+
+        <div class="oxi-card">
+            <form method="GET" action="/notes" style="margin-bottom:1rem;">
+                <div class="oxi-grid">
+                    <div class="oxi-field" style="margin:0;">
+                        <label for="note-q">Search</label>
+                        <input id="note-q" name="q" type="text" value="{html.escape(q)}" placeholder="Filter by title or category...">
+                    </div>
+                    <div class="oxi-field" style="margin:0;">
+                        <label for="note-status">Status</label>
+                        <select id="note-status" name="status">
+                            <option value="all" {"selected" if status_filter == "all" else ""}>All</option>
+                            <option value="open" {"selected" if status_filter == "open" else ""}>Open</option>
+                            <option value="done" {"selected" if status_filter == "done" else ""}>Done</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="oxi-actions">
+                    <button type="submit" class="oxi-btn oxi-btn-accent">Filter</button>
+                    <a class="oxi-btn oxi-btn-alt" href="/notes">Reset</a>
+                </div>
+            </form>
+            <div style="display:flex;flex-direction:column;gap:0.65rem;">
+                {list_block}
+            </div>
+        </div>
+    </main>
+</body>
+</html>"""
+
+
+@app.post("/notes/create")
+@app.csrf_protect(redirect_to="/notes", failure_msg="Invalid or missing CSRF token.")
+async def notes_create():
+    await _ensure_demo_notes()
+    try:
+        cleaned = DemoNote.from_form(app.form)
+        await DemoNote.create(**cleaned)
+        await app.flash("Note created!", "success")
+    except ValidationError as exc:
+        await app.flash("; ".join(exc.errors.values()), "error")
+    await app.redirect("/notes")
+    return b""
+
+
+@app.post("/notes/<note_id:int>/toggle")
+@app.csrf_protect(redirect_to="/notes", failure_msg="Invalid or missing CSRF token.")
+async def notes_toggle(note_id: int):
+    await _ensure_demo_notes()
+    note = await DemoNote.get(note_id)
+    if note is not None:
+        await note.update(done=not note.done)
+        await app.flash(f"Updated '{note.title}'.", "info")
+    await app.redirect("/notes")
+    return b""
+
+
+@app.post("/notes/<note_id:int>/delete")
+@app.csrf_protect(redirect_to="/notes", failure_msg="Invalid or missing CSRF token.")
+async def notes_delete(note_id: int):
+    await _ensure_demo_notes()
+    note = await DemoNote.get(note_id)
+    if note is not None:
+        await note.delete()
+        await app.flash(f"Deleted '{note.title}'.", "warning")
+    await app.redirect("/notes")
+    return b""
+
+
+@app.get("/notes/json", content_type="application/json")
+async def notes_json():
+    await _ensure_demo_notes()
+    notes = await DemoNote.all(order_by="-id")
+    return json.dumps({
+        "schema": DemoNote.schema(),
+        "items": [n.to_dict() for n in notes],
+    }, ensure_ascii=False, indent=2)
 
 
 app.mount(wsgi_app, mounted_path="/wsgi")

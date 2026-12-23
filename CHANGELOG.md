@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.12.0] - 2026-12-22 — `OxiModel` Async Data Models, Pluggable `OxiDB` & Demo Notes CRUD
+
+### Added
+- **Declarative async models & pluggable database backends (`oxi/model.py`, `oxi/__init__.py`, `docs/api.md`)**: Introduced `OxiModel`, `Field`, `ValidationError`, `OxiDB`, `DatabaseBackend`, `SQLiteDatabaseBackend`, and `resolve_database_backend()`:
+  - Zero-dependency SQLite WAL default (`foreign_keys=ON`, `busy_timeout=5000`, thread-safe via `asyncio.to_thread`, non-destructive `ALTER TABLE ADD COLUMN` schema sync, `db.bind(app)` lifespan integration).
+  - Rich introspectable field metadata (`Model.schema()`) ready to drive Oxi Studio's Admin UI and VisualForm designer, plus `Model.from_form()` coercion/validation and full async CRUD (`create`, `get`, `get_by`, `all`, `filter`, `count`, `save`, `update`, `delete`, `to_dict`).
+- **Live `OxiModel` CRUD showcase (`oxi/apps/demo.py`, `oxi/apps/static/index.html`)**: Added `DemoNote(OxiModel)` with mobile-first `/notes` (create, search, status filter, toggle done, delete, CSRF, FIFO flashes) and `/notes/json` (schema + items), linked under *Demo App goodies → Model CRUD (Notes)*.
+
+---
+
 ## [1.11.6] - 2026-12-22 — Copy Demo Static Assets in `scaffolding --demo`
 
 ### Fixed
