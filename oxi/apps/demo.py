@@ -21,19 +21,28 @@ grandparentpath = parentpath.parent
 sys.path.insert(0, str(parentpath))
 sys.path.insert(0, str(grandparentpath))
 
-from tina.websocket import WebSocket, CONNECTED
-from utils import encode_image, to_bytes, bytes_to_human_readable
-from oxiapp import OxiApp
 try:
+    from oxi.tina.websocket import WebSocket, CONNECTED
+    from oxi.utils import encode_image, to_bytes, bytes_to_human_readable
+    from oxi.oxiapp import OxiApp
     from oxi.auth_backends import hash_password, verify_password, create_jwt, verify_jwt
+    from oxi.static import static_app  # type: ignore
+    from oxi.server import run
+    from oxi.apps.simple_wsgi import application as wsgi_app
+    from oxi.apps.flask_app import app as flask_app
+    from oxi.apps.simple_asgi import app as simple_asgi_app
+    from oxi.apps.fast_app import app as fast_app
 except ImportError:
+    from tina.websocket import WebSocket, CONNECTED
+    from utils import encode_image, to_bytes, bytes_to_human_readable
+    from oxiapp import OxiApp
     from auth_backends import hash_password, verify_password, create_jwt, verify_jwt
-from static import static_app # type: ignore
-from server import run
-from apps.simple_wsgi import application as wsgi_app
-from apps.flask_app import app as flask_app
-from apps.simple_asgi import app as simple_asgi_app
-from apps.fast_app import app as fast_app
+    from static import static_app  # type: ignore
+    from server import run
+    from apps.simple_wsgi import application as wsgi_app
+    from apps.flask_app import app as flask_app
+    from apps.simple_asgi import app as simple_asgi_app
+    from apps.fast_app import app as fast_app
 
 app = OxiApp("Oxi Demo App")
 app.next = static_app

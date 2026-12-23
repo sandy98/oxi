@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.11.5] - 2026-12-22 — Upgraded Mobile-First `scaffolding` CLI & `--demo` Mode
+
+### Changed
+- **Modernized project scaffolding (`oxi/scaffolding.py`, `oxi/apps/demo.py`)**: Updated `scaffolding` to generate `app.py`, `templates/index.html` (with `@esavoretti/flexmenu` and `#home`/`#contents`/`#about` items), `static/css/styles.css` (mobile-first), `static/js/index.js`, and `static/img/`. Added `--demo` (keeping `--with-demo` as alias) to copy `oxi/apps/demo.py` alongside `app.py`, mount it at `/demo`, chain `app.set_next(demo_app)`, and insert a *Demo* menu item before *About*. Updated `oxi/apps/demo.py` to try `oxi.*` imports first so copied standalone `demo.py` files run from any directory.
+
+---
+
 ## [1.11.4] - 2026-12-22 — Demo Password Visibility Toggle & Form Spacing Polish
 
 ### Changed
