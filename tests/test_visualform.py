@@ -169,9 +169,67 @@ async def test_demo_visualform_mount():
     print("PASS: test_demo_visualform_mount")
 
 
+def test_data_grid_display_and_editable_modes():
+    spec = {
+        "name": "order_sheet",
+        "title": "Order Sheet",
+        "action": "/order/submit",
+        "method": "POST",
+        "columns": 2,
+        "csrf": True,
+        "controls": [
+            {
+                "id": "g1",
+                "type": "table",
+                "name": "recent_orders",
+                "label": "Recent Orders",
+                "mode": "display",
+                "columns": ["Order ID", "Customer", "Total"],
+                "striped": True,
+                "bordered": True,
+                "show_actions": True,
+                "col_span": 2,
+            },
+            {
+                "id": "g2",
+                "type": "table",
+                "name": "line_items",
+                "label": "Line Items",
+                "mode": "editable",
+                "columns": ["SKU", "Qty", "Price"],
+                "striped": True,
+                "bordered": True,
+                "col_span": 2,
+            },
+        ],
+    }
+    html_out = generate_html(spec)
+    # Display mode: TemplateLight loop + Actions column
+    assert "{% for row in recent_orders_rows %}" in html_out
+    assert "{{ row['order_id'] }}" in html_out
+    assert "<th>Actions</th>" in html_out
+    # Editable mode: hidden JSON field + add/sync JS
+    assert 'id="f_line_items_json"' in html_out
+    assert "function vfGridAdd(name)" in html_out
+    assert "vfGridSync" in html_out
+
+    # OxiModel includes editable grid as textarea JSON field, omits display-only table
+    model_py = generate_oxi_model(spec)
+    compile(model_py, "<grid_model>", "exec")
+    assert 'line_items: str = Field(field_type="textarea", default="[]"' in model_py
+    assert "recent_orders:" not in model_py
+
+    # OxiApp routes wire display table rows context
+    routes_py = generate_oxi_routes(spec)
+    compile(routes_py, "<grid_routes>", "exec")
+    assert "recent_orders_rows=[]," in routes_py
+    print("PASS: test_data_grid_display_and_editable_modes")
+
+
 async def main():
     await test_standalone_visualform_and_codegen()
     await test_demo_visualform_mount()
+    test_data_grid_display_and_editable_modes()
     print("ALL VISUALFORM TESTS PASSED!")
 
 
@@ -185,6 +243,9 @@ class TestVisualForm(_unittest.TestCase):
 
     def test_demo_visualform_mount(self):
         asyncio.run(test_demo_visualform_mount())
+
+    def test_data_grid_display_and_editable_modes(self):
+        test_data_grid_display_and_editable_modes()
 
 if __name__ == "__main__":
     asyncio.run(main())

@@ -147,6 +147,8 @@ def generate_html(spec: dict[str, Any]) -> str:
     controls = spec.get("controls") or []
     has_file = any(c.get("type") == "file" for c in controls)
     has_oxi_pw = any(c.get("type") == "oxi-password" for c in controls)
+    has_table = any(c.get("type") == "table" for c in controls)
+    has_editable_table = any(c.get("type") == "table" and str(c.get("mode") or "display") == "editable" for c in controls)
     enctype = ' enctype="multipart/form-data"' if has_file else ""
 
     lines: list[str] = [
@@ -179,6 +181,20 @@ def generate_html(spec: dict[str, Any]) -> str:
         "        .vf-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0.5rem 1.15rem; border-radius: 7px; border: none; font-size: 0.95rem; font-weight: 600; cursor: pointer; color: #fff; background: #007acc; }",
         "        .vf-btn-success { background: #16a34a; } .vf-btn-secondary { background: #64748b; } .vf-btn-danger { background: #dc2626; }",
         "        hr.vf-hr { border: none; border-top: 1px solid #e5e7eb; margin: 0.25rem 0; }",
+    ])
+    if has_table:
+        lines.extend([
+            "        .vf-table-wrap { width: 100%; overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 8px; }",
+            "        table.vf-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; background: #fff; }",
+            "        table.vf-table th, table.vf-table td { text-align: left; padding: 0.55rem 0.7rem; border-bottom: 1px solid #e5e7eb; }",
+            "        table.vf-table th { background: #f8fafc; font-weight: 700; color: #1e293b; white-space: nowrap; }",
+            "        table.vf-table.vf-striped tbody tr:nth-child(even) { background: #f8fafc; }",
+            "        table.vf-table.vf-bordered th, table.vf-table.vf-bordered td { border: 1px solid #e5e7eb; }",
+            "        table.vf-table input { min-height: 34px; padding: 0.3rem 0.5rem; font-size: 0.88rem; }",
+            "        .vf-grid-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem; gap: 0.5rem; }",
+            "        .vf-btn-sm { min-height: 32px; padding: 0.25rem 0.65rem; font-size: 0.82rem; }",
+        ])
+    lines.extend([
         "    </style>",
         "</head>",
         "<body>",
@@ -264,6 +280,51 @@ def generate_html(spec: dict[str, Any]) -> str:
                 f'<oxi-password id="f_{cname}" name="{cname}"{attr_str}></oxi-password>'
                 f'{help_html}</div>'
             )
+        elif ctype == "table":
+            cols = [str(x).strip() for x in (c.get("columns") or ["Name", "Category", "Status"]) if str(x).strip()]
+            if not cols:
+                cols = ["Name", "Value"]
+            tmode = str(c.get("mode") or "display").lower()
+            tclasses = ["vf-table"]
+            if c.get("striped", True):
+                tclasses.append("vf-striped")
+            if c.get("bordered", True):
+                tclasses.append("vf-bordered")
+            tcls_str = " ".join(tclasses)
+            col_slugs = [_safe_slug(col, f"col_{i+1}") for i, col in enumerate(cols)]
+            if tmode == "editable":
+                th_html = "".join(f"<th>{html.escape(col)}</th>" for col in cols) + '<th style="width:44px;"></th>'
+                cols_attr = html.escape(json.dumps(col_slugs))
+                lines.append(
+                    f'                <div class="vf-field{span_cls}">'
+                    f'<div class="vf-grid-bar"><label style="margin:0;">{clabel or "Data Grid"}</label>'
+                    f'<button type="button" class="vf-btn vf-btn-success vf-btn-sm" onclick="vfGridAdd(\'{cname}\')">+ Add Row</button></div>'
+                    f'<input type="hidden" name="{cname}" id="f_{cname}_json" value="[]">'
+                    f'<div class="vf-table-wrap"><table class="{tcls_str}" id="vf_grid_{cname}" data-cols="{cols_attr}">'
+                    f'<thead><tr>{th_html}</tr></thead>'
+                    f'<tbody></tbody></table></div>'
+                    f'{help_html}</div>'
+                )
+            else:
+                show_act = bool(c.get("show_actions", False))
+                th_html = "".join(f"<th>{html.escape(col)}</th>" for col in cols)
+                if show_act:
+                    th_html += "<th>Actions</th>"
+                td_html = "".join(f"<td>{{{{ row['{cs}'] }}}}</td>" for cs in col_slugs)
+                if show_act:
+                    td_html += '<td><a href="#">Edit</a> &middot; <a href="#">Delete</a></td>'
+                lines.append(
+                    f'                <div class="vf-field{span_cls}">'
+                    f'<label>{clabel or "Data Grid"}</label>'
+                    f'<div class="vf-table-wrap"><table class="{tcls_str}">'
+                    f'<thead><tr>{th_html}</tr></thead>'
+                    f'<tbody>'
+                    f'{{% for row in {cname}_rows %}}'
+                    f'<tr>{td_html}</tr>'
+                    f'{{% endfor %}}'
+                    f'</tbody></table></div>'
+                    f'{help_html}</div>'
+                )
         else:
             html_type = "number" if ctype in ("number", "float") else ("datetime-local" if ctype == "datetime" else ctype)
             attrs: list[str] = []
@@ -295,6 +356,50 @@ def generate_html(spec: dict[str, Any]) -> str:
         "            </div>",
         "        </form>",
         "    </main>",
+    ])
+    if has_editable_table:
+        lines.extend([
+            "    <script>",
+            "    function vfGridSync(name) {",
+            "        const tbl = document.getElementById('vf_grid_' + name);",
+            "        const hid = document.getElementById('f_' + name + '_json');",
+            "        if (!tbl || !hid) return;",
+            "        const cols = JSON.parse(tbl.dataset.cols || '[]');",
+            "        const rows = [];",
+            "        tbl.querySelectorAll('tbody tr').forEach(tr => {",
+            "            const obj = {};",
+            "            const inps = tr.querySelectorAll('input');",
+            "            cols.forEach((c, i) => { obj[c] = inps[i] ? inps[i].value : ''; });",
+            "            rows.push(obj);",
+            "        });",
+            "        hid.value = JSON.stringify(rows);",
+            "    }",
+            "    function vfGridAdd(name) {",
+            "        const tbl = document.getElementById('vf_grid_' + name);",
+            "        if (!tbl) return;",
+            "        const cols = JSON.parse(tbl.dataset.cols || '[]');",
+            "        const tr = document.createElement('tr');",
+            "        cols.forEach(c => {",
+            "            const td = document.createElement('td');",
+            "            const inp = document.createElement('input');",
+            "            inp.type = 'text'; inp.placeholder = c;",
+            "            inp.addEventListener('input', () => vfGridSync(name));",
+            "            td.appendChild(inp); tr.appendChild(td);",
+            "        });",
+            "        const tdDel = document.createElement('td');",
+            "        const btn = document.createElement('button');",
+            "        btn.type = 'button'; btn.className = 'vf-btn vf-btn-danger vf-btn-sm'; btn.textContent = '✕';",
+            "        btn.onclick = () => { tr.remove(); vfGridSync(name); };",
+            "        tdDel.appendChild(btn); tr.appendChild(tdDel);",
+            "        tbl.querySelector('tbody').appendChild(tr);",
+            "        vfGridSync(name);",
+            "    }",
+            "    document.querySelectorAll('table[id^=\"vf_grid_\"]').forEach(t => {",
+            "        vfGridAdd(t.id.replace('vf_grid_', ''));",
+            "    });",
+            "    </script>",
+        ])
+    lines.extend([
         "</body>",
         "</html>",
     ])
@@ -321,7 +426,8 @@ def generate_oxi_model(spec: dict[str, Any]) -> str:
     seen: set[str] = {"id"}
     for c in spec.get("controls") or []:
         ctype = str(c.get("type") or "")
-        if ctype not in INPUT_CONTROL_TYPES:
+        is_editable_table = ctype == "table" and str(c.get("mode") or "display").lower() == "editable"
+        if ctype not in INPUT_CONTROL_TYPES and not is_editable_table:
             continue
         fname = _safe_slug(c.get("name") or "field")
         if fname in seen:
@@ -330,7 +436,10 @@ def generate_oxi_model(spec: dict[str, Any]) -> str:
 
         py_type = "str"
         kwargs: list[str] = []
-        if ctype == "number":
+        if is_editable_table:
+            kwargs.append('field_type="textarea"')
+            kwargs.append('default="[]"')
+        elif ctype == "number":
             py_type = "int"
         elif ctype == "float":
             py_type = "float"
@@ -373,6 +482,12 @@ def generate_oxi_routes(spec: dict[str, Any]) -> str:
     use_csrf = bool(spec.get("csrf", True))
 
     csrf_dec = f'@app.csrf_protect(redirect_to="/{slug}", failure_msg="Invalid CSRF token.")\n' if use_csrf else ""
+    display_tables = [
+        _safe_slug(c.get("name") or "grid")
+        for c in (spec.get("controls") or [])
+        if c.get("type") == "table" and str(c.get("mode") or "display").lower() != "editable"
+    ]
+    extra_ctx = "".join(f"\n        {t}_rows=[]," for t in display_tables)
     return f"""from oxi.oxiapp import OxiApp
 from oxi.model import ValidationError
 # Import {cls_name} from your models module
@@ -384,7 +499,7 @@ app = OxiApp("{cls_name} App")
 async def {slug}_form():
     return app.render(
         "{slug}.html",
-        csrf_token=app.session.get("csrf_token", ""),
+        csrf_token=app.session.get("csrf_token", ""),{extra_ctx}
     )
 
 
@@ -879,6 +994,7 @@ const PALETTE = [
         {{ type: "radio", label: "Radio Group", icon: "◉" }},
     ]}},
     {{ group: "Layout & Actions", items: [
+        {{ type: "table", label: "Data Grid (Table)", icon: "▦" }},
         {{ type: "heading", label: "Section Heading", icon: "H" }},
         {{ type: "note", label: "Info Paragraph", icon: "ℹ" }},
         {{ type: "divider", label: "Divider Line", icon: "—" }},
@@ -935,9 +1051,10 @@ function makeControl(type) {{
         default: "",
         help_text: "",
         required: false,
-        col_span: (type === "textarea" || type === "heading" || type === "note" || type === "divider" || type === "submit") ? 2 : 1,
+        col_span: (type === "textarea" || type === "table" || type === "heading" || type === "note" || type === "divider" || type === "submit") ? 2 : 1,
     }};
     if (type === "oxi-password") {{ base.name = "password_" + nextId; base.label = "Password"; base.placeholder = "Enter password"; }}
+    if (type === "table") {{ base.name = "grid_" + nextId; base.label = "Data Grid"; base.mode = "display"; base.columns = ["Name", "Category", "Status"]; base.striped = true; base.bordered = true; base.show_actions = false; }}
     if (type === "select" || type === "radio") base.options = ["Option 1", "Option 2", "Option 3"];
     if (type === "submit") {{ base.label = "Submit"; base.button_style = "primary"; }}
     if (type === "reset") {{ base.label = "Reset"; base.button_style = "secondary"; }}
@@ -1006,6 +1123,16 @@ function renderControlPreview(c) {{
     }}
     if (c.type === "oxi-password") {{
         return `<span class="vo-preview-lbl">${{esc(c.label)}}${{req}}</span><div style="position:relative;display:flex;align-items:center;"><input class="vo-preview-inp" type="password" placeholder="${{esc(c.placeholder)}}" value="${{esc(c.default)}}" style="padding-right:2rem;" readonly><span style="position:absolute;right:0.5rem;color:#64748b;font-size:0.9rem;">👁</span></div>${{help}}`;
+    }}
+    if (c.type === "table") {{
+        const cols = (c.columns && c.columns.length) ? c.columns : ["Name", "Category", "Status"];
+        const isEdit = c.mode === "editable";
+        const ths = cols.map(col => `<th style="padding:0.35rem 0.5rem;background:#f1f5f9;border:1px solid #cbd5e1;text-align:left;font-size:0.78rem;">${{esc(col)}}</th>`).join("")
+            + (isEdit ? '<th style="width:28px;border:1px solid #cbd5e1;background:#f1f5f9;"></th>' : (c.show_actions ? '<th style="padding:0.35rem 0.5rem;background:#f1f5f9;border:1px solid #cbd5e1;font-size:0.78rem;">Actions</th>' : ''));
+        const row1 = cols.map(col => `<td style="padding:0.32rem 0.5rem;border:1px solid #e2e8f0;font-size:0.78rem;color:#475569;">${{isEdit ? `<input class="vo-preview-inp" style="padding:0.2rem 0.35rem;font-size:0.76rem;" placeholder="${{esc(col)}}" readonly>` : `Sample ${{esc(col)}}`}}</td>`).join("")
+            + (isEdit ? '<td style="border:1px solid #e2e8f0;text-align:center;color:#dc2626;font-size:0.76rem;">✕</td>' : (c.show_actions ? '<td style="padding:0.32rem 0.5rem;border:1px solid #e2e8f0;font-size:0.76rem;color:#007acc;">Edit · Del</td>' : ''));
+        const badge = isEdit ? '<span style="font-size:0.72rem;background:#dcfce7;color:#166534;padding:1px 6px;border-radius:999px;font-weight:700;">Editable (+ Add Row)</span>' : '<span style="font-size:0.72rem;background:#e0f2fe;color:#075985;padding:1px 6px;border-radius:999px;font-weight:700;">Display Table</span>';
+        return `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem;"><span class="vo-preview-lbl" style="margin:0;">${{esc(c.label)}}</span>${{badge}}</div><div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;background:#fff;"><thead><tr>${{ths}}</tr></thead><tbody><tr>${{row1}}</tr></tbody></table></div>${{help}}`;
     }}
     const ht = c.type === "number" || c.type === "float" ? "number" : (c.type === "datetime" ? "datetime-local" : c.type);
     return `<span class="vo-preview-lbl">${{esc(c.label)}}${{req}}</span><input class="vo-preview-inp" type="${{esc(ht)}}" placeholder="${{esc(c.placeholder)}}" value="${{esc(c.default)}}" readonly>${{help}}`;
@@ -1146,6 +1273,7 @@ function renderInspector() {{
     }}
 
     const isLayout = ["heading", "note", "divider"].includes(ctrl.type);
+    const isTable = ctrl.type === "table";
     const isBtn = ["submit", "reset"].includes(ctrl.type);
     const hasOpts = ["select", "radio"].includes(ctrl.type);
     const isNum = ["number", "float"].includes(ctrl.type);
@@ -1154,9 +1282,19 @@ function renderInspector() {{
         <div class="vo-prop-group"><label>Type</label><input type="text" value="${{esc(ctrl.type)}}" disabled></div>
         ${{!isLayout ? `<div class="vo-prop-group"><label>Field Name</label><input type="text" id="cp-name" value="${{esc(ctrl.name)}}"></div>` : ""}}
         ${{ctrl.type !== "divider" ? `<div class="vo-prop-group"><label>Label / Text</label><input type="text" id="cp-label" value="${{esc(ctrl.label)}}"></div>` : ""}}
-        ${{(!isLayout && !isBtn && ctrl.type !== "checkbox" && ctrl.type !== "select" && ctrl.type !== "radio") ? `<div class="vo-prop-group"><label>Placeholder</label><input type="text" id="cp-ph" value="${{esc(ctrl.placeholder || "")}}"></div>` : ""}}
-        ${{(!isLayout && !isBtn && ctrl.type !== "file") ? `<div class="vo-prop-group"><label>Default Value</label><input type="text" id="cp-def" value="${{esc(ctrl.default || "")}}"></div>` : ""}}
+        ${{(!isLayout && !isBtn && !isTable && ctrl.type !== "checkbox" && ctrl.type !== "select" && ctrl.type !== "radio") ? `<div class="vo-prop-group"><label>Placeholder</label><input type="text" id="cp-ph" value="${{esc(ctrl.placeholder || "")}}"></div>` : ""}}
+        ${{(!isLayout && !isBtn && !isTable && ctrl.type !== "file") ? `<div class="vo-prop-group"><label>Default Value</label><input type="text" id="cp-def" value="${{esc(ctrl.default || "")}}"></div>` : ""}}
         ${{hasOpts ? `<div class="vo-prop-group"><label>Options (comma-separated)</label><textarea id="cp-opts" rows="2">${{esc((ctrl.options || []).join(", "))}}</textarea></div>` : ""}}
+        ${{isTable ? `
+            <div class="vo-prop-group"><label>Grid Mode</label><select id="cp-tmode">
+                <option value="display" ${{(ctrl.mode || "display") === "display" ? "selected" : ""}}>Display Table (TemplateLight)</option>
+                <option value="editable" ${{ctrl.mode === "editable" ? "selected" : ""}}>Editable Line Items (JSON)</option>
+            </select></div>
+            <div class="vo-prop-group"><label>Columns (comma-separated)</label><textarea id="cp-tcols" rows="2">${{esc((ctrl.columns || ["Name", "Category", "Status"]).join(", "))}}</textarea></div>
+            <div class="vo-prop-group"><label class="vo-prop-check"><input type="checkbox" id="cp-tstriped" ${{ctrl.striped !== false ? "checked" : ""}}> Striped rows</label></div>
+            <div class="vo-prop-group"><label class="vo-prop-check"><input type="checkbox" id="cp-tbordered" ${{ctrl.bordered !== false ? "checked" : ""}}> Bordered cells</label></div>
+            ${{(ctrl.mode || "display") === "display" ? `<div class="vo-prop-group"><label class="vo-prop-check"><input type="checkbox" id="cp-tactions" ${{ctrl.show_actions ? "checked" : ""}}> Show Edit / Delete column</label></div>` : ""}}
+        ` : ""}}
         ${{isNum ? `<div class="vo-prop-group"><label>Min / Max</label><div style="display:flex;gap:0.4rem;"><input type="number" id="cp-min" placeholder="Min" value="${{esc(ctrl.min ?? "")}}"><input type="number" id="cp-max" placeholder="Max" value="${{esc(ctrl.max ?? "")}}"></div></div>` : ""}}
         ${{isBtn ? `<div class="vo-prop-group"><label>Button Style</label><select id="cp-bstyle">
             <option value="primary" ${{ctrl.button_style === "primary" ? "selected" : ""}}>Primary (Blue)</option>
@@ -1171,7 +1309,7 @@ function renderInspector() {{
                 <option value="2" ${{Number(ctrl.col_span) >= 2 ? "selected" : ""}}>Full Width (2 cols)</option>
             </select>
         </div>
-        ${{(!isLayout && !isBtn) ? `<div class="vo-prop-group"><label class="vo-prop-check"><input type="checkbox" id="cp-req" ${{ctrl.required ? "checked" : ""}}> Required field</label></div>` : ""}}
+        ${{(!isLayout && !isBtn && !isTable) ? `<div class="vo-prop-group"><label class="vo-prop-check"><input type="checkbox" id="cp-req" ${{ctrl.required ? "checked" : ""}}> Required field</label></div>` : ""}}
     `;
 
     const bindC = (id, key, conv = v => v) => {{
@@ -1193,6 +1331,17 @@ function renderInspector() {{
     bindC("cp-min", "min", v => v === "" ? undefined : Number(v));
     bindC("cp-max", "max", v => v === "" ? undefined : Number(v));
     bindC("cp-opts", "options", v => v.split(",").map(s => s.trim()).filter(Boolean));
+    bindC("cp-tcols", "columns", v => v.split(",").map(s => s.trim()).filter(Boolean));
+    bindC("cp-tstriped", "striped", Boolean);
+    bindC("cp-tbordered", "bordered", Boolean);
+    bindC("cp-tactions", "show_actions", Boolean);
+    const tmodeEl = document.getElementById("cp-tmode");
+    if (tmodeEl) {{
+        tmodeEl.addEventListener("input", e => {{
+            ctrl.mode = e.target.value;
+            renderAll();
+        }});
+    }}
 }}
 
 function renderAll() {{

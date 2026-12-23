@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.14.5] - 2026-12-23 — VisualOxi Data Grid (`<table>`) Widget
+
+### Added
+- **Data Grid (`<table>`) control in VisualOxi (`oxi/visualform.py`, `tests/test_visualform.py`)**: Added a configurable Data Grid widget to the Controls Palette supporting two modes in the Property Inspector:
+  - **Display Table (`mode: "display"`)**: configurable columns, striped/bordered toggles, optional Edit/Delete action column, generating a responsive TemplateLight `{% for row in <name>_rows %}` table and wiring `<name>_rows=[]` into generated `OxiApp` routes.
+  - **Editable Line Items (`mode: "editable"`)**: interactive browser table with **+ Add Row** / **✕ Remove** controls that automatically serializes rows into a hidden JSON input and generates a matching `Field(field_type="textarea", default="[]")` column in `OxiModel`.
+
+---
+
 ## [1.14.4] - 2026-12-23 — In-Repo `tests/` Suite, GitHub Actions CI, Rationale & Roadmap
 
 ### Added
