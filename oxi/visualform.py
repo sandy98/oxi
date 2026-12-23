@@ -43,6 +43,7 @@ INPUT_CONTROL_TYPES = frozenset({
     "text",
     "email",
     "password",
+    "oxi-password",
     "number",
     "float",
     "textarea",
@@ -145,6 +146,7 @@ def generate_html(spec: dict[str, Any]) -> str:
     use_csrf = bool(spec.get("csrf", True)) and method == "POST"
     controls = spec.get("controls") or []
     has_file = any(c.get("type") == "file" for c in controls)
+    has_oxi_pw = any(c.get("type") == "oxi-password" for c in controls)
     enctype = ' enctype="multipart/form-data"' if has_file else ""
 
     lines: list[str] = [
@@ -154,13 +156,17 @@ def generate_html(spec: dict[str, Any]) -> str:
         '    <meta charset="UTF-8">',
         '    <meta name="viewport" content="width=device-width, initial-scale=1.0">',
         f"    <title>{title}</title>",
+    ]
+    if has_oxi_pw:
+        lines.append('    <script src="/js/oxi-password.js" defer></script>')
+    lines.extend([
         "    <style>",
         "        * { box-sizing: border-box; }",
         "        body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #f4f6f9; color: #1f2937; padding: 1.25rem; }",
         "        .vf-card { max-width: 720px; margin: 0 auto; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }",
         "        .vf-card h1 { margin: 0 0 1rem; font-size: 1.45rem; color: #1e293b; }",
         f"        .vf-grid {{ display: grid; grid-template-columns: 1fr; gap: 1rem; }}",
-    ]
+    ])
     if columns == 2:
         lines.append("        @media (min-width: 640px) { .vf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vf-span-2 { grid-column: span 2; } }")
     lines.extend([
@@ -243,6 +249,21 @@ def generate_html(spec: dict[str, Any]) -> str:
                 f'                <div class="vf-field{span_cls}">'
                 f'<label>{clabel}</label><div>{radios}</div>{help_html}</div>'
             )
+        elif ctype == "oxi-password":
+            attrs: list[str] = []
+            if c.get("max_length") not in (None, ""):
+                attrs.append(f'maxlength="{int(c["max_length"])}"')
+            if cph:
+                attrs.append(f'placeholder="{cph}"')
+            if req:
+                attrs.append("required")
+            attr_str = (" " + " ".join(attrs)) if attrs else ""
+            lines.append(
+                f'                <div class="vf-field{span_cls}">'
+                f'<label for="f_{cname}">{clabel}</label>'
+                f'<oxi-password id="f_{cname}" name="{cname}"{attr_str}></oxi-password>'
+                f'{help_html}</div>'
+            )
         else:
             html_type = "number" if ctype in ("number", "float") else ("datetime-local" if ctype == "datetime" else ctype)
             attrs: list[str] = []
@@ -318,6 +339,8 @@ def generate_oxi_model(spec: dict[str, Any]) -> str:
             kwargs.append(f"default={str(c.get('default', '')).lower() in ('1', 'true', 'yes', 'on')}")
         elif ctype in ("textarea", "email", "password", "date", "datetime", "file"):
             kwargs.append(f'field_type="{ctype}"')
+        elif ctype == "oxi-password":
+            kwargs.append('field_type="password"')
 
         if c.get("required"):
             kwargs.append("required=True")
@@ -842,6 +865,7 @@ const PALETTE = [
         {{ type: "text", label: "Text Input", icon: "Aa" }},
         {{ type: "email", label: "Email", icon: "@" }},
         {{ type: "password", label: "Password", icon: "🔑" }},
+        {{ type: "oxi-password", label: "Oxi Password (Eye)", icon: "👁" }},
         {{ type: "number", label: "Integer Number", icon: "#" }},
         {{ type: "float", label: "Decimal Number", icon: ".0" }},
         {{ type: "textarea", label: "Text Area", icon: "¶" }},
@@ -913,6 +937,7 @@ function makeControl(type) {{
         required: false,
         col_span: (type === "textarea" || type === "heading" || type === "note" || type === "divider" || type === "submit") ? 2 : 1,
     }};
+    if (type === "oxi-password") {{ base.name = "password_" + nextId; base.label = "Password"; base.placeholder = "Enter password"; }}
     if (type === "select" || type === "radio") base.options = ["Option 1", "Option 2", "Option 3"];
     if (type === "submit") {{ base.label = "Submit"; base.button_style = "primary"; }}
     if (type === "reset") {{ base.label = "Reset"; base.button_style = "secondary"; }}
@@ -978,6 +1003,9 @@ function renderControlPreview(c) {{
     if (c.type === "radio") {{
         const opts = (c.options || []).map(o => `<label style="margin-right:0.75rem;font-size:0.86rem;"><input type="radio" disabled> ${{esc(o)}}</label>`).join("");
         return `<span class="vo-preview-lbl">${{esc(c.label)}}${{req}}</span><div>${{opts}}</div>${{help}}`;
+    }}
+    if (c.type === "oxi-password") {{
+        return `<span class="vo-preview-lbl">${{esc(c.label)}}${{req}}</span><div style="position:relative;display:flex;align-items:center;"><input class="vo-preview-inp" type="password" placeholder="${{esc(c.placeholder)}}" value="${{esc(c.default)}}" style="padding-right:2rem;" readonly><span style="position:absolute;right:0.5rem;color:#64748b;font-size:0.9rem;">👁</span></div>${{help}}`;
     }}
     const ht = c.type === "number" || c.type === "float" ? "number" : (c.type === "datetime" ? "datetime-local" : c.type);
     return `<span class="vo-preview-lbl">${{esc(c.label)}}${{req}}</span><input class="vo-preview-inp" type="${{esc(ht)}}" placeholder="${{esc(c.placeholder)}}" value="${{esc(c.default)}}" readonly>${{help}}`;
@@ -1429,6 +1457,16 @@ def mount_visualform(
             allow_save=allow_save,
             model_names=list(model_map.keys()),
         )
+
+    # Serve bundled <oxi-password> Web Component so live preview works standalone too
+    _oxi_pw_js = Path(__file__).resolve().parent / "apps" / "static" / "js" / "oxi-password.js"
+
+    @app.get("/js/oxi-password.js", content_type="application/javascript; charset=utf-8")
+    async def visualform_oxi_password_js():
+        if _oxi_pw_js.is_file():
+            return _oxi_pw_js.read_text(encoding="utf-8")
+        await app.error(404, "oxi-password.js not found")
+        return b""
 
     def _read_json_payload() -> dict[str, Any] | None:
         if isinstance(app.form, dict) and app.form:

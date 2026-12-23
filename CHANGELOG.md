@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.14.3] - 2026-12-23 — `<oxi-password>` Custom Web Component
+
+### Added
+- **Form-associated `<oxi-password>` Web Component (`oxi/apps/static/js/oxi-password.js`)**: Added a zero-dependency Custom Element with Shadow DOM styling, accessible SVG eye/eye-off visibility toggle, native `<form>` submission & constraint validation (`ElementInternals`), Enter-to-submit, `<form>.reset()` handling, and `--oxi-pw-*` CSS theming variables.
+- **Scaffolding & VisualOxi integration (`oxi/scaffolding.py`, `oxi/visualform.py`)**: Automatically copy `oxi-password.js` into `<project>/static/js/` on every scaffolded project, added **Oxi Password (Eye)** to VisualOxi's Controls Palette (emitting `<oxi-password>` + `<script src="/js/oxi-password.js" defer></script>` in generated HTML and `Field(field_type="password")` in generated `OxiModel`), and served `/js/oxi-password.js` in standalone `visualoxi` for live previews.
+
+---
+
 ## [1.14.2] - 2026-12-23 — Oxi Studio Documentation & README Guide
 
 ### Added

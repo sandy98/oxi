@@ -254,6 +254,12 @@ def scaffold_project(target_dir: Path, *, include_demo: bool = False, app_name: 
     write_file(target_dir / "static" / "js" / "index.js", INDEX_JS)
     write_file(target_dir / "static" / "css" / "styles.css", MOBILE_FIRST_CSS)
 
+    # Copy bundled Oxi Web Components (e.g. <oxi-password>) into static/js/
+    oxi_pw_src = OXI_PKG_DIR / "apps" / "static" / "js" / "oxi-password.js"
+    if oxi_pw_src.is_file():
+        shutil.copy2(oxi_pw_src, target_dir / "static" / "js" / oxi_pw_src.name)
+        print(f"  🧩 Copied {target_dir / 'static' / 'js' / oxi_pw_src.name}")
+
     # Copy Oxi logo into static/img/ if available
     logo_src = OXI_PKG_DIR / "apps" / "static" / "img" / "oxi_1_rounded.jpg"
     if logo_src.is_file():
