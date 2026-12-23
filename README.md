@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Current version: <strong>1.14.1</strong>
+  Current version: <strong>1.14.2</strong>
 </p>
 
 <p align="center">
@@ -275,9 +275,53 @@ app.set_next(static_app)        # Fallback to static/CGI serving in pure-Python 
 
 📖 Dive deeper in the docs:
 [OxiApp Guide](https://oxi.readthedocs.io/en/latest/oxiapp.html) ·
+[Oxi Studio & Toolbelt](https://oxi.readthedocs.io/en/latest/studio.html) ·
 [WebSockets & SSE](https://oxi.readthedocs.io/en/latest/realtime.html) ·
 [Forms, Sessions & Auth](https://oxi.readthedocs.io/en/latest/forms_sessions.html) ·
 [API Reference](https://oxi.readthedocs.io/en/latest/api.html)
+
+---
+
+## 🧰 Oxi Studio & Developer Toolbelt
+
+Oxi ships with **Oxi Studio**, a complete zero-dependency suite of CLI and web tools installed automatically with `pip install oxi`:
+
+```bash
+oxi-studio                       # Interactive numbered launcher menu
+oxi-studio demo                  # Run the full-stack Demo App (rundemo)
+oxi-studio scaffold myapp --demo # Generate a mobile-first OxiApp project (scaffolding)
+oxi-studio visual --port 8090    # Launch VisualOxi drag-and-drop form designer (visualoxi)
+oxi-studio models oxi.apps.demo  # Inspect OxiModel schemas in any Python module
+oxi-studio serve app:app         # Start OxiServer (oxiserver)
+oxi-studio build                 # Compile the native C++ OxiServer binary (oxibuild)
+```
+
+| Tool / Module | CLI Command | What It Does |
+| :--- | :--- | :--- |
+| **Unified Launcher** (`oxi.studio`) | `oxi-studio` / `oxistudio` | Interactive menu & direct subcommands for all Oxi tools |
+| **Demo App** (`oxi.rundemo`) | `rundemo` | Launches the live showcase (Auth, Notes CRUD, Admin UI, VisualOxi, WS, SSE, CGI/PHP) |
+| **Project Scaffolding** (`oxi.scaffolding`) | `scaffolding <name> [--demo]` | Generates a mobile-first `OxiApp` skeleton with `<flex-menu>` and optional mounted `/demo` |
+| **Async Data Models** (`oxi.model`) | `oxi-studio models <mod>` | Declarative `OxiModel` + `OxiDB` (zero-dependency SQLite WAL, auto-migrations, `schema()`, `from_form()`) |
+| **Auto Admin UI** (`oxi.admin`) | *(mounted via `mount_admin`)* | Auto-generated, admin-role-protected CRUD dashboard, search, sort, pagination, FK dropdowns, CSV/JSON export |
+| **VisualOxi Designer** (`oxi.visualform`) | `visualoxi` | Visual Basic-style browser drag-and-drop form designer with `OxiModel` import & HTML/Python/Route codegen |
+
+```python
+from oxi import OxiApp, OxiDB, OxiModel, Field, mount_admin, mount_visualform
+
+app = OxiApp("My App")
+db = OxiDB("data/app.sqlite").bind(app)
+
+class Note(OxiModel):
+    __db__ = db
+    id: int = Field(primary_key=True, auto_increment=True)
+    title: str = Field(required=True, max_length=120)
+    done: bool = Field(default=False)
+
+mount_admin(app, models=[Note], prefix="/admin", login_url="/auth")
+mount_visualform(app, prefix="/visualform", models=[Note])
+```
+
+📖 Full guide: [Oxi Studio & Developer Toolbelt](https://oxi.readthedocs.io/en/latest/studio.html)
 
 ---
 
@@ -334,14 +378,16 @@ __config__ = {
 
 ## 🗺️ Roadmap
 
-* **☑ **C++ Engine with Lifespan & CGI
-* **☑ **Julia Engine with Unix Socket IPC
-* **☑ **Python Standalone Engine
-* **☑ **ASGI 3.0 & WebSockets
-* **☑ **WSGI Adapter (Flask/Django support)
-* **□ **HTTP/2 support (coming soon)
-* **□ **Multi-worker mode for C++
-* **□ **Prometheus metrics endpoint
+* **☑** C++ Engine with Lifespan & CGI/PHP
+* **☑** Julia Engine with Unix Socket IPC
+* **☑** Python Standalone Engine
+* **☑** ASGI 3.0, WebSockets & Server-Sent Events (SSE)
+* **☑** WSGI Adapter (Flask/Django support)
+* **☑** Pluggable Sessions, Templates, Auth (`scrypt`/JWT/CSRF/Roles) & FIFO Flash Queue
+* **☑** **Oxi Studio**: `scaffolding`, `OxiModel`, `OxiAdmin`, `VisualOxi` Form Designer & `oxi-studio` CLI
+* **□** Native TLS & HTTP/2 support
+* **□** Reverse Proxy, SCGI & FastCGI (FCGI)
+* **□** Multi-worker mode for C++ & Prometheus metrics endpoint
 
 ## License
 

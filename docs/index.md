@@ -39,6 +39,7 @@ architecture
 oxiapp
 realtime
 forms_sessions
+studio
 ```
 
 ```{toctree}

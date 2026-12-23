@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.14.2] - 2026-12-23 — Oxi Studio Documentation & README Guide
+
+### Added
+- **Oxi Studio documentation (`docs/studio.md`, `docs/index.md`, `README.md`)**: Added a dedicated Sphinx guide and prominent README section documenting `oxi-studio` / `oxistudio`, all console scripts (`rundemo`, `scaffolding`, `visualoxi`, `oxiserver`, `oxibuild`, `mp4parser`), `OxiModel` & `OxiDB`, `OxiAdmin` (`mount_admin`), `VisualOxi` (`mount_visualform`), and the updated roadmap.
+
+---
+
 ## [1.14.1] - 2026-12-23 — Unified `oxi-studio` CLI Launcher
 
 ### Added
