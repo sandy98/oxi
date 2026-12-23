@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.13.0] - 2026-12-23 — Auto-Generated Mobile-First `OxiAdmin` UI
+
+### Added
+- **Zero-dependency Admin UI (`oxi/admin.py`, `oxi/__init__.py`, `docs/api.md`)**: Introduced `OxiAdmin`, `ModelAdminConfig`, and `mount_admin()` powered by `OxiModel.schema()`:
+  - **Admin-protected by default** (`roles=("admin",)`, `require_login=True`) using `OxiApp`'s pluggable auth backend, with optional `on_access(app, user)` hook for custom notices or audit logging.
+  - Auto-generated dashboard (`GET /admin`), mobile-first list view with search/sorting/pagination/FK label resolution (`GET /admin/<model>`), create & edit forms for all `Field` types including FK dropdowns and password visibility toggles (`GET/POST /admin/<model>/new`, `/<pk>/edit`), CSRF-protected delete (`POST /admin/<model>/<pk>/delete`), password-masked CSV/JSON exports (`/export.csv`, `/export.json`), and `/admin/schema.json` introspection.
+- **Demo Admin UI showcase (`oxi/apps/demo.py`, `oxi/apps/static/index.html`)**: Added `DemoContact(OxiModel)` alongside `DemoNote` and mounted `OxiAdmin` at `/admin` in permissive demo mode (flashing a warning for guests / non-admin users and an info banner `"Admin user connected (alice)."` for admin sessions), linked under *Demo App goodies → Admin UI* and from `/notes`.
+
+---
+
 ## [1.12.0] - 2026-12-22 — `OxiModel` Async Data Models, Pluggable `OxiDB` & Demo Notes CRUD
 
 ### Added

@@ -61,6 +61,14 @@ This section contains the automatically generated API documentation for the Oxi 
    :show-inheritance:
 ```
 
+## Admin UI
+
+```{eval-rst}
+.. automodule:: oxi.admin
+   :members: OxiAdmin, ModelAdminConfig, mount_admin
+   :show-inheritance:
+```
+
 ## WebSockets
 
 ```{eval-rst}

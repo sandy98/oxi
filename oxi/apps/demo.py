@@ -27,6 +27,7 @@ try:
     from oxi.oxiapp import OxiApp
     from oxi.auth_backends import hash_password, verify_password, create_jwt, verify_jwt
     from oxi.model import OxiDB, OxiModel, Field, ValidationError
+    from oxi.admin import mount_admin
     from oxi.static import static_app  # type: ignore
     from oxi.server import run
     from oxi.apps.simple_wsgi import application as wsgi_app
@@ -39,6 +40,7 @@ except ImportError:
     from oxiapp import OxiApp
     from auth_backends import hash_password, verify_password, create_jwt, verify_jwt
     from model import OxiDB, OxiModel, Field, ValidationError
+    from admin import mount_admin
     from static import static_app  # type: ignore
     from server import run
     from apps.simple_wsgi import application as wsgi_app
@@ -915,6 +917,19 @@ class DemoNote(OxiModel):
     created_at: str = Field(field_type="datetime", auto_now_add=True, editable=False)
 
 
+class DemoContact(OxiModel):
+    __db__ = demo_notes_db
+    __table__ = "demo_contacts"
+
+    id: int = Field(primary_key=True, auto_increment=True)
+    name: str = Field(required=True, max_length=80, label="Full Name", placeholder="e.g. Ada Lovelace")
+    email: str = Field(field_type="email", required=True, label="Email", placeholder="ada@example.com")
+    team: str = Field(default="engineering", choices=["engineering", "design", "ops", "community"], label="Team")
+    active: bool = Field(default=True, label="Active")
+    notes: str = Field(field_type="textarea", default="", label="Notes", show_in_list=False)
+    created_at: str = Field(field_type="datetime", auto_now_add=True, editable=False)
+
+
 demo_notes_db.bind(app)
 _demo_notes_ready = False
 
@@ -924,9 +939,13 @@ async def _ensure_demo_notes() -> None:
     if _demo_notes_ready:
         return
     await DemoNote.create_table()
+    await DemoContact.create_table()
     if await DemoNote.count() == 0:
         await DemoNote.create(title="Explore OxiModel async SQLite CRUD", category="work", done=False)
         await DemoNote.create(title="Try Oxi Studio scaffolding --demo", category="idea", done=True)
+    if await DemoContact.count() == 0:
+        await DemoContact.create(name="Alice Admin", email="alice@example.com", team="engineering", active=True, notes="Lead maintainer")
+        await DemoContact.create(name="Bob Builder", email="bob@example.com", team="ops", active=True, notes="Deployment & testing")
     _demo_notes_ready = True
 
 
@@ -1009,6 +1028,7 @@ async def notes_list():
                 </div>
                 <div class="oxi-actions">
                     <button type="submit">Add Note</button>
+                    <a class="oxi-btn oxi-btn-accent" href="/admin">Admin UI</a>
                     <a class="oxi-btn oxi-btn-accent" href="/notes/json">JSON API</a>
                     <a class="oxi-btn oxi-btn-alt" href="/">Home</a>
                 </div>
@@ -1091,6 +1111,46 @@ async def notes_json():
         "schema": DemoNote.schema(),
         "items": [n.to_dict() for n in notes],
     }, ensure_ascii=False, indent=2)
+
+
+# ---------------------------------------------------------------------------
+# Oxi Admin UI Demo (/admin) — permissive in demo, admin-protected by default
+# ---------------------------------------------------------------------------
+
+async def _demo_admin_on_access(app_inst: OxiApp, user) -> None:
+    await _ensure_demo_notes()
+    is_admin = bool(user and app_inst._user_has_roles(user, ["admin"]))
+    uname = (user.get("username") if isinstance(user, dict) else getattr(user, "username", "")) if user else ""
+    notice_key = f"admin:{uname}" if is_admin else f"nonadmin:{uname or 'guest'}"
+    if app_inst.session.get("_demo_admin_notice") != notice_key:
+        app_inst.session["_demo_admin_notice"] = notice_key
+        if is_admin:
+            await app_inst.flash(f"Admin user connected ({uname}).", "info")
+        elif uname:
+            await app_inst.flash(
+                f"Demo mode: '{uname}' is not an admin. Access is allowed here for demo purposes "
+                f"(by default /admin requires the 'admin' role — sign in as 'alice' at /auth).",
+                "warning",
+            )
+        else:
+            await app_inst.flash(
+                "Demo mode: browsing Admin UI without admin privileges. "
+                "By default /admin requires the 'admin' role (sign in as 'alice' at /auth).",
+                "warning",
+            )
+
+
+mount_admin(
+    app,
+    models=[DemoNote, DemoContact],
+    prefix="/admin",
+    title="Oxi Demo Admin",
+    roles=None,
+    require_login=False,
+    login_url="/auth",
+    home_url="/",
+    on_access=_demo_admin_on_access,
+)
 
 
 app.mount(wsgi_app, mounted_path="/wsgi")
