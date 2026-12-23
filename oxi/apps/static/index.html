@@ -3,8 +3,24 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="OxiServer & OxiApp — Polyglot ASGI/WSGI Web Server and Framework">
+    <meta name="description" content="OxiServer & OxiApp — Polyglot ASGI/WSGI Web Server, Batteries-Included Framework & Oxi Studio">
+    <meta name="theme-color" content="#008080">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Oxi Demo">
+    <meta property="og:title" content="OxiServer & OxiApp — Live Demo">
+    <meta property="og:description" content="Polyglot ASGI/WSGI Web Server (C++, Julia, Python), OxiApp Framework, OxiModel, OxiAdmin & VisualOxi Form Designer.">
+    <meta property="og:url" content="https://oxidemo.servepics.com/">
+    <meta property="og:image" content="https://oxidemo.servepics.com/img/oxi_icon_520.png">
+    <meta property="og:image:width" content="520">
+    <meta property="og:image:height" content="520">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="OxiServer & OxiApp — Live Demo">
+    <meta name="twitter:description" content="Polyglot ASGI/WSGI Web Server, OxiApp Framework & Oxi Studio.">
+    <meta name="twitter:image" content="https://oxidemo.servepics.com/img/oxi_icon_520.png">
     <title>OxiServer Demo App</title>
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="/img/oxi_icon_192.png">
+    <link rel="apple-touch-icon" href="/img/oxi_icon_192.png">
     <link rel="stylesheet" href="/css/index.css">
     <script src="https://unpkg.com/@esavoretti/flexmenu" type="module"></script>
     <script src="/js/index.js" type="module"></script>
@@ -172,5 +188,12 @@
     <footer class="oxi-footer">
         &copy; 2026 Domingo E. Savoretti &mdash; OxiServer &amp; OxiApp
     </footer>
+    <script>
+        if ("serviceWorker" in navigator) {
+            window.addEventListener("load", () => {
+                navigator.serviceWorker.register("/sw.js").catch(() => {});
+            });
+        }
+    </script>
 </body>
 </html>

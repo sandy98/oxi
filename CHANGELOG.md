@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.14.7] - 2026-12-23 — Demo PWA Manifest, Service Worker & Social Preview Icons
+
+### Added
+- **PWA & OpenGraph/Twitter preview assets (`oxi/apps/static/`)**: Added `manifest.json`, network-first `sw.js` (bypassing SSE, WebSockets, and `/api/`), and square PNG icons (`img/oxi_icon_520.png`, `img/oxi_icon_512.png`, `img/oxi_icon_192.png`), and wired `<link rel="manifest">`, `theme-color`, Apple touch icon, OpenGraph/Twitter Card meta tags, and Service Worker registration in `oxi/apps/static/index.html`.
+
+---
+
 ## [1.14.6] - 2026-12-23 — Live Demo Site Links in README & Docs
 
 ### Changed

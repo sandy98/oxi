@@ -1,0 +1,52 @@
+{
+  "name": "OxiServer & OxiApp Demo",
+  "short_name": "Oxi Demo",
+  "description": "Polyglot ASGI/WSGI Web Server, Batteries-Included Framework & Oxi Studio Showcase",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f6f9",
+  "theme_color": "#008080",
+  "icons": [
+    {
+      "src": "/img/oxi_icon_192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/img/oxi_icon_512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/img/oxi_icon_520.png",
+      "sizes": "520x520",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Admin UI",
+      "url": "/admin",
+      "description": "Auto-generated OxiAdmin CRUD dashboard"
+    },
+    {
+      "name": "VisualOxi Designer",
+      "url": "/visualform",
+      "description": "Drag-and-drop web form studio"
+    },
+    {
+      "name": "Notes CRUD",
+      "url": "/notes",
+      "description": "OxiModel async SQLite CRUD demo"
+    },
+    {
+      "name": "Auth Test",
+      "url": "/auth",
+      "description": "Session Auth, CSRF, Roles & JWT demo"
+    }
+  ]
+}
