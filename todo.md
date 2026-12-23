@@ -1,0 +1,41 @@
+# Oxi — Technical Roadmap & TODO
+
+## Strategic Trajectory
+
+Oxi has crossed the threshold from a personal framework into a cohesive, full-stack Python web platform with a clear identity of its own. The **App + Oxi Studio** side (`v1.14.x`) is complete and production-tested; the next phase focuses on **edge/transport maturity**, **multi-engine parity**, **automated CI**, and **packaging polish**.
+
+---
+
+## 1. Server & Transport Roadmap
+
+- [ ] **Native TLS (HTTPS)**
+  - Terminate TLS natively in OxiServer (Python `ssl.SSLContext` & C++ OpenSSL) with ALPN negotiation (`h2`, `http/1.1`), cert/key config in `config.json` and CLI flags.
+- [ ] **HTTP/2 Support**
+  - Built on top of TLS + ALPN (`h2`), multiplexing streams cleanly onto the ASGI/WSGI dispatch layer.
+- [ ] **Reverse Proxy**
+  - Upstream HTTP/WebSocket forwarding with `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`, and route/prefix rules.
+- [ ] **SCGI Support**
+  - Native SCGI gateway alongside existing out-of-the-box CGI/PHP support.
+- [ ] **FastCGI (FCGI) Support**
+  - Native FastCGI client for persistent PHP-FPM and external FCGI application pools.
+
+---
+
+## 2. Multi-Engine Parity & Conformance
+
+- [ ] **Bring `oxi/server.jl` (Julia engine) back to parity** with the C++ and pure-Python engines.
+- [ ] **Shared Engine Conformance Suite**: Run the same HTTP/1.1, RFC 6455 WebSocket, SSE, ASGI Lifespan, Range streaming, and CGI/PHP test matrix against all three engines (`python`, `cpp`, `julia`) to prevent drift.
+
+---
+
+## 3. Testing, CI & Maintainability
+
+- [x] **In-Repo Automated Test Suite (`tests/`)**: Migrate verification suites (routing, sessions, flashes, templates, auth, models, admin, visualform, studio, scaffolding & `<oxi-password>`) into a tracked `tests/` directory runnable via `python3 -m unittest discover -s tests -v` or `pytest`.
+- [x] **GitHub Actions CI**: Run the test suite (Python 3.10–3.12) and strict Sphinx docs build (`sphinx -W`) automatically on every push and pull request (`.github/workflows/ci.yml`).
+- [ ] **Gradual Modularization of `oxi/tina/tinapp.py`**: Keep the battle-tested ~3,000-line core stable while extracting/keeping new capabilities modular in `oxi/`.
+
+---
+
+## 4. Packaging Polish
+
+- [ ] **Trim / Split Demo Media Assets**: The `py3-none-any` wheel is currently ~5.5 MB largely due to bundled media in `oxi/apps/static/`. Consider trimming or optionalizing large demo media files so `pip install oxi` is even lighter and faster.

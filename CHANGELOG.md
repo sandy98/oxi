@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.14.4] - 2026-12-23 — In-Repo `tests/` Suite, GitHub Actions CI, Rationale & Roadmap
+
+### Added
+- **Zero-dependency in-repo test suite (`tests/`)**: Added 11 tracked `unittest`-compatible test modules (`test_routing`, `test_tinapp_sessions`, `test_session_backends`, `test_flashes`, `test_templates`, `test_auth`, `test_model`, `test_admin`, `test_visualform`, `test_studio`, `test_scaffolding`), runnable via `python3 -m unittest discover -s tests -v` or `pytest`.
+- **GitHub Actions CI (`.github/workflows/ci.yml`)**: Automated test matrix across Python 3.10, 3.11, and 3.12 plus strict Sphinx docs build (`sphinx -W`) on every push and pull request.
+- **Architectural docs (`rationale.md`, `todo.md`)**: Documented Oxi's design rationale (*Batteries Included, Zero Lock-In*, polyglot engines, Oxi Studio integration) and technical roadmap (TLS, HTTP/2, Reverse Proxy, SCGI, FastCGI, and multi-engine conformance).
+
+---
+
 ## [1.14.3] - 2026-12-23 — `<oxi-password>` Custom Web Component
 
 ### Added
