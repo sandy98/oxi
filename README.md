@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/sandy98/oxi/main/oxi/apps/static/img/oxi_1_rounded.jpg" alt="Oxi Logo" width="125px" />
+  <img src="https://raw.githubusercontent.com/sandy98/oxi/main/oxi/apps/static/img/oxi_logo.png" alt="Oxi Logo" width="125px" />
 </p>
 
 <p align="center">
-  Current version: <strong>1.14.7</strong>
+  Current version: <strong>1.14.8</strong>
 </p>
 
 <p align="center">

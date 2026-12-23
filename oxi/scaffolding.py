@@ -260,8 +260,8 @@ def scaffold_project(target_dir: Path, *, include_demo: bool = False, app_name: 
         shutil.copy2(oxi_pw_src, target_dir / "static" / "js" / oxi_pw_src.name)
         print(f"  🧩 Copied {target_dir / 'static' / 'js' / oxi_pw_src.name}")
 
-    # Copy Oxi logo into static/img/ if available
-    logo_src = OXI_PKG_DIR / "apps" / "static" / "img" / "oxi_1_rounded.jpg"
+    # Copy circular transparent Oxi logo into static/img/ if available
+    logo_src = OXI_PKG_DIR / "apps" / "static" / "img" / "oxi_logo.png"
     if logo_src.is_file():
         shutil.copy2(logo_src, target_dir / "static" / "img" / logo_src.name)
         print(f"  🖼️  Copied {target_dir / 'static' / 'img' / logo_src.name}")

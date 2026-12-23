@@ -83,7 +83,7 @@ async def index():
 <body>
     <main class="oxi-container">
         <div class="oxi-card" style="text-align: center;">
-            <img src="/img/oxi_1_rounded.jpg" alt="Oxi Logo" class="oxi-logo">
+            <img src="/img/oxi_logo.png" alt="Oxi Logo" class="oxi-logo">
             <h1>Hello from {html.escape(app.name)} / v.{html.escape(str(app.version))}!</h1>
             <p style="font-size: 1.25rem; font-weight: 700; color: var(--oxi-text);">
                 You're visitor # {visitors}!
@@ -548,7 +548,7 @@ async def about_oxi():
 <body>
     <main class="oxi-container">
         <section class="oxi-hero">
-            <img src="/img/oxi_1_rounded.jpg" alt="Oxi Logo" class="oxi-logo">
+            <img src="/img/oxi_logo.png" alt="Oxi Logo" class="oxi-logo">
             <h1>About Oxi</h1>
             <span class="oxi-badge">Version {html.escape(str(app.version))} &bull; Python {html.escape(py_ver)}</span>
         </section>

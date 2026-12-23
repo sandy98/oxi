@@ -3,13 +3,14 @@
  * Network-first strategy with static shell fallback.
  * Bypasses non-GET requests, SSE streams, and dynamic API endpoints.
  */
-const CACHE_NAME = "oxi-demo-v1";
+const CACHE_NAME = "oxi-demo-v2";
 const PRECACHE_URLS = [
     "/",
     "/manifest.json",
     "/css/index.css",
     "/js/index.js",
     "/js/oxi-password.js",
+    "/img/oxi_logo.png",
     "/img/oxi_icon_192.png",
     "/img/oxi_icon_512.png",
     "/img/oxi_icon_520.png",

@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.14.8] - 2026-12-23 — Circular Transparent Oxi Logos & Icons
+
+### Changed
+- **Perfectly round, transparent-background logos & icons (`oxi/apps/static/img/`, `oxi/apps/static/favicon.ico`, `README.md`, `docs/index.md`, `oxi/apps/demo.py`, `oxi/scaffolding.py`, `oxi/apps/static/sw.js`)**: Replaced squircle/white-corner logos with 4× anti-aliased circular RGBA PNGs (`oxi_logo.png`, `oxi_icon.png`, `oxi_icon_192.png`, `oxi_icon_512.png`, `oxi_icon_520.png`) and a multi-resolution circular `favicon.ico`, updating all references across README, Sphinx docs, Demo App, Service Worker precache, and `scaffolding`.
+
+---
+
 ## [1.14.7] - 2026-12-23 — Demo PWA Manifest, Service Worker & Social Preview Icons
 
 ### Added
