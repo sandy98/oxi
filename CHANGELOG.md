@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.14.1] - 2026-12-23 — Unified `oxi-studio` CLI Launcher
+
+### Added
+- **Unified Oxi Studio CLI (`oxi/studio.py`, `oxi/__init__.py`, `pyproject.toml`, `docs/api.md`)**: Added the `oxi-studio` (and `oxistudio`) console entry point providing both an interactive numbered menu and direct subcommands (`demo`, `scaffold`, `visual`, `serve`, `build`, `models <module> [--json]`) uniting the Oxi developer toolbelt (`rundemo`, `scaffolding`, `visualoxi`, `oxiserver`, `oxibuild`, and `OxiModel` schema inspection).
+
+---
+
 ## [1.14.0] - 2026-12-23 — `VisualOxi` Browser-Based Drag-and-Drop Form Designer
 
 ### Added

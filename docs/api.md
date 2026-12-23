@@ -76,6 +76,13 @@ This section contains the automatically generated API documentation for the Oxi 
    :members: mount_visualform, create_visualform_app, model_to_form_spec, generate_html, generate_oxi_model, generate_oxi_routes
 ```
 
+## Oxi Studio CLI
+
+```{eval-rst}
+.. automodule:: oxi.studio
+   :members: discover_models, cmd_models, interactive_menu, main
+```
+
 ## WebSockets
 
 ```{eval-rst}

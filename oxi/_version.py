@@ -1,4 +1,4 @@
 # -*- coding: utf-8 -*-
 """Single source of truth for the Oxi package version."""
 
-__version__ = "1.14.0"
+__version__ = "1.14.1"
