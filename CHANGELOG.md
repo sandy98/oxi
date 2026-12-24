@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.15.1] - 2026-12-24 — Native TLS Documentation in README & Quickstart
+
+### Changed
+- **Native TLS documentation (`README.md`, `docs/quickstart.md`)**: Documented `--ssl-certfile`/`--cert`, `--ssl-keyfile`/`--key`, `--ssl-ca-certs`, `OXI_SSL_*` environment variables, `config.json` TLS settings, `oxi.tls.generate_self_signed_cert()`, C++/OpenSSL auto-detection in `oxibuild`, and updated the README roadmap.
+
+---
+
 ## [1.15.0] - 2026-12-23 — Native TLS (HTTPS & WSS) in Python & C++/OpenSSL Engines
 
 ### Added

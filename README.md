@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Current version: <strong>1.15.0</strong>
+  Current version: <strong>1.15.1</strong>
 </p>
 
 <p align="center">
@@ -362,6 +362,27 @@ OxiServer is a **three-tier** system. When a request arrives:
 
 This hybrid approach means you get the raw network speed of C++ for static files, and the ecosystem of Python for dynamic logic.
 
+## 🔒 Native TLS (HTTPS & WSS)
+
+Both the **C++23 OpenSSL engine** (auto-enabled by `oxibuild` when `libssl-dev` is present) and the **pure-Python asyncio engine** terminate TLS 1.2/1.3 natively with ALPN support — automatically setting ASGI `scope["scheme"] = "https"`, `"wss"` for WebSockets, `wsgi.url_scheme = "https"`, and `Secure` session cookies:
+
+```bash
+# Start OxiServer over HTTPS & WSS
+oxiserver app:app -p 8443 --ssl-certfile cert.pem --ssl-keyfile key.pem
+# Short aliases: --cert and --key (plus optional --ssl-ca-certs for mTLS)
+oxiserver app:app -p 8443 --cert fullchain.pem --key privkey.pem
+```
+
+Or configure TLS via environment variables (`OXI_SSL_CERTFILE`, `OXI_SSL_KEYFILE`, `OXI_SSL_CA_CERTS`), `config.json`, or Python:
+
+```python
+from oxi.server import run
+from oxi.tls import generate_self_signed_cert  # handy for local dev
+
+generate_self_signed_cert("cert.pem", "key.pem")
+run(app, host="0.0.0.0", port=8443, ssl_certfile="cert.pem", ssl_keyfile="key.pem")
+```
+
 ## 🛠️ Configuration
 
 Customize OxiServer defaults in `oxi/config.py` (or override per-project with a `config.json` in your working directory):
@@ -374,6 +395,9 @@ __config__ = {
     "allow_dirlisting": True,
     "allow_cgi": True,
     "max_body_size": 10 * 1024 * 1024,  # 10 MB limit for CGI requests
+    "ssl_certfile": None,               # Optional PEM cert path for HTTPS
+    "ssl_keyfile": None,                # Optional PEM private key path
+    "ssl_ca_certs": None,               # Optional CA bundle for client verification
 }
 ```
 ---
@@ -387,7 +411,8 @@ __config__ = {
 * **☑** WSGI Adapter (Flask/Django support)
 * **☑** Pluggable Sessions, Templates, Auth (`scrypt`/JWT/CSRF/Roles) & FIFO Flash Queue
 * **☑** **Oxi Studio**: `scaffolding`, `OxiModel`, `OxiAdmin`, `VisualOxi` Form Designer & `oxi-studio` CLI
-* **□** Native TLS & HTTP/2 support
+* **☑** **Native TLS (HTTPS & WSS)** in both C++/OpenSSL and pure-Python engines
+* **□** HTTP/2 support (via ALPN)
 * **□** Reverse Proxy, SCGI & FastCGI (FCGI)
 * **□** Multi-worker mode for C++ & Prometheus metrics endpoint
 

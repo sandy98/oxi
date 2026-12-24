@@ -100,7 +100,32 @@ oxiserver app:app --python
 oxiserver app:app --julia
 ```
 
-## 6. Next steps
+## 6. Enabling Native TLS (HTTPS & WSS)
+
+OxiServer supports native TLS 1.2/1.3 (with ALPN) in both the **pure-Python engine** and the **C++ engine** (when compiled with OpenSSL headers such as `libssl-dev` installed).
+
+```bash
+# Generate a local self-signed dev certificate with oxi.tls
+python3 -c 'from oxi.tls import generate_self_signed_cert; generate_self_signed_cert("cert.pem", "key.pem")'
+
+# Launch OxiServer over HTTPS & WSS
+oxiserver app:app -p 8443 --ssl-certfile cert.pem --ssl-keyfile key.pem
+# Short aliases: --cert and --key (optional --ssl-ca-certs for mTLS)
+```
+
+TLS paths can also be supplied via `OXI_SSL_CERTFILE` / `OXI_SSL_KEYFILE` / `OXI_SSL_CA_CERTS` environment variables, `config.json` (`"ssl_certfile"`, `"ssl_keyfile"`, `"ssl_ca_certs"`), or programmatically:
+
+```python
+from oxi.server import run
+
+run(app, host="0.0.0.0", port=8443, ssl_certfile="cert.pem", ssl_keyfile="key.pem")
+```
+
+When TLS is active, OxiServer automatically sets `scope["scheme"] = "https"` (`"wss"` for WebSockets) and `wsgi.url_scheme = "https"`, so `OxiApp` automatically marks session cookies `Secure`.
+
+## 7. Next steps
+
+*   Explore {doc}`Oxi Studio & Developer Toolbelt <studio>` (`oxi-studio`, `scaffolding`, `OxiModel`, `OxiAdmin`, and `VisualOxi`).
 
 *   Read the {doc}`Architecture Guide <architecture>` to understand how the C++ and Python engines communicate.
     
