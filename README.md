@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Current version: <strong>1.18.0</strong>
+  Current version: <strong>2.0.0</strong>
 </p>
 
 <p align="center">
@@ -412,16 +412,17 @@ gateway = ProxyRouter({
 
 > **Tip:** When proxying a full external website whose HTML uses root-relative links (`/css/...`), either mount at `/` via `ProxyRouter` or set `app.next = ReverseProxyApp("https://...")` so local routes take precedence and unmatched paths fall through. Pass `ssl_verify=False` for self-signed internal upstreams. See the [Quickstart Reverse Proxy Guide](https://oxi.readthedocs.io/en/latest/quickstart.html#zero-dependency-reverse-proxy-http-sse-websockets) for details.
 
-## 🔌 Native SCGI Gateway (TCP & Unix Sockets)
+## 🔌 Native SCGI & FastCGI (PHP-FPM) Gateways
 
-Forward routes or whole apps to SCGI 1.0 backends over TCP or Unix domain sockets (with round-robin pools and streaming responses):
+Forward routes or whole apps to SCGI 1.0 or FastCGI 1.0 backends (including persistent **PHP-FPM** pools) over TCP or Unix domain sockets — zero external dependencies, round-robin pools, and streaming responses:
 
 ```python
-from oxi import OxiApp, SCGIApp, mount_scgi
+from oxi import OxiApp, mount_scgi, mount_fcgi
 
 app = OxiApp("Gateway")
 mount_scgi(app, "/scgi", "127.0.0.1:4000")
-mount_scgi(app, "/legacy", "unix:///run/legacy.sock")
+mount_fcgi(app, "/php", "127.0.0.1:9000", document_root="/var/www/html")
+mount_fcgi(app, "/blog", "unix:///run/php/php-fpm.sock", script_filename="/var/www/blog/index.php")
 ```
 
 ## 🛠️ Configuration
@@ -456,7 +457,7 @@ __config__ = {
 * **☑** **Native HTTP/2 (`h2` ALPN & `h2c`)** zero-dependency RFC 9113 + RFC 7541 HPACK engine
 * **☑** **Reverse Proxy** (`oxi.proxy`: HTTP/HTTPS, SSE streaming, WebSocket tunneling & round-robin load balancing)
 * **☑** **SCGI Gateway** (`oxi.scgi`: zero-dependency async SCGI 1.0 over TCP & Unix sockets + `mount_scgi`)
-* **□** FastCGI (FCGI)
+* **☑** **FastCGI (FCGI) Client** (`oxi.fcgi`: zero-dependency async FastCGI 1.0 for PHP-FPM & FCGI pools over TCP & Unix sockets + `mount_fcgi`)
 * **□** Multi-worker mode for C++ & Prometheus metrics endpoint
 
 ## License

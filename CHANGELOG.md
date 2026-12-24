@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.0.0] - 2026-12-24 — Native Async FastCGI (`oxi.fcgi`) & Full Dual-Stack Roadmap Milestone
+
+### Added
+- **Zero-dependency FastCGI 1.0 ASGI 3.0 client (`oxi/fcgi.py`, `oxi/__init__.py`)**: Implemented `FastCGIApp` and `mount_fcgi()` supporting TCP (`host:port`, `fcgi://host:port`, `(host, port)`), Unix domain sockets (`unix:///run/php/php-fpm.sock`), round-robin pools, full FastCGI 1.0 binary record framing (`FCGI_BEGIN_REQUEST`, `FCGI_PARAMS` with 1/4-byte NV length encoding, 64 KiB `FCGI_STDIN` chunking, streaming `FCGI_STDOUT`, `FCGI_STDERR` logging, `FCGI_END_REQUEST`), PHP-FPM `SCRIPT_FILENAME` + `REDIRECT_STATUS=200` support, and `502`/`504` error handling.
+- **Tests & documentation (`tests/test_fcgi.py`, `README.md`, `docs/quickstart.md`, `docs/api.md`, `todo.md`)**: Added unit and live end-to-end TCP & Unix socket FastCGI tests (including > 64 KiB `FCGI_STDIN` chunking, 4-byte NV pairs, `FCGI_STDERR`, `mount_fcgi()` on `OxiApp`, `502`, and `504`), completing 100% of both the **Oxi Studio** (`scaffolding`, `OxiModel`, `OxiAdmin`, `VisualOxi`, `oxi-studio`) and **Server Transport** (Native TLS, HTTP/2 `h2`/`h2c`, Reverse Proxy, SCGI, FastCGI) roadmaps.
+
+---
+
 ## [1.18.0] - 2026-12-24 — Native Async SCGI Gateway (`oxi.scgi`)
 
 ### Added

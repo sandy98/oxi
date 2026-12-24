@@ -16,8 +16,8 @@ Oxi has crossed the threshold from a personal framework into a cohesive, full-st
   - Zero-dependency async HTTP/HTTPS, SSE streaming, and WebSocket reverse proxy (`oxi/proxy.py`: `ReverseProxyApp`, `ProxyRouter` with longest-prefix & round-robin load balancing, `mount_proxy`, `X-Forwarded-*` & RFC 9110 hop-by-hop header hygiene, 502/504 handling).
 - [x] **SCGI Support**
   - Zero-dependency async SCGI 1.0 gateway (`oxi/scgi.py`: `SCGIApp`, `mount_scgi`, TCP & Unix domain sockets, round-robin pools, streaming responses, 502/504 handling).
-- [ ] **FastCGI (FCGI) Support**
-  - Native FastCGI client for persistent PHP-FPM and external FCGI application pools.
+- [x] **FastCGI (FCGI) Support**
+  - Zero-dependency async FastCGI 1.0 client (`oxi/fcgi.py`: `FastCGIApp`, `mount_fcgi`, TCP & Unix sockets, PHP-FPM ready, 1/4-byte NV encoding, 64 KiB chunking, streaming `FCGI_STDOUT`, `FCGI_STDERR` logging, 502/504 handling).
 
 ---
 

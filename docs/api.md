@@ -139,6 +139,13 @@ This section contains the automatically generated API documentation for the Oxi 
    :members: SCGIApp, mount_scgi, encode_netstring, build_scgi_headers, parse_cgi_response_head
 ```
 
+## FastCGI Client
+
+```{eval-rst}
+.. automodule:: oxi.fcgi
+   :members: FastCGIApp, mount_fcgi, encode_record, encode_stream_records, encode_nv_pair, decode_nv_pairs, read_record, build_fcgi_params
+```
+
 ## Oxi Static
 
 ```{eval-rst}

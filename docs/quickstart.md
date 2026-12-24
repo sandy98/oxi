@@ -191,7 +191,34 @@ scgi_pool = SCGIApp(["127.0.0.1:4001", "127.0.0.1:4002"], timeout=15.0)
 
 `SCGIApp` encodes the request headers as a DJB netstring with `CONTENT_LENGTH` first and `SCGI=1` per the SCGI 1.0 specification, streams the response body over ASGI 3.0, and returns clean `502 Bad Gateway` / `504 Gateway Timeout` responses on backend errors.
 
-## 9. Next steps
+## 9. Native FastCGI (FCGI 1.0) Client for PHP-FPM & FCGI Pools
+
+Oxi also includes a zero-dependency async **FastCGI 1.0** client in `oxi.fcgi` (`FastCGIApp` and `mount_fcgi`) for persistent **PHP-FPM** daemons and external FastCGI application pools over **TCP** (`"127.0.0.1:9000"`, `"fcgi://127.0.0.1:9000"`) or **Unix domain sockets** (`"unix:///run/php/php-fpm.sock"`):
+
+```python
+from oxi import OxiApp, FastCGIApp, mount_fcgi
+
+app = OxiApp("PHP-FPM Gateway")
+
+# Mount a PHP-FPM directory under /php (auto-resolves SCRIPT_FILENAME + REDIRECT_STATUS=200)
+mount_fcgi(app, "/php", "127.0.0.1:9000", document_root="/var/www/html")
+
+# Or mount a front-controller PHP app (Laravel, Symfony, WordPress) over a Unix socket:
+mount_fcgi(
+    app,
+    "/blog",
+    "unix:///run/php/php8.3-fpm.sock",
+    document_root="/var/www/blog/public",
+    script_filename="/var/www/blog/public/index.php",
+)
+
+# Or run a standalone round-robin FastCGI pool directly under oxiserver:
+php_pool = FastCGIApp(["127.0.0.1:9001", "127.0.0.1:9002"], document_root="/var/www/html")
+```
+
+`FastCGIApp` implements the binary FastCGI 1.0 record layer (`FCGI_BEGIN_REQUEST`, `FCGI_PARAMS` with 1/4-byte length encoding, `FCGI_STDIN`, streaming `FCGI_STDOUT`, `FCGI_STDERR` logging, and `FCGI_END_REQUEST`) with automatic 64 KiB record chunking and clean `502` / `504` handling.
+
+## 10. Next steps
 
 *   Explore {doc}`Oxi Studio & Developer Toolbelt <studio>` (`oxi-studio`, `scaffolding`, `OxiModel`, `OxiAdmin`, and `VisualOxi`).
 
