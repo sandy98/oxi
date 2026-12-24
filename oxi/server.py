@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 # master_worker.py
-import socket, struct, asyncio, os, sys, subprocess, json, importlib
+import socket, struct, asyncio, os, sys, subprocess, json, importlib, ssl
 import inspect, io, hashlib, base64, logging, signal
 from urllib.parse import urlparse, unquote
 from http import HTTPStatus
@@ -81,8 +81,10 @@ except ImportError:
 
 try:
     from .ws_backends import resolve_ws_backend
+    from .tls import build_ssl_context, resolve_tls_config
 except ImportError:
     from ws_backends import resolve_ws_backend
+    from tls import build_ssl_context, resolve_tls_config
 
 VERSION = version
 CONFIG = config
@@ -530,6 +532,8 @@ async def get_scope(request:dict, reader:asyncio.StreamReader, writer:asyncio.St
     scope["_oxi_version"] = request.get("version", version) # Internal use only
 
     remote_addr = writer.get_extra_info('peername')
+    if not isinstance(remote_addr, (tuple, list)) or len(remote_addr) < 2:
+        remote_addr = ("127.0.0.1", 0)
     if "X-Forwarded-For".lower().encode() in dict_headers:
         remote_addr = (dict_headers["X-Forwarded-For".lower().encode()], remote_addr[1])
     if "X-Real-IP".lower().encode() in dict_headers:
@@ -543,6 +547,8 @@ async def get_scope(request:dict, reader:asyncio.StreamReader, writer:asyncio.St
     sock = transport.get_extra_info('socket')
 
     local_addr = writer.get_extra_info('sockname')
+    if not isinstance(local_addr, (tuple, list)) or len(local_addr) < 2:
+        local_addr = ("127.0.0.1", 0)
     local_ip, local_port = local_addr[:2]
     local_port = int(local_port) if local_port else None
     server_name = f"OxiServer/{request.get('version', '0.0.1')}"
@@ -564,7 +570,7 @@ async def get_scope(request:dict, reader:asyncio.StreamReader, writer:asyncio.St
         "asgi": {"version": "3.0"},
         "http_version": http_version,
         "method": method,
-        "scheme": url.scheme or "http",
+        "scheme": request.get("scheme") or url.scheme or "http",
         "path": url.path,
         "query_string": request.get("query_string", "").encode('latin-1'),
         "x-real-ip": remote_ip,
@@ -1511,24 +1517,44 @@ async def cancel_pending_tasks(loop: asyncio.AbstractEventLoop, timeout: float =
     except asyncio.TimeoutError:
         pass
 
-def run_standalone_server(host: str, port: int, python_app, loop: asyncio.AbstractEventLoop):
+async def create_standalone_server(
+    host: str,
+    port: int,
+    python_app,
+    *,
+    loop: asyncio.AbstractEventLoop | None = None,
+    ssl_context: ssl.SSLContext | None = None,
+    reuse_port: bool = True,
+):
+    """Create and start an ``asyncio`` TCP/TLS server dispatching into ``process_message``."""
+    active_loop = loop or asyncio.get_running_loop()
 
-    # =====================================================================
-    # 🟢 MODE 1: STANDALONE 
-    # =====================================================================
     async def standalone_client_callback(reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
         client_sock = writer.get_extra_info('socket')
         if client_sock is None:
             writer.close()
             return
 
+        ssl_obj = writer.get_extra_info('ssl_object')
+        is_tls = ssl_obj is not None
+
         request_data = None
-        try:    
+        try:
             request_data = await parse_standalone_request(reader)
         except KeyboardInterrupt:
             return
+        except Exception:
+            request_data = None
         if request_data:
-            loop.create_task(process_message(client_sock, request_data, python_app, reader, writer))
+            if is_tls:
+                request_data["scheme"] = "https"
+                try:
+                    alpn = ssl_obj.selected_alpn_protocol()
+                    if alpn:
+                        request_data["alpn_protocol"] = alpn
+                except Exception:
+                    pass
+            active_loop.create_task(process_message(client_sock, request_data, python_app, reader, writer))
         else:
             try:
                 writer.close()
@@ -1536,6 +1562,41 @@ def run_standalone_server(host: str, port: int, python_app, loop: asyncio.Abstra
             except Exception:
                 pass
 
+    return await asyncio.start_server(
+        standalone_client_callback,
+        host,
+        port,
+        ssl=ssl_context,
+        reuse_address=True,
+        reuse_port=reuse_port,
+    )
+
+
+def run_standalone_server(
+    host: str,
+    port: int,
+    python_app,
+    loop: asyncio.AbstractEventLoop,
+    *,
+    ssl_context: ssl.SSLContext | None = None,
+    ssl_certfile: str | None = None,
+    ssl_keyfile: str | None = None,
+    ssl_keyfile_password: str | None = None,
+    ssl_ca_certs: str | None = None,
+):
+    if ssl_context is None:
+        cert, key, pwd, ca = resolve_tls_config(
+            ssl_certfile=ssl_certfile,
+            ssl_keyfile=ssl_keyfile,
+            ssl_keyfile_password=ssl_keyfile_password,
+            ssl_ca_certs=ssl_ca_certs,
+            config=CONFIG,
+        )
+        ssl_context = build_ssl_context(cert, key, password=pwd, ca_certs=ca)
+
+    # =====================================================================
+    # 🟢 MODE 1: STANDALONE 
+    # =====================================================================
     async def start_standalone_server():
         if uvloop_available:
             print(f"{CYAN}[Python Worker]{RESET} Asyncio using Uvloop.")
@@ -1550,8 +1611,16 @@ def run_standalone_server(host: str, port: int, python_app, loop: asyncio.Abstra
             print(f"\n\033[31m[Server]\033[0m Aborting startup: {e}")
             return
 
-        server = await asyncio.start_server(standalone_client_callback, host, port, reuse_address=True, reuse_port=True)
-        sys.stdout.write(f"\nPYTHON: 🚀 Oxi-Standalone ASGI/WSGI Server active at http://{host}:{port} (PID: {os.getpid()})\n")
+        server = await create_standalone_server(
+            host,
+            port,
+            python_app,
+            loop=loop,
+            ssl_context=ssl_context,
+        )
+        scheme = "https" if ssl_context is not None else "http"
+        tls_tag = " [TLS]" if ssl_context is not None else ""
+        sys.stdout.write(f"\nPYTHON: 🚀 Oxi-Standalone ASGI/WSGI Server{tls_tag} active at {scheme}://{host}:{port} (PID: {os.getpid()})\n")
         sys.stdout.flush()
         
         # 🚀 Create an event to signal shutdown gracefully
@@ -1684,11 +1753,31 @@ def run_worker_server(python_app, loop: asyncio.AbstractEventLoop):
                 pass
             loop.close()
 
-def run(app, host:str="0.0.0.0", port:int=8086):
+def run(
+    app,
+    host: str = "0.0.0.0",
+    port: int = 8086,
+    *,
+    ssl_context: ssl.SSLContext | None = None,
+    ssl_certfile: str | None = None,
+    ssl_keyfile: str | None = None,
+    ssl_keyfile_password: str | None = None,
+    ssl_ca_certs: str | None = None,
+):
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
     try:
-        run_standalone_server(host, port, app, loop) 
+        run_standalone_server(
+            host,
+            port,
+            app,
+            loop,
+            ssl_context=ssl_context,
+            ssl_certfile=ssl_certfile,
+            ssl_keyfile=ssl_keyfile,
+            ssl_keyfile_password=ssl_keyfile_password,
+            ssl_ca_certs=ssl_ca_certs,
+        )
     except KeyboardInterrupt:
         sys.stdout.write(f"\nPYTHON: 🚀 Oxi-Standalone Server leaving the stage... (PID: {os.getpid()}).\n")
         sys.stdout.flush()
@@ -1897,7 +1986,7 @@ def embedded_run_cgi(socket_fd: int, method: str, path: str, query_string: str, 
 
     asyncio.run_coroutine_threadsafe(async_cgi_worker(), _embedded_global_loop)
 
-def run_from_socket(socket_fd: int, python_app):
+def run_from_socket(socket_fd: int, python_app, scheme: str = "http"):
     """
     C++ Embedded Bridge Entrypoint.
     Reconstructs the native network descriptors and hands off the I/O processing
@@ -1910,8 +1999,11 @@ def run_from_socket(socket_fd: int, python_app):
         sys.stdout.flush()
         return
 
-    # Wrap the raw C++ file descriptor
-    client_sock = socket.socket(family=socket.AF_INET, type=socket.SOCK_STREAM, fileno=socket_fd)
+    # Wrap the raw C++ file descriptor (supports both AF_INET and AF_UNIX TLS bridge)
+    sock_family = socket.AF_INET
+    if scheme == "https" and hasattr(socket, "AF_UNIX"):
+        sock_family = socket.AF_UNIX
+    client_sock = socket.socket(family=sock_family, type=socket.SOCK_STREAM, fileno=socket_fd)
     client_sock.setblocking(False)
 
     async def async_bridge_worker():
@@ -1926,6 +2018,8 @@ def run_from_socket(socket_fd: int, python_app):
             request_data = await parse_standalone_request(reader)
             
             if request_data:
+                if scheme == "https":
+                    request_data["scheme"] = "https"
                 # Dispatch the full state execution to the Oxi core handler
                 await process_message(client_sock, request_data, python_app, reader, writer)
             else:
@@ -1961,6 +2055,10 @@ def main():
     parser.add_argument("-h", "--host", default="0.0.0.0", help="Host to bind to")
     parser.add_argument("-p", "--port", type=int, default=8086, help="Port to bind to")
     parser.add_argument("--ws", default=None, help="WebSocket backend (oxi, wsproto, websockets, none, or module:callable)")
+    parser.add_argument("--ssl-certfile", "--cert", dest="ssl_certfile", default=None, help="Path to PEM TLS certificate file (enables HTTPS)")
+    parser.add_argument("--ssl-keyfile", "--key", dest="ssl_keyfile", default=None, help="Path to PEM TLS private key file")
+    parser.add_argument("--ssl-keyfile-password", default=None, help="Optional password for encrypted TLS private key")
+    parser.add_argument("--ssl-ca-certs", default=None, help="Optional CA certificates bundle for client verification")
     parser.add_argument("-v", "--version", action="store_true", help="Show version and exit")
     parser.add_argument("--help", action="store_true", help="Show this help message")
 
@@ -1976,15 +2074,19 @@ def main():
         print(f"Usage: oxiserver [OPTIONS] [APP_TARGET]\n")
         print(f"OxiServer: Pure Python ASGI/WSGI Engine\n")
         print(f"Options:")
-        print(f"  -h, --host HOST        Bind socket to HOST (default: 0.0.0.0)")
-        print(f"  -p, --port PORT        Bind socket to PORT (default: 8086)")
-        print(f"      --ws BACKEND       WebSocket backend: oxi (default), wsproto, websockets,")
-        print(f"                         none, or module:callable")
-        print(f"      --dev, --reload    Auto-reload on .py and config.json changes (via oxiserver)")
-        print(f"      --version          Show version and exit")
-        print(f"      --help             Show this help message and exit")
+        print(f"  -h, --host HOST          Bind socket to HOST (default: 0.0.0.0)")
+        print(f"  -p, --port PORT          Bind socket to PORT (default: 8086)")
+        print(f"      --ssl-certfile PATH  PEM TLS certificate file (alias: --cert)")
+        print(f"      --ssl-keyfile PATH   PEM TLS private key file (alias: --key)")
+        print(f"      --ssl-keyfile-password PWD  Passphrase for encrypted private key")
+        print(f"      --ssl-ca-certs PATH  CA bundle for client certificate verification")
+        print(f"      --ws BACKEND         WebSocket backend: oxi (default), wsproto, websockets,")
+        print(f"                           none, or module:callable")
+        print(f"      --dev, --reload      Auto-reload on .py and config.json changes (via oxiserver)")
+        print(f"      --version            Show version and exit")
+        print(f"      --help               Show this help message and exit")
         print(f"\nArguments:")
-        print(f"  APP_TARGET             Python module (default: static:static_app)")
+        print(f"  APP_TARGET               Python module (default: static:static_app)")
         return
 
     # Validate --ws backend early
@@ -1994,6 +2096,20 @@ def main():
         configure_ws_backend(args.ws)
     except (ValueError, RuntimeError) as exc:
         print(f"\033[31m[OxiServer]\033[0m {exc}", file=sys.stderr)
+        sys.exit(1)
+
+    # Validate TLS cert/key early
+    try:
+        cert, key, pwd, ca = resolve_tls_config(
+            ssl_certfile=args.ssl_certfile,
+            ssl_keyfile=args.ssl_keyfile,
+            ssl_keyfile_password=args.ssl_keyfile_password,
+            ssl_ca_certs=args.ssl_ca_certs,
+            config=CONFIG,
+        )
+        ssl_context = build_ssl_context(cert, key, password=pwd, ca_certs=ca)
+    except (FileNotFoundError, ssl.SSLError, OSError) as exc:
+        print(f"\033[31m[OxiServer TLS]\033[0m {exc}", file=sys.stderr)
         sys.exit(1)
 
     # 3. Setup loop
@@ -2008,7 +2124,7 @@ def main():
     # 4. Load app and run
     subprocess.run("clear")
     python_app = load_application_target(args.app_target)
-    run_standalone_server(args.host, args.port, python_app, loop)
+    run_standalone_server(args.host, args.port, python_app, loop, ssl_context=ssl_context)
 
 if __name__ == "__main__":
     main()

@@ -10,6 +10,77 @@ std::mutex shutdown_mutex;
 std::condition_variable shutdown_cv;
 
 int server_fd = -1;
+
+#ifdef OXI_ENABLE_TLS
+SSL_CTX* g_ssl_ctx = nullptr;
+
+static int oxi_alpn_select_cb(
+    SSL* /*ssl*/,
+    const unsigned char** out,
+    unsigned char* outlen,
+    const unsigned char* in,
+    unsigned int inlen,
+    void* /*arg*/
+) {
+    static const unsigned char kAlpnHttp11[] = { 8, 'h', 't', 't', 'p', '/', '1', '.', '1' };
+    if (SSL_select_next_proto(
+            const_cast<unsigned char**>(out),
+            outlen,
+            kAlpnHttp11,
+            sizeof(kAlpnHttp11),
+            in,
+            inlen) == OPENSSL_NPN_NEGOTIATED) {
+        return SSL_TLSEXT_ERR_OK;
+    }
+    return SSL_TLSEXT_ERR_NOACK;
+}
+
+static SSL_CTX* init_ssl_context(
+    const std::string& certfile,
+    const std::string& keyfile,
+    const std::string& ca_certs
+) {
+    if (certfile.empty()) return nullptr;
+    const SSL_METHOD* method = TLS_server_method();
+    SSL_CTX* ctx = SSL_CTX_new(method);
+    if (!ctx) {
+        ERR_print_errors_fp(stderr);
+        return nullptr;
+    }
+    SSL_CTX_set_min_proto_version(ctx, TLS1_2_VERSION);
+    SSL_CTX_set_options(ctx, SSL_OP_NO_COMPRESSION | SSL_OP_CIPHER_SERVER_PREFERENCE);
+    SSL_CTX_set_alpn_select_cb(ctx, oxi_alpn_select_cb, nullptr);
+
+    if (SSL_CTX_use_certificate_chain_file(ctx, certfile.c_str()) <= 0) {
+        std::cerr << RED << "[OxiServer TLS]" << RESET << " Failed to load certificate: " << certfile << "\n";
+        ERR_print_errors_fp(stderr);
+        SSL_CTX_free(ctx);
+        return nullptr;
+    }
+    const std::string& effective_key = keyfile.empty() ? certfile : keyfile;
+    if (SSL_CTX_use_PrivateKey_file(ctx, effective_key.c_str(), SSL_FILETYPE_PEM) <= 0) {
+        std::cerr << RED << "[OxiServer TLS]" << RESET << " Failed to load private key: " << effective_key << "\n";
+        ERR_print_errors_fp(stderr);
+        SSL_CTX_free(ctx);
+        return nullptr;
+    }
+    if (!SSL_CTX_check_private_key(ctx)) {
+        std::cerr << RED << "[OxiServer TLS]" << RESET << " Private key does not match certificate.\n";
+        SSL_CTX_free(ctx);
+        return nullptr;
+    }
+    if (!ca_certs.empty()) {
+        if (SSL_CTX_load_verify_locations(ctx, ca_certs.c_str(), nullptr) != 1) {
+            std::cerr << RED << "[OxiServer TLS]" << RESET << " Failed to load CA certs: " << ca_certs << "\n";
+            ERR_print_errors_fp(stderr);
+            SSL_CTX_free(ctx);
+            return nullptr;
+        }
+        SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, nullptr);
+    }
+    return ctx;
+}
+#endif
 std::atomic<bool> server_running(true);
 std::atomic<bool> lifespan_fatal_error(false);
 
@@ -982,6 +1053,21 @@ void handle_sendfile(int client_fd, const Request& request, const std::string& l
                 continue;
             }
 
+            // Caso B2: Fallback if sendfile is unsupported on this socket type (e.g. AF_UNIX TLS bridge)
+            if (errno == EINVAL || errno == ENOSYS) {
+                char fbuf[65536];
+                while (remaining_bytes > 0) {
+                    size_t chunk = std::min(remaining_bytes, sizeof(fbuf));
+                    ssize_t r = pread(file_fd, fbuf, chunk, current_offset);
+                    if (r <= 0) break;
+                    if (!write_all(client_fd, fbuf, static_cast<size_t>(r))) break;
+                    current_offset += r;
+                    remaining_bytes -= static_cast<size_t>(r);
+                    actual_bytes_sent += static_cast<size_t>(r);
+                }
+                break;
+            }
+
             // Caso C: Un error crítico real (ej. tubería rota o desconexión física)
 
             if (errno != EPIPE) {
@@ -1701,7 +1787,7 @@ void handle_cgi(int client_fd, const Request& request, const std::string& local_
     log_access(request, status_code, total_bytes); 
 }
 
-void offload_to_python_asgi(int client_fd) {
+void offload_to_python_asgi(int client_fd, bool is_tls = false) {
     bool offloaded_to_python = false;
 
     // 🚀 INTERCEPT DEFENSIVELY: If no dynamic app target is active, fire a clean 404 response
@@ -1723,10 +1809,12 @@ void offload_to_python_asgi(int client_fd) {
 
     if (py_run_from_socket_func != nullptr) {
         PyObject* pFD = PyLong_FromLong(client_fd);
-        PyObject* pFuncArgs = PyTuple_New(2); 
-        PyTuple_SetItem(pFuncArgs, 0, pFD);                   
+        PyObject* pScheme = PyUnicode_FromString(is_tls ? "https" : "http");
+        PyObject* pFuncArgs = PyTuple_New(3);
+        PyTuple_SetItem(pFuncArgs, 0, pFD);
         Py_XINCREF(py_asgi_app_object);
-        PyTuple_SetItem(pFuncArgs, 1, py_asgi_app_object);   
+        PyTuple_SetItem(pFuncArgs, 1, py_asgi_app_object);
+        PyTuple_SetItem(pFuncArgs, 2, pScheme);
 
         PyObject* pResult = PyObject_CallObject(py_run_from_socket_func, pFuncArgs);
         Py_DECREF(pFuncArgs);
@@ -1756,7 +1844,7 @@ void offload_to_python_asgi(int client_fd) {
     }
 }
 
-void handle_client(int client_fd) {
+void handle_client(int client_fd, bool is_tls = false) {
     std::string request_line = peek_request_line(client_fd);
     
     if (request_line.empty()) {
@@ -1814,8 +1902,132 @@ void handle_client(int client_fd) {
         return;
     }
 
-    offload_to_python_asgi(client_fd);
+    offload_to_python_asgi(client_fd, is_tls);
 }
+
+#ifdef OXI_ENABLE_TLS
+void handle_tls_connection(int raw_fd) {
+    ConnectionGuard guard;
+    SSL* ssl = SSL_new(g_ssl_ctx);
+    if (!ssl) {
+        close(raw_fd);
+        return;
+    }
+    SSL_set_fd(ssl, raw_fd);
+
+    if (SSL_accept(ssl) <= 0) {
+        SSL_free(ssl);
+        close(raw_fd);
+        return;
+    }
+
+    int sv[2] = {-1, -1};
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, sv) != 0) {
+        SSL_shutdown(ssl);
+        SSL_free(ssl);
+        close(raw_fd);
+        return;
+    }
+
+    // Spawn standard Oxi C++ fast-path / ASGI offload on sv[0]
+    try {
+        std::thread worker(handle_client, sv[0], true);
+        worker.detach();
+    } catch (...) {
+        close(sv[0]);
+        close(sv[1]);
+        SSL_shutdown(ssl);
+        SSL_free(ssl);
+        close(raw_fd);
+        return;
+    }
+
+    int flags_raw = fcntl(raw_fd, F_GETFL, 0);
+    if (flags_raw >= 0) fcntl(raw_fd, F_SETFL, flags_raw | O_NONBLOCK);
+    int flags_pair = fcntl(sv[1], F_GETFL, 0);
+    if (flags_pair >= 0) fcntl(sv[1], F_SETFL, flags_pair | O_NONBLOCK);
+
+    char buf[16384];
+    bool ssl_eof = false;
+    bool app_eof = false;
+
+    while (!ssl_eof || !app_eof) {
+        struct pollfd pfds[2];
+        pfds[0].fd = raw_fd;
+        pfds[0].events = ssl_eof ? 0 : POLLIN;
+        pfds[0].revents = 0;
+        pfds[1].fd = sv[1];
+        pfds[1].events = app_eof ? 0 : POLLIN;
+        pfds[1].revents = 0;
+
+        int timeout_ms = (SSL_pending(ssl) > 0) ? 0 : 250;
+        int ret = poll(pfds, 2, timeout_ms);
+        if (ret < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        if (!server_running && ret == 0) break;
+
+        // 1. Client TLS -> local socketpair (sv[1])
+        if (!ssl_eof && (SSL_pending(ssl) > 0 || (pfds[0].revents & (POLLIN | POLLHUP | POLLERR)))) {
+            while (true) {
+                int n = SSL_read(ssl, buf, sizeof(buf));
+                if (n > 0) {
+                    if (!write_all(sv[1], buf, static_cast<size_t>(n))) {
+                        ssl_eof = true;
+                        app_eof = true;
+                        break;
+                    }
+                    if (SSL_pending(ssl) == 0) break;
+                } else {
+                    int err = SSL_get_error(ssl, n);
+                    if (err == SSL_ERROR_WANT_READ || err == SSL_ERROR_WANT_WRITE) {
+                        break;
+                    }
+                    ssl_eof = true;
+                    shutdown(sv[1], SHUT_WR);
+                    break;
+                }
+            }
+        }
+
+        // 2. Local socketpair (sv[1]) -> Client TLS
+        if (!app_eof && (pfds[1].revents & (POLLIN | POLLHUP | POLLERR))) {
+            ssize_t n = recv(sv[1], buf, sizeof(buf), 0);
+            if (n > 0) {
+                size_t off = 0;
+                while (off < static_cast<size_t>(n)) {
+                    int w = SSL_write(ssl, buf + off, static_cast<int>(n - off));
+                    if (w > 0) {
+                        off += static_cast<size_t>(w);
+                    } else {
+                        int err = SSL_get_error(ssl, w);
+                        if (err == SSL_ERROR_WANT_WRITE || err == SSL_ERROR_WANT_READ) {
+                            struct pollfd wp{ raw_fd, static_cast<short>(err == SSL_ERROR_WANT_READ ? POLLIN : POLLOUT), 0 };
+                            poll(&wp, 1, 50);
+                            continue;
+                        }
+                        ssl_eof = true;
+                        app_eof = true;
+                        break;
+                    }
+                }
+            } else if (n == 0) {
+                app_eof = true;
+                break;
+            } else if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
+                app_eof = true;
+                break;
+            }
+        }
+    }
+
+    SSL_shutdown(ssl);
+    SSL_free(ssl);
+    close(sv[1]);
+    close(raw_fd);
+}
+#endif
 
 void start_server(const std::string& host, int port) {
     log_msg(BLUE, "[Server]", RESET, " Waiting for Python initialization pipeline...");
@@ -1864,7 +2076,13 @@ void start_server(const std::string& host, int port) {
         return;
     }
 
-    log_msg(BLUE, "[Server]", RESET, " (PID ", getpid(), ") Listening on ", host, ":", port, " Awaiting requests...\n");
+    bool tls_active = false;
+#ifdef OXI_ENABLE_TLS
+    tls_active = (g_ssl_ctx != nullptr);
+#endif
+    log_msg(BLUE, "[Server]", RESET, " (PID ", getpid(), ") Listening on ",
+            (tls_active ? "https://" : "http://"), host, ":", port,
+            (tls_active ? " [TLS]" : ""), " Awaiting requests...\n");
 
     while (server_running) {
         int client_fd = accept(server_fd, nullptr, nullptr);
@@ -1874,7 +2092,14 @@ void start_server(const std::string& host, int port) {
         }
 
         try {
-            std::thread t(handle_client, client_fd);
+#ifdef OXI_ENABLE_TLS
+            if (g_ssl_ctx != nullptr) {
+                std::thread t(handle_tls_connection, client_fd);
+                t.detach();
+                continue;
+            }
+#endif
+            std::thread t(handle_client, client_fd, false);
             t.detach();
         } catch (const std::system_error& e) {
             log_msg(RED, "[Server]", RESET, " Failed to spawn thread: ", e.what());
@@ -2001,9 +2226,12 @@ void print_usage(const char* prog_name) {
     std::cout << "Usage: " << prog_name << " [OPTIONS] [APP_TARGET]\n\n"
               << "OxiServer: Hybrid C++/Embedded-Python Web Server\n\n"
               << "Options:\n"
-              << "  -h, --host HOST        Bind socket to HOST (default: 0.0.0.0)\n"
-              << "  -p, --port PORT        Bind socket to PORT (default: 8086)\n"
-              << "  -w, --workers N        Number of workers (reserved for future use)\n"
+              << "  -h, --host HOST          Bind socket to HOST (default: 0.0.0.0)\n"
+              << "  -p, --port PORT          Bind socket to PORT (default: 8086)\n"
+              << "      --ssl-certfile PATH  PEM TLS certificate file (alias: --cert)\n"
+              << "      --ssl-keyfile PATH   PEM TLS private key file (alias: --key)\n"
+              << "      --ssl-ca-certs PATH  Optional CA bundle for client verification\n"
+              << "  -w, --workers N          Number of workers (reserved for future use)\n"
               << "      --ws BACKEND       WebSocket backend: oxi (default), wsproto, websockets,\n"
               << "                         none, or module:callable (via oxiserver)\n"
               << "      --dev, --reload    Auto-reload on .py and config.json changes (via oxiserver)\n"
@@ -2020,13 +2248,27 @@ int main(int argc, char* argv[]) {
     std::string bind_host = "0.0.0.0";
     int bind_port = 8086;
     bool show_version = false;
+    std::string ssl_certfile;
+    std::string ssl_keyfile;
+    std::string ssl_ca_certs;
+
+    if (const char* env_cert = std::getenv("OXI_SSL_CERTFILE")) ssl_certfile = env_cert;
+    if (const char* env_key = std::getenv("OXI_SSL_KEYFILE")) ssl_keyfile = env_key;
+    if (const char* env_ca = std::getenv("OXI_SSL_CA_CERTS")) ssl_ca_certs = env_ca;
+
+    enum { OPT_SSL_CERT = 1000, OPT_SSL_KEY, OPT_SSL_CA };
 
     static struct option long_options[] = {
-        {"host",    required_argument, 0, 'h'},
-        {"port",    required_argument, 0, 'p'},
-        {"workers", required_argument, 0, 'w'},
-        {"version", no_argument,       0, 'v'},
-        {"help",    no_argument,       0, '?'},
+        {"host",         required_argument, 0, 'h'},
+        {"port",         required_argument, 0, 'p'},
+        {"workers",      required_argument, 0, 'w'},
+        {"ssl-certfile", required_argument, 0, OPT_SSL_CERT},
+        {"cert",         required_argument, 0, OPT_SSL_CERT},
+        {"ssl-keyfile",  required_argument, 0, OPT_SSL_KEY},
+        {"key",          required_argument, 0, OPT_SSL_KEY},
+        {"ssl-ca-certs", required_argument, 0, OPT_SSL_CA},
+        {"version",      no_argument,       0, 'v'},
+        {"help",         no_argument,       0, '?'},
         {0, 0, 0, 0}
     };
 
@@ -2053,6 +2295,15 @@ int main(int argc, char* argv[]) {
             case 'w':
                 // Reserved for future multi-worker support
                 break;
+            case OPT_SSL_CERT:
+                ssl_certfile = optarg;
+                break;
+            case OPT_SSL_KEY:
+                ssl_keyfile = optarg;
+                break;
+            case OPT_SSL_CA:
+                ssl_ca_certs = optarg;
+                break;
             case 'v':
                 show_version = true;
                 break;
@@ -2068,8 +2319,26 @@ int main(int argc, char* argv[]) {
     if (show_version) {
        std::string py_version = get_py_version();
         if (py_version.empty()) py_version = "0.0.1";
+#ifdef OXI_ENABLE_TLS
+        std::cout << "OxiServer " << py_version << " (C++/OpenSSL Powered ASGI Engine)\n";
+#else
         std::cout << "OxiServer " << py_version << " (C++/Julia Powered ASGI Engine)\n";
+#endif
         return 0;
+    }
+
+    if (!ssl_certfile.empty()) {
+#ifdef OXI_ENABLE_TLS
+        g_ssl_ctx = init_ssl_context(ssl_certfile, ssl_keyfile, ssl_ca_certs);
+        if (!g_ssl_ctx) {
+            return 1;
+        }
+#else
+        std::cerr << RED << "[OxiServer TLS]" << RESET
+                  << " This C++ binary was compiled without OpenSSL support. "
+                  << "Install libssl-dev and run 'oxibuild', or use '--python'.\n";
+        return 1;
+#endif
     }
     
     // --- 2. POSITIONAL ARGUMENT (APP TARGET) ---
@@ -2153,6 +2422,13 @@ int main(int argc, char* argv[]) {
     std::cerr << std::flush;
 
     Py_FinalizeEx();
+
+#ifdef OXI_ENABLE_TLS
+    if (g_ssl_ctx) {
+        SSL_CTX_free(g_ssl_ctx);
+        g_ssl_ctx = nullptr;
+    }
+#endif
 
     log_msg(GREEN, "[C++]", RESET, " Server finalized cleanly. Goodbye!");
     return 0;

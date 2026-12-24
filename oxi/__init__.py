@@ -7,7 +7,7 @@ if __name__ == "__main__" and not __package__:
 
 from ._version import __version__
 from .config import __config__
-from . import config, server, static, oxiapp, utils, tina, apps, session_backends, template_backends, auth_backends, model, admin, visualform, studio
+from . import config, server, static, oxiapp, utils, tina, apps, session_backends, template_backends, auth_backends, model, admin, visualform, studio, tls
 from .oxiapp import OxiApp
 from .model import OxiDB, OxiModel, Field, ValidationError
 from .admin import OxiAdmin, ModelAdminConfig, mount_admin
@@ -53,6 +53,7 @@ __all__ = [
     "admin",
     "visualform",
     "studio",
+    "tls",
     "utils",
     "apps",
 ]

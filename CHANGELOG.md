@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.15.0] - 2026-12-23 — Native TLS (HTTPS & WSS) in Python & C++/OpenSSL Engines
+
+### Added
+- **Shared TLS helpers & config (`oxi/tls.py`, `oxi/config.py`, `oxi/__init__.py`, `docs/api.md`)**: Introduced `build_ssl_context()` (TLS 1.2+ minimum, `OP_NO_COMPRESSION`, `OP_CIPHER_SERVER_PREFERENCE`, ALPN protocol negotiation, optional mTLS via `ca_certs`), `resolve_tls_config()` (CLI args → `OXI_SSL_*` env vars → `config.json`), and `generate_self_signed_cert()`.
+- **Pure-Python asyncio TLS engine (`oxi/server.py`)**: Added `--ssl-certfile`/`--cert`, `--ssl-keyfile`/`--key`, `--ssl-keyfile-password`, `--ssl-ca-certs` CLI flags and `run(..., ssl_certfile=..., ssl_keyfile=...)` / `create_standalone_server(..., ssl_context=...)`; automatically propagates `scope["scheme"] = "https"`, `"wss"` for WebSockets, `wsgi.url_scheme = "https"`, and `alpn_protocol`.
+- **C++23 OpenSSL TLS engine (`oxi/src/server.cpp`, `oxi/src/server.hpp`, `oxi/Makefile`)**: Auto-detects OpenSSL via `pkg-config` (`-DOXI_ENABLE_TLS -lssl -lcrypto`), terminates TLS 1.2/1.3 + ALPN natively, bridges connections over an `AF_UNIX` `socketpair` into both the C++ static/CGI fast path (with `pread`/`write_all` fallback when `sendfile` is unsupported) and the embedded Python ASGI/WSGI worker (`run_from_socket(..., scheme="https")`).
+- **End-to-end TLS test suite (`tests/test_tls.py`)**: Live tests verifying HTTPS GET/POST, automatic `Secure` session cookies, `wss://` WebSocket echo, and live C++ OpenSSL static + ASGI HTTPS requests.
+
+---
+
 ## [1.14.8] - 2026-12-23 — Circular Transparent Oxi Logos & Icons
 
 ### Changed

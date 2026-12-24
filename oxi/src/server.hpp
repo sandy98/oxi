@@ -44,6 +44,11 @@
 #include <fcntl.h>
 #include <poll.h>
 
+#ifdef OXI_ENABLE_TLS
+    #include <openssl/ssl.h>
+    #include <openssl/err.h>
+#endif
+
 #ifdef _WIN32
     #include <windows.h>
 #elif defined(__APPLE__)

@@ -8,8 +8,8 @@ Oxi has crossed the threshold from a personal framework into a cohesive, full-st
 
 ## 1. Server & Transport Roadmap
 
-- [ ] **Native TLS (HTTPS)**
-  - Terminate TLS natively in OxiServer (Python `ssl.SSLContext` & C++ OpenSSL) with ALPN negotiation (`h2`, `http/1.1`), cert/key config in `config.json` and CLI flags.
+- [x] **Native TLS (HTTPS)**
+  - Terminate TLS natively in OxiServer (Python `ssl.SSLContext` & C++ OpenSSL with `socketpair` ASGI/WSGI bridge) with ALPN negotiation, cert/key config in `config.json`, env vars, and CLI flags (`--ssl-certfile`/`--cert`, `--ssl-keyfile`/`--key`, `--ssl-ca-certs`).
 - [ ] **HTTP/2 Support**
   - Built on top of TLS + ALPN (`h2`), multiplexing streams cleanly onto the ASGI/WSGI dispatch layer.
 - [ ] **Reverse Proxy**

@@ -25,6 +25,10 @@ DEFAULT_CONFIG: dict = {
     "max_body_size": 104857600,
     "session_backend": "sqlite",
     "session_ttl": 3600,
+    "ssl_ca_certs": None,
+    "ssl_certfile": None,
+    "ssl_keyfile": None,
+    "ssl_keyfile_password": None,
     "ws_backend": "oxi",
 }
 

@@ -107,8 +107,15 @@ This section contains the automatically generated API documentation for the Oxi 
 
 ```{eval-rst}
 .. automodule:: oxi.server
-   :members: run, run_lifespan, run_standalone_server, run_worker_server, run_from_socket, load_application_target, LifespanStartupError
+   :members: run, run_lifespan, create_standalone_server, run_standalone_server, run_worker_server, run_from_socket, load_application_target, LifespanStartupError
    :undoc-members:
+```
+
+## Native TLS (HTTPS)
+
+```{eval-rst}
+.. automodule:: oxi.tls
+   :members: build_ssl_context, resolve_tls_config, generate_self_signed_cert
 ```
 
 ## Oxi Static
