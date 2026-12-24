@@ -12,7 +12,7 @@ def build_julia_command(argv: list[str] | None = None, *, julia_bin: str = "juli
     """Build the ``julia oxi/server.jl ...`` command forwarding all CLI flags."""
     serverfile = os.path.join(os.path.dirname(os.path.abspath(__file__)), "server.jl")
     raw_args = list(sys.argv[1:] if argv is None else argv)
-    clean_args = [a for a in raw_args if a != "--julia"]
+    clean_args = [a for a in raw_args if a not in ("--julia", "--jl")]
     return [julia_bin, serverfile, *clean_args]
 
 

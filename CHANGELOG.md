@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.2.2] - 2026-12-24 — `rundemo` Engine Flags & Unified `--julia` / `--jl` CLI
+
+### Added
+- **Engine & worker flags for `rundemo` (`oxi/rundemo.py`)**: Added `--python`, `--cpp`, `--jl`/`--julia`, and `-w`/`--workers` options to `rundemo` (with fail-fast validation when `--cpp` is requested before `oxibuild`).
+
+### Changed
+- **Unified `--julia` and `--jl` flags (`oxi/__main__.py`, `oxi/run_julia.py`, `oxi/rundemo.py`)**: Both `oxiserver` and `rundemo` now accept `--julia` and `--jl` interchangeably.
+
+---
+
 ## [2.2.1] - 2026-12-24 — Julia Engine Parity & Restored `AF_UNIX` `--worker` IPC Bridge
 
 ### Fixed

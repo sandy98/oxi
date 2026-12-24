@@ -108,7 +108,7 @@ def run_dev_supervisor(child_args: list[str], watch_dir: str | None = None, poll
 
     child_cmd = [sys.executable, "-m", "oxi", *child_args]
 
-    if "--julia" in child_args:
+    if "--julia" in child_args or "--jl" in child_args:
         print("\033[33m[Oxi --dev]\033[0m Note: Julia reloads include JIT warmup; --python or --cpp offer faster reloads.", flush=True)
 
     print(f"\033[36m[Oxi --dev]\033[0m Watching '{root_dir}' for .py and config.json changes...", flush=True)
@@ -325,8 +325,8 @@ def main():
     package_dir = os.path.dirname(os.path.abspath(__file__))
     cpp_binary_path = os.path.join(package_dir, "server")
 
-    if "--julia" in sys.argv:
-        sys.argv.remove("--julia")
+    if "--julia" in sys.argv or "--jl" in sys.argv:
+        sys.argv = [a for a in sys.argv if a not in ("--julia", "--jl")]
         import asyncio
         from .run_julia import main as julia_main
         try:

@@ -37,11 +37,99 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="Port to bind the demo server to (default: 8086).",
     )
+    engine_group = parser.add_mutually_exclusive_group()
+    engine_group.add_argument(
+        "--python",
+        action="store_const",
+        const="python",
+        dest="engine",
+        help="Force the pure-Python ASGI/WSGI engine.",
+    )
+    engine_group.add_argument(
+        "--cpp",
+        action="store_const",
+        const="cpp",
+        dest="engine",
+        help="Force the compiled C++ engine (requires 'oxibuild').",
+    )
+    engine_group.add_argument(
+        "--jl",
+        "--julia",
+        action="store_const",
+        const="julia",
+        dest="engine",
+        help="Force the Julia engine (requires Julia in PATH).",
+    )
+    parser.add_argument(
+        "-w",
+        "--workers",
+        default=None,
+        help="Number of worker processes via SO_REUSEPORT (e.g. 2, 4, or 'auto').",
+    )
     args = parser.parse_args(argv)
     if args.positional_port is not None and args.port is not None and args.positional_port != args.port:
         parser.error("Specify the port either positionally or with -p/--port, not both.")
     args.port = args.port if args.port is not None else (args.positional_port if args.positional_port is not None else 8086)
     return args
+
+
+def build_demo_command(
+    port: int,
+    *,
+    engine: str | None = None,
+    workers: str | None = None,
+    package_dir: Path | None = None,
+) -> tuple[list[str], str]:
+    """Build the command list and status banner for launching the demo server."""
+    pkg = (package_dir or Path(__file__).parent).resolve()
+    cpp_binary_path = pkg / "server"
+    is_cpp_compiled = cpp_binary_path.exists() and cpp_binary_path.stat().st_size > 4096
+
+    if workers is not None:
+        cmd = [sys.executable, "-m", "oxi"]
+        if engine == "python":
+            cmd.append("--python")
+            banner = f"🐍 Using pure Python engine ({workers} workers)."
+        elif engine == "cpp":
+            if not is_cpp_compiled:
+                raise RuntimeError("C++ engine is not compiled. Run 'oxibuild' first.")
+            cmd.append("--cpp")
+            banner = f"✅ Using compiled C++ engine ({workers} workers)."
+        elif engine == "julia":
+            cmd.append("--julia")
+            banner = f"🟣 Using Julia engine ({workers} workers)."
+        else:
+            banner = f"🚀 Using default OxiServer engine ({workers} workers)."
+        cmd.extend(["-w", str(workers), "--port", str(port), "apps.demo:app"])
+        return cmd, banner
+
+    if engine == "python":
+        return (
+            [sys.executable, str(pkg / "server.py"), "--port", str(port), "apps.demo:app"],
+            "🐍 Using pure Python engine (--python).",
+        )
+    if engine == "cpp":
+        if not is_cpp_compiled:
+            raise RuntimeError("C++ engine is not compiled. Run 'oxibuild' first.")
+        return (
+            [str(cpp_binary_path), "--port", str(port), "apps.demo:app"],
+            "✅ Using compiled C++ engine (--cpp).",
+        )
+    if engine == "julia":
+        return (
+            [sys.executable, str(pkg / "run_julia.py"), "--port", str(port), "apps.demo:app"],
+            "🟣 Using Julia engine (--jl).",
+        )
+
+    if is_cpp_compiled:
+        return (
+            [str(cpp_binary_path), "--port", str(port), "apps.demo:app"],
+            "✅ Using compiled C++ engine.",
+        )
+    return (
+        [sys.executable, str(pkg / "server.py"), "--port", str(port), "apps.demo:app"],
+        "🐍 C++ engine not compiled. Using pure Python engine.\n   (Run 'oxibuild' to enable the 1.45 GB/sec C++ engine)",
+    )
 
 
 def main(argv: list[str] | None = None):
@@ -53,9 +141,17 @@ def main(argv: list[str] | None = None):
     package_dir = Path(__file__).parent.resolve()
     demo_static_dir = package_dir / "apps" / "static"
 
-    # 2. Find the C++ binary (if compiled)
-    cpp_binary_path = package_dir / "server"
-    is_cpp_compiled = cpp_binary_path.exists() and cpp_binary_path.stat().st_size > 4096
+    # 2. Build engine command before creating temp workspace (fail fast on missing --cpp)
+    try:
+        cmd, banner = build_demo_command(
+            port,
+            engine=args.engine,
+            workers=args.workers,
+            package_dir=package_dir,
+        )
+    except RuntimeError as exc:
+        print(f"❌ {exc}", file=sys.stderr)
+        sys.exit(1)
 
     # 3. Create a temporary workspace
     print("🚀 Preparing OxiServer demo workspace...")
@@ -69,14 +165,7 @@ def main(argv: list[str] | None = None):
         else:
             print("⚠️ Warning: Demo static assets not found in package.")
 
-        # 4. Determine which engine to use
-        if is_cpp_compiled:
-            print("✅ Using compiled C++ engine.")
-            cmd = [str(cpp_binary_path), "--port", str(port), "apps.demo:app"]
-        else:
-            print("🐍 C++ engine not compiled. Using pure Python engine.")
-            print("   (Run 'oxibuild' to enable the 1.45 GB/sec C++ engine)")
-            cmd = [sys.executable, str(package_dir / "server.py"), "--port", str(port), "apps.demo:app"]
+        print(banner)
 
         print(f"\n🌐 Starting server at http://localhost:{port}")
         print(f"   Serving from temporary directory: {temp_path}")

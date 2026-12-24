@@ -1,30 +1,7 @@
-❌ Server execution failed: Python: ModuleNotFoundError: No module named 'flask'
-Stacktrace: 
-Stacktrace:
-  [1] pythrow()
-    @ PythonCall.Core ~/.julia/packages/PythonCall/5WGSP/src/Core/err.jl:77
-  [2] errcheck
-    @ ~/.julia/packages/PythonCall/5WGSP/src/Core/err.jl:10 [inlined]
-  [3] pyimport
-    @ ~/.julia/packages/PythonCall/5WGSP/src/Core/builtins.jl:1474 [inlined]
-  [4] run_server(app::String; port::Int64, host::String)
-    @ Main.OxiServer ~/Programas/2026/cpp/embedding/oxi/server.jl:1430
-  [5] run_server
-    @ ~/Programas/2026/cpp/embedding/oxi/server.jl:1418 [inlined]
-  [6] julia_main()
-    @ Main.OxiServer ~/Programas/2026/cpp/embedding/oxi/server.jl:1604
-  [7] top-level scope
-    @ ~/Programas/2026/cpp/embedding/oxi/server.jl:1644
-  [8] include(mod::Module, _path::String)
-    @ Base ./Base.jl:309
-  [9] exec_options(opts::Base.JLOptions)
-    @ Base ./client.jl:344
- [10] _start()
-    @ Base ./client.jl:577
 
-[1981852] signal 2: Interrupción
-in expression starting at /home/ernesto/Programas/2026/cpp/embedding/oxi/server.jl:1643
-unknown function (ip: 0x7a224fa910d5) at /lib/x86_64-linux-gnu/libc.so.6
+[2084297] signal 2: Interrupción
+in expression starting at /home/ernesto/Programas/2026/python/oxi/oxi/server.jl:1808
+unknown function (ip: 0x767293091035) at /lib/x86_64-linux-gnu/libc.so.6
 pthread_cond_wait at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
 uv_cond_wait at /workspace/srcdir/libuv/src/unix/thread.c:822
 ijl_task_get_next at /cache/build/builder-amdci4-4/julialang/julia-ci/src/scheduler.c:599
@@ -48,4 +25,4 @@ jfptr_wait_forever_65680.1 at /home/ernesto/.julia/juliaup/julia-1.13.0+0.x64.li
 jl_apply at /cache/build/builder-amdci4-4/julialang/julia-ci/src/julia.h:2318 [inlined]
 start_task at /cache/build/builder-amdci4-4/julialang/julia-ci/src/task.c:1285
 unknown function (ip: (nil)) at (unknown file)
-Allocations: 13159821 (Pool: 13159592; Big: 229); GC: 10
+Allocations: 12648551 (Pool: 12648329; Big: 222); GC: 10
