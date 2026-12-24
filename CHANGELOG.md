@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.17.1] - 2026-12-24 — Demo Reverse Proxy (`/tina`) & Reverse Proxy Docs
+
+### Added
+- **Live Reverse Proxy demo route (`oxi/apps/demo.py`, `oxi/apps/static/index.html`)**: Mounted `mount_proxy(app, "/tina", "https://tina.servepics.com")` in the Oxi Demo App and added a **"Tina Demo Site (Proxy)"** (`href="/tina"`) item under **External Apps**.
+- **Reverse Proxy Quickstart guide (`docs/quickstart.md`, `README.md`)**: Added Section 7 (*Zero-Dependency Reverse Proxy*) covering `mount_proxy`, `ProxyRouter`, request-forwarding behavior, and practical notes for proxying external websites (root-relative assets/redirects, `app.next = ReverseProxyApp(...)`, and `ssl_verify=False` / `timeout`).
+
+---
+
 ## [1.17.0] - 2026-12-24 — Native Async Reverse Proxy (`oxi.proxy`)
 
 ### Added

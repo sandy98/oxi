@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Current version: <strong>1.17.0</strong>
+  Current version: <strong>1.17.1</strong>
 </p>
 
 <p align="center">
@@ -395,7 +395,13 @@ Forward prefixes or host traffic to upstream HTTP/HTTPS/WebSocket services (with
 from oxi import OxiApp, ProxyRouter, mount_proxy
 
 app = OxiApp("Edge Gateway")
-mount_proxy(app, "/api", "http://127.0.0.1:3000", strip_prefix=True)
+
+@app.get("/home")
+async def home():
+    return "Hello, World!"
+
+# Proxies /tina and /tina/* -> https://tina.servepics.com/*
+mount_proxy(app, "/tina", "https://tina.servepics.com")
 
 # Or run a standalone multi-upstream round-robin router:
 gateway = ProxyRouter({
@@ -403,6 +409,8 @@ gateway = ProxyRouter({
     "/ws": "http://127.0.0.1:4000",
 }, strip_prefix=True)
 ```
+
+> **Tip:** When proxying a full external website whose HTML uses root-relative links (`/css/...`), either mount at `/` via `ProxyRouter` or set `app.next = ReverseProxyApp("https://...")` so local routes take precedence and unmatched paths fall through. Pass `ssl_verify=False` for self-signed internal upstreams. See the [Quickstart Reverse Proxy Guide](https://oxi.readthedocs.io/en/latest/quickstart.html#zero-dependency-reverse-proxy-http-sse-websockets) for details.
 
 ## 🛠️ Configuration
 

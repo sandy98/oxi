@@ -128,7 +128,51 @@ run(app, host="0.0.0.0", port=8443, ssl_certfile="cert.pem", ssl_keyfile="key.pe
 
 When TLS is active, OxiServer automatically sets `scope["scheme"] = "https"` (`"wss"` for WebSockets) and `wsgi.url_scheme = "https"`, so `OxiApp` automatically marks session cookies `Secure`.
 
-## 7. Next steps
+## 7. Zero-Dependency Reverse Proxy (HTTP, SSE & WebSockets)
+
+Oxi ships with a zero-dependency ASGI 3.0 reverse proxy in `oxi.proxy` (`ReverseProxyApp`, `ProxyRouter`, and `mount_proxy`) that forwards HTTP/HTTPS requests, chunked/SSE streams, and bidirectional WebSockets.
+
+### Mounting an Upstream onto an `OxiApp`
+
+```python
+from oxi import OxiApp, mount_proxy
+
+app = OxiApp("My Gateway")
+
+@app.get("/home")
+async def home():
+    return "Hello, World!"
+
+# Proxies /tina and /tina/* -> https://tina.servepics.com/*
+mount_proxy(app, "/tina", "https://tina.servepics.com")
+```
+
+Run it with `oxiserver app:app --port 8000`:
+
+* `GET /home` is handled locally by `OxiApp` and returns `"Hello, World!"`.
+* `GET /tina` strips `/tina` (`strip_prefix=True` by default) and forwards `GET /` over HTTPS (with SNI and `Host: tina.servepics.com`) to `https://tina.servepics.com/`.
+* `GET /tina/foo/bar?x=1` (as well as `POST`, `PUT`, `PATCH`, `DELETE`, SSE, and WebSockets) forwards `/foo/bar?x=1` with headers, body, and streaming intact, while stripping RFC 9110 hop-by-hop headers and injecting `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`, `X-Real-IP`, and `Via: 1.1 oxi`.
+
+### Standalone Multi-Upstream Router & Round-Robin Load Balancing
+
+```python
+from oxi import ProxyRouter
+
+gateway = ProxyRouter(
+    {
+        "/api": ["http://127.0.0.1:3001", "http://127.0.0.1:3002"],
+        "/ws": "http://127.0.0.1:4000",
+    },
+    strip_prefix=True,
+)
+```
+
+### Practical Notes for Proxying External Websites
+
+1. **Root-relative assets & redirects**: Just like Nginx's `proxy_pass`, if an upstream website returns HTML with root-relative links (e.g. `<link href="/static/app.css">` or `Location: /login`), the browser will request `/static/app.css` from your server's root rather than `/tina/static/app.css`. APIs and subpath-aware apps work directly under any prefix; to proxy an entire external site seamlessly with its root assets, either route `/` in `ProxyRouter` or set `app.next = ReverseProxyApp("https://tina.servepics.com")` so local routes like `/home` are handled by `OxiApp` and everything else falls through to the upstream.
+2. **Self-signed certificates & timeouts**: TLS certificate verification is enabled by default (`ssl_verify=True`). When proxying to an internal HTTPS upstream with a self-signed certificate, pass `ssl_verify=False` (and optionally adjust `timeout=15.0`).
+
+## 8. Next steps
 
 *   Explore {doc}`Oxi Studio & Developer Toolbelt <studio>` (`oxi-studio`, `scaffolding`, `OxiModel`, `OxiAdmin`, and `VisualOxi`).
 

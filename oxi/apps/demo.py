@@ -29,6 +29,7 @@ try:
     from oxi.model import OxiDB, OxiModel, Field, ValidationError
     from oxi.admin import mount_admin
     from oxi.visualform import mount_visualform
+    from oxi.proxy import mount_proxy
     from oxi.static import static_app  # type: ignore
     from oxi.server import run
     from oxi.apps.simple_wsgi import application as wsgi_app
@@ -43,6 +44,7 @@ except ImportError:
     from model import OxiDB, OxiModel, Field, ValidationError
     from admin import mount_admin
     from visualform import mount_visualform
+    from proxy import mount_proxy
     from static import static_app  # type: ignore
     from server import run
     from apps.simple_wsgi import application as wsgi_app
@@ -1169,6 +1171,7 @@ app.mount(flask_app, mounted_path="/flask")
 # app.mount(flask_app, mounted_path="/flask_json", src_path="/flask_json")
 app.mount(simple_asgi_app, mounted_path="/simple_asgi")
 app.mount(fast_app, mounted_path="/fast_app")
+mount_proxy(app, "/tina", "https://tina.servepics.com")
 
 
 def main():
