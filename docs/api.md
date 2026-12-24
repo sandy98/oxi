@@ -125,6 +125,13 @@ This section contains the automatically generated API documentation for the Oxi 
    :members: HTTP2Connection, HPACKDecoder, HPACKEncoder, huffman_decode, build_frame, handle_http2_connection
 ```
 
+## Reverse Proxy
+
+```{eval-rst}
+.. automodule:: oxi.proxy
+   :members: ReverseProxyApp, ProxyRouter, mount_proxy
+```
+
 ## Oxi Static
 
 ```{eval-rst}

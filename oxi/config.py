@@ -23,6 +23,7 @@ DEFAULT_CONFIG: dict = {
     "template_dir": "templates",
     "uploads_dir": "uploads",
     "max_body_size": 104857600,
+    "proxy_routes": {},
     "session_backend": "sqlite",
     "session_ttl": 3600,
     "ssl_ca_certs": None,

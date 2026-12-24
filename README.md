@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Current version: <strong>1.16.0</strong>
+  Current version: <strong>1.17.0</strong>
 </p>
 
 <p align="center">
@@ -387,6 +387,23 @@ generate_self_signed_cert("cert.pem", "key.pem")
 run(app, host="0.0.0.0", port=8443, ssl_certfile="cert.pem", ssl_keyfile="key.pem")
 ```
 
+## 🔀 Zero-Dependency Reverse Proxy (HTTP, SSE & WebSockets)
+
+Forward prefixes or host traffic to upstream HTTP/HTTPS/WebSocket services (with `X-Forwarded-*` headers, chunked/SSE streaming, and round-robin load balancing) — or combine with Oxi's native TLS & HTTP/2 as an edge proxy:
+
+```python
+from oxi import OxiApp, ProxyRouter, mount_proxy
+
+app = OxiApp("Edge Gateway")
+mount_proxy(app, "/api", "http://127.0.0.1:3000", strip_prefix=True)
+
+# Or run a standalone multi-upstream round-robin router:
+gateway = ProxyRouter({
+    "/api": ["http://127.0.0.1:3001", "http://127.0.0.1:3002"],
+    "/ws": "http://127.0.0.1:4000",
+}, strip_prefix=True)
+```
+
 ## 🛠️ Configuration
 
 Customize OxiServer defaults in `oxi/config.py` (or override per-project with a `config.json` in your working directory):
@@ -417,7 +434,8 @@ __config__ = {
 * **☑** **Oxi Studio**: `scaffolding`, `OxiModel`, `OxiAdmin`, `VisualOxi` Form Designer & `oxi-studio` CLI
 * **☑** **Native TLS (HTTPS & WSS)** in both C++/OpenSSL and pure-Python engines
 * **☑** **Native HTTP/2 (`h2` ALPN & `h2c`)** zero-dependency RFC 9113 + RFC 7541 HPACK engine
-* **□** Reverse Proxy, SCGI & FastCGI (FCGI)
+* **☑** **Reverse Proxy** (`oxi.proxy`: HTTP/HTTPS, SSE streaming, WebSocket tunneling & round-robin load balancing)
+* **□** SCGI & FastCGI (FCGI)
 * **□** Multi-worker mode for C++ & Prometheus metrics endpoint
 
 ## License

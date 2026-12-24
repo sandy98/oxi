@@ -1154,24 +1154,31 @@ class TinApp():
                 if is_head_request:
                     await tracked_send(SmartDict(type='http.response.body', body=b'', more_body=False)) # type: ignore
                 else:
+                    stream_closed = False
                     async for item in response_body:
                         try:
                             if len(item) == 0: # type: ignore
                                 bodydict = SmartDict(type='http.response.body', body=b'', more_body=False) # type: ignore
                                 await tracked_send(bodydict)
+                                stream_closed = True
                                 break
                             bodydict = SmartDict(type='http.response.body', body=to_bytes(item), more_body=True) # type: ignore
                             await tracked_send(bodydict)
                         except (BrokenPipeError, ConnectionResetError, OSError):
+                            stream_closed = True
                             with contextlib.suppress(StopAsyncIteration, GeneratorExit, Exception):
                                 await response_body.asend("stop") # type: ignore
                             break
                         except asyncio.CancelledError:
+                            stream_closed = True
                             raise
                         except Exception:
+                            stream_closed = True
                             with contextlib.suppress(StopAsyncIteration, GeneratorExit, Exception):
                                 await response_body.asend("stop") # type: ignore
                             break
+                    if not stream_closed:
+                        await tracked_send(SmartDict(type='http.response.body', body=b'', more_body=False)) # type: ignore
             except (BrokenPipeError, ConnectionResetError, OSError):
                 pass
             except asyncio.CancelledError:

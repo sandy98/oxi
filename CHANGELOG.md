@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.17.0] - 2026-12-24 — Native Async Reverse Proxy (`oxi.proxy`)
+
+### Added
+- **Zero-dependency ASGI 3.0 Reverse Proxy (`oxi/proxy.py`, `oxi/__init__.py`, `oxi/config.py`)**: Implemented `ReverseProxyApp` (HTTP/HTTPS forwarding, chunked & SSE real-time streaming, bidirectional `ws://`/`wss://` WebSocket tunneling, RFC 9110 hop-by-hop header stripping, `X-Forwarded-For`/`Proto`/`Host`/`X-Real-IP`/`Via` injection, `502`/`504` error handling), `ProxyRouter` (longest-prefix multi-upstream routing with round-robin load balancing and optional fallback), and `mount_proxy()` for mounting proxy prefixes directly onto any `OxiApp`.
+- **Tests & documentation (`tests/test_proxy.py`, `README.md`, `docs/api.md`, `todo.md`)**: Added end-to-end tests for HTTP GET/POST, `strip_prefix`, forwarded headers, live SSE pass-through, live WebSocket tunneling, `mount_proxy()` on `OxiApp`, round-robin `ProxyRouter`, `404`, `502`, and `504`, along with README and Sphinx API documentation.
+
+### Fixed
+- **ASGI 3.0 SSE stream termination (`oxi/tina/tinapp.py`)**: Ensure `@app.sse` async generators send a final `http.response.body` event with `more_body=False` when the generator finishes naturally without yielding an empty `""` chunk.
+
+---
+
 ## [1.16.0] - 2026-12-24 — Zero-Dependency Native HTTP/2 (`h2` ALPN & `h2c`) Engine
 
 ### Added
