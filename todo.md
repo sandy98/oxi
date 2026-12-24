@@ -18,6 +18,8 @@ Oxi has crossed the threshold from a personal framework into a cohesive, full-st
   - Zero-dependency async SCGI 1.0 gateway (`oxi/scgi.py`: `SCGIApp`, `mount_scgi`, TCP & Unix domain sockets, round-robin pools, streaming responses, 502/504 handling).
 - [x] **FastCGI (FCGI) Support**
   - Zero-dependency async FastCGI 1.0 client (`oxi/fcgi.py`: `FastCGIApp`, `mount_fcgi`, TCP & Unix sockets, PHP-FPM ready, 1/4-byte NV encoding, 64 KiB chunking, streaming `FCGI_STDOUT`, `FCGI_STDERR` logging, 502/504 handling).
+- [x] **Multi-Worker Mode & Bounded C++ Thread Pool**
+  - `-w` / `--workers N` (`auto`, `OXI_WORKERS`, `config.json`) supervisor using `SO_REUSEPORT` for both C++ and Python engines, plus bounded `OxiThreadPool` (`OXI_CPP_THREADS`) in `oxi/src/server.cpp`.
 
 ---
 

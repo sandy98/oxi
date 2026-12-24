@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.1.0] - 2026-12-24 — Multi-Worker Mode (`-w`/`--workers`, `SO_REUSEPORT`) & Bounded C++ Thread Pool
+
+### Added
+- **Multi-worker supervisor (`oxi/__main__.py`, `oxi/config.py`, `oxi/server.py`)**: Added `-w` / `--workers N` (plus `auto`, `OXI_WORKERS`, and `config.json` `"workers"`) to spawn multiple independent C++ or pure-Python worker processes sharing the listening port via `SO_REUSEPORT`, with graceful `SIGINT`/`SIGTERM` shutdown.
+- **Bounded C++ thread pool & `SO_REUSEPORT` (`oxi/src/server.cpp`)**: Added `OxiThreadPool` (default `max(4, hardware_concurrency * 2)`, tunable via `OXI_CPP_THREADS`) for plain-HTTP `handle_client` connections with clean shutdown draining while keeping long-lived TLS WebSockets/SSE/HTTP/2 on detached threads to avoid pool starvation, and enabled `SO_REUSEPORT` on the C++ listening socket.
+- **Tests & documentation (`tests/test_multiworker.py`, `README.md`, `docs/quickstart.md`, `todo.md`)**: Added end-to-end tests covering `--workers` CLI parsing, live multi-worker `--python -w 2`, and live `--cpp -w 2` with `OxiThreadPool`, plus Quickstart and Roadmap updates.
+
+---
+
 ## [2.0.1] - 2026-12-24 — Demo Template Root (`Welcome to Oxi v.{{ version }}`) & Pylance Typing Polish
 
 ### Changed

@@ -192,6 +192,93 @@ def _extract_ws_option(argv: list[str]) -> tuple[str | None, list[str]]:
     return ws_spec, remaining
 
 
+def _extract_workers_option(argv: list[str]) -> tuple[int | None, list[str]]:
+    """Extract ``-w N`` / ``--workers N`` / ``--workers=N`` (or ``auto``) from ``argv``."""
+    workers: int | None = None
+    remaining: list[str] = []
+    i = 0
+
+    def _parse_count(raw: str) -> int:
+        if raw.strip().lower() == "auto":
+            return max(1, os.cpu_count() or 1)
+        try:
+            n = int(raw)
+        except ValueError:
+            print(f"\033[31m[OxiServer]\033[0m Error: invalid --workers value {raw!r} (expected positive integer or 'auto').", file=sys.stderr)
+            sys.exit(2)
+        if n < 1:
+            print("\033[31m[OxiServer]\033[0m Error: --workers must be >= 1.", file=sys.stderr)
+            sys.exit(2)
+        return n
+
+    while i < len(argv):
+        arg = argv[i]
+        if arg in ("-w", "--workers"):
+            if i + 1 >= len(argv) or argv[i + 1].startswith("-"):
+                print("\033[31m[OxiServer]\033[0m Error: --workers requires an integer count or 'auto'.", file=sys.stderr)
+                sys.exit(2)
+            workers = _parse_count(argv[i + 1])
+            i += 2
+        elif arg.startswith("--workers="):
+            workers = _parse_count(arg.split("=", 1)[1])
+            i += 1
+        else:
+            remaining.append(arg)
+            i += 1
+    return workers, remaining
+
+
+def run_multi_worker_supervisor(workers: int, child_args: list[str]) -> None:
+    """Spawn ``workers`` independent OxiServer processes sharing the port via ``SO_REUSEPORT``."""
+    package_parent = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    base_env = os.environ.copy()
+    existing_py_path = base_env.get("PYTHONPATH", "")
+    path_parts = [p for p in existing_py_path.split(os.pathsep) if p]
+    if package_parent not in path_parts:
+        path_parts.insert(0, package_parent)
+    base_env["PYTHONPATH"] = os.pathsep.join(path_parts)
+
+    child_cmd = [sys.executable, "-m", "oxi", *child_args]
+    procs: list[subprocess.Popen] = []
+    stop_requested = False
+
+    def _handle_stop(_signum, _frame):
+        nonlocal stop_requested
+        stop_requested = True
+
+    signal.signal(signal.SIGTERM, _handle_stop)
+
+    print(
+        f"\033[36m[OxiSupervisor]\033[0m Launching {workers} worker processes (SO_REUSEPORT)...",
+        flush=True,
+    )
+
+    try:
+        for idx in range(1, workers + 1):
+            env = base_env.copy()
+            env["OXI_WORKER_ID"] = str(idx)
+            env["OXI_WORKERS"] = "1"
+            procs.append(subprocess.Popen(child_cmd, env=env))
+
+        while not stop_requested:
+            alive = [p for p in procs if p.poll() is None]
+            if not alive:
+                break
+            time.sleep(0.2)
+    except KeyboardInterrupt:
+        stop_requested = True
+    finally:
+        for p in procs:
+            if p.poll() is None:
+                try:
+                    p.terminate()
+                except OSError:
+                    pass
+        for p in procs:
+            _stop_child(p, timeout=5.0)
+        print("\n\033[36m[OxiSupervisor]\033[0m All worker processes stopped.", flush=True)
+
+
 def main():
     # 🚀 Handle --ws <backend> early so C++, Julia, Python, and --dev all share it
     ws_spec, clean_args = _extract_ws_option(sys.argv[1:])
@@ -205,6 +292,10 @@ def main():
         os.environ["OXI_WS_BACKEND"] = ws_name
         sys.argv = [sys.argv[0], *clean_args]
 
+    # 🚀 Handle -w / --workers N early (CLI -> OXI_WORKERS env -> config.json)
+    workers, clean_args = _extract_workers_option(sys.argv[1:])
+    sys.argv = [sys.argv[0], *clean_args]
+
     # 🚀 Handle --dev / --reload supervisor mode before engine dispatch
     dev_flags = ("--dev", "--reload")
     if any(flag in sys.argv[1:] for flag in dev_flags):
@@ -213,6 +304,20 @@ def main():
             run_dev_supervisor(child_args)
             return
         sys.argv = [sys.argv[0], *child_args]
+
+    if not os.environ.get("OXI_WORKER_ID") and not any(flag in sys.argv[1:] for flag in ("--help", "-v", "--version")):
+        if workers is None:
+            env_w = os.environ.get("OXI_WORKERS", "").strip()
+            if env_w:
+                workers = max(1, os.cpu_count() or 1) if env_w.lower() == "auto" else (int(env_w) if env_w.isdigit() else 1)
+            else:
+                from .config import __config__ as _cfg
+                cfg_w = _cfg.get("workers", 1)
+                if isinstance(cfg_w, int) and cfg_w > 1:
+                    workers = cfg_w
+        if workers is not None and workers > 1:
+            run_multi_worker_supervisor(workers, sys.argv[1:])
+            return
 
     # 🚀 Ensure CWD is first in sys.path (for `import app` to resolve to user's app.py)
     sys.path.insert(0, os.getcwd())

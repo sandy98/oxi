@@ -1,4 +1,6 @@
 #include "server.hpp"
+#include <functional>
+#include <queue>
 
 extern char** environ; // Acceso al entorno global del sistema
 
@@ -2038,6 +2040,68 @@ void handle_tls_connection(int raw_fd) {
 }
 #endif
 
+class OxiThreadPool {
+public:
+    explicit OxiThreadPool(size_t num_threads) {
+        if (num_threads < 1) num_threads = 1;
+        workers_.reserve(num_threads);
+        for (size_t i = 0; i < num_threads; ++i) {
+            workers_.emplace_back([this]() {
+                while (true) {
+                    std::function<void()> task;
+                    {
+                        std::unique_lock<std::mutex> lock(mutex_);
+                        cv_.wait(lock, [this]() { return stopping_ || !tasks_.empty(); });
+                        if (stopping_ && tasks_.empty()) return;
+                        task = std::move(tasks_.front());
+                        tasks_.pop();
+                    }
+                    try {
+                        task();
+                    } catch (const std::exception& e) {
+                        log_msg(RED, "[Server]", RESET, " Worker exception: ", e.what());
+                    } catch (...) {
+                        log_msg(RED, "[Server]", RESET, " Unknown worker exception.");
+                    }
+                }
+            });
+        }
+    }
+
+    ~OxiThreadPool() { shutdown(); }
+
+    void enqueue(std::function<void()> task) {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (stopping_) return;
+            tasks_.push(std::move(task));
+        }
+        cv_.notify_one();
+    }
+
+    void shutdown() {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (stopping_) return;
+            stopping_ = true;
+        }
+        cv_.notify_all();
+        for (auto& w : workers_) {
+            if (w.joinable()) w.join();
+        }
+        workers_.clear();
+    }
+
+    size_t size() const { return workers_.size(); }
+
+private:
+    std::vector<std::thread> workers_;
+    std::queue<std::function<void()>> tasks_;
+    std::mutex mutex_;
+    std::condition_variable cv_;
+    bool stopping_ = false;
+};
+
 void start_server(const std::string& host, int port) {
     log_msg(BLUE, "[Server]", RESET, " Waiting for Python initialization pipeline...");
     while (!python_ready) {
@@ -2064,6 +2128,9 @@ void start_server(const std::string& host, int port) {
 
         int opt = 1;
         setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+#ifdef SO_REUSEPORT
+        setsockopt(server_fd, SOL_SOCKET, SO_REUSEPORT, &opt, sizeof(opt));
+#endif
 
         if (bind(server_fd, p->ai_addr, p->ai_addrlen) == 0) {
             break;
@@ -2089,9 +2156,18 @@ void start_server(const std::string& host, int port) {
 #ifdef OXI_ENABLE_TLS
     tls_active = (g_ssl_ctx != nullptr);
 #endif
+    size_t pool_size = std::max<size_t>(4, static_cast<size_t>(std::thread::hardware_concurrency()) * 2);
+    if (const char* env_threads = std::getenv("OXI_CPP_THREADS"); env_threads && *env_threads) {
+        try {
+            long parsed = std::stol(env_threads);
+            if (parsed >= 1 && parsed <= 1024) pool_size = static_cast<size_t>(parsed);
+        } catch (...) {}
+    }
+    OxiThreadPool http_pool(pool_size);
+
     log_msg(BLUE, "[Server]", RESET, " (PID ", getpid(), ") Listening on ",
             (tls_active ? "https://" : "http://"), host, ":", port,
-            (tls_active ? " [TLS]" : ""), " Awaiting requests...\n");
+            (tls_active ? " [TLS]" : ""), " (pool=", http_pool.size(), " threads) Awaiting requests...\n");
 
     while (server_running) {
         int client_fd = accept(server_fd, nullptr, nullptr);
@@ -2108,19 +2184,20 @@ void start_server(const std::string& host, int port) {
                 continue;
             }
 #endif
-            std::thread t(handle_client, client_fd, false);
-            t.detach();
+            http_pool.enqueue([client_fd]() {
+                handle_client(client_fd, false);
+            });
         } catch (const std::system_error& e) {
-            log_msg(RED, "[Server]", RESET, " Failed to spawn thread: ", e.what());
+            log_msg(RED, "[Server]", RESET, " Failed to dispatch connection: ", e.what());
             close(client_fd);
         }
     }
 
     // 🚀 SHUTDOWN SEQUENCE
-    // Wait up to 5 seconds for detached threads to finish gracefully.
-    // This prevents Py_FinalizeEx() from tearing down the interpreter 
-    // while threads are still running Python code (which would segfault).
+    // Drain the HTTP thread pool first, then wait up to 5 seconds for any
+    // detached TLS connections to finish gracefully before Py_FinalizeEx().
     log_msg("[Server] Waiting for active connections to finish...");
+    http_pool.shutdown();
     
     std::unique_lock<std::mutex> lock(shutdown_mutex);
     if (!shutdown_cv.wait_for(lock, std::chrono::seconds(5), []{ return active_connections == 0; })) {

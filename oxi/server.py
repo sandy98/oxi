@@ -2121,6 +2121,7 @@ def main():
         print(f"Options:")
         print(f"  -h, --host HOST          Bind socket to HOST (default: 0.0.0.0)")
         print(f"  -p, --port PORT          Bind socket to PORT (default: 8086)")
+        print(f"  -w, --workers N          Spawn N worker processes via SO_REUSEPORT (or 'auto')")
         print(f"      --ssl-certfile PATH  PEM TLS certificate file (alias: --cert)")
         print(f"      --ssl-keyfile PATH   PEM TLS private key file (alias: --key)")
         print(f"      --ssl-keyfile-password PWD  Passphrase for encrypted private key")
@@ -2167,7 +2168,8 @@ def main():
     asyncio.set_event_loop(loop)
 
     # 4. Load app and run
-    subprocess.run("clear")
+    if not os.environ.get("OXI_WORKER_ID"):
+        subprocess.run("clear")
     python_app = load_application_target(args.app_target)
     run_standalone_server(args.host, args.port, python_app, loop, ssl_context=ssl_context)
 

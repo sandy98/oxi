@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Current version: <strong>2.0.1</strong>
+  Current version: <strong>2.1.0</strong>
 </p>
 
 <p align="center">
@@ -458,7 +458,8 @@ __config__ = {
 * **☑** **Reverse Proxy** (`oxi.proxy`: HTTP/HTTPS, SSE streaming, WebSocket tunneling & round-robin load balancing)
 * **☑** **SCGI Gateway** (`oxi.scgi`: zero-dependency async SCGI 1.0 over TCP & Unix sockets + `mount_scgi`)
 * **☑** **FastCGI (FCGI) Client** (`oxi.fcgi`: zero-dependency async FastCGI 1.0 for PHP-FPM & FCGI pools over TCP & Unix sockets + `mount_fcgi`)
-* **□** Multi-worker mode for C++ & Prometheus metrics endpoint
+* **☑** **Multi-Worker Mode (`-w` / `--workers N`, `SO_REUSEPORT`) & Bounded C++ Thread Pool** (`OXI_CPP_THREADS`)
+* **□** Prometheus metrics endpoint
 
 ## License
 

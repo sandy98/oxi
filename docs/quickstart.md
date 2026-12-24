@@ -93,6 +93,9 @@ oxiserver app:app --ws wsproto
 # Run using the C++ engine (requires `oxibuild` first)
 oxiserver app:app --cpp
 
+# Scale across multiple CPU cores with SO_REUSEPORT multi-worker mode (C++ or Python)
+oxiserver app:app -w 4        # or --workers auto (also OXI_WORKERS / config.json "workers")
+
 # Run using the pure Python engine (default fallback)
 oxiserver app:app --python
 

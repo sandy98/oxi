@@ -30,6 +30,7 @@ DEFAULT_CONFIG: dict = {
     "ssl_certfile": None,
     "ssl_keyfile": None,
     "ssl_keyfile_password": None,
+    "workers": 1,
     "ws_backend": "oxi",
 }
 
