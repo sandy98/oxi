@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.2.1] - 2026-12-24 — Julia Engine Parity & Restored `AF_UNIX` `--worker` IPC Bridge
+
+### Fixed
+- **Restored Julia `--worker` IPC mode & ASGI Lifespan (`oxi/server.py`)**: Re-added `--worker` and `--worker-sock` CLI flags to `oxi/server.py`, wired full ASGI `lifespan.startup` / `lifespan.shutdown`, `SIGINT`/`SIGTERM` handlers, per-PID Unix socket paths (`OXI_JULIA_SOCK`), and automatic socket cleanup on exit.
+- **Full CLI & signal forwarding in Julia launcher (`oxi/run_julia.py`)**: Forward all CLI flags (`-h`, `-p`, `--ws`, `--version`, `--help`, etc.) to `server.jl`, set `OXI_PYTHON=sys.executable` for virtualenv compatibility, propagate `SIGINT`/`SIGTERM`, and report a clean message when `julia` is not installed.
+- **Julia engine parity (`oxi/server.jl`, `tests/test_julia_bridge.py`, `todo.md`)**: Isolated per-PID Unix sockets for multi-worker `-w N --julia` (`reuseport=true`), polled socket readiness, terminated the spawned Python worker cleanly on shutdown, added `--ws` / `--ssl-*` / `oxi._version` CLI parity, and added end-to-end `AF_UNIX` `SCM_RIGHTS` worker bridge tests.
+
+---
+
 ## [2.2.0] - 2026-12-24 — Zero-Dependency Prometheus Metrics (`oxi.metrics`) & `OxiApp.add_middleware`
 
 ### Added

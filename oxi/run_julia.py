@@ -1,36 +1,62 @@
 # -*- coding: utf-8 -*-
+"""Launcher for the OxiServer Julia ASGI/WSGI engine (``oxi/server.jl``)."""
 
-import os
-import sys
 import asyncio
+import os
+import shutil
+import signal
+import sys
 
-async def main():
-    serverfile = os.path.join(os.path.dirname(__file__), "server.jl")
-    
-    if "--julia" in sys.argv: 
-        sys.argv.remove("--julia")
-        
+
+def build_julia_command(argv: list[str] | None = None, *, julia_bin: str = "julia") -> list[str]:
+    """Build the ``julia oxi/server.jl ...`` command forwarding all CLI flags."""
+    serverfile = os.path.join(os.path.dirname(os.path.abspath(__file__)), "server.jl")
+    raw_args = list(sys.argv[1:] if argv is None else argv)
+    clean_args = [a for a in raw_args if a != "--julia"]
+    return [julia_bin, serverfile, *clean_args]
+
+
+async def main(argv: list[str] | None = None) -> int:
+    julia_bin = shutil.which("julia")
+    if not julia_bin:
+        print(
+            "\033[31m[OxiServer Julia]\033[0m 'julia' executable not found in PATH. "
+            "Install Julia (https://julialang.org/downloads/) or use --cpp / --python.",
+            file=sys.stderr,
+        )
+        return 1
+
+    cmd = build_julia_command(argv, julia_bin=julia_bin)
+    env = os.environ.copy()
+    env.setdefault("OXI_PYTHON", sys.executable)
+
+    process = await asyncio.create_subprocess_exec(*cmd, env=env)
+    loop = asyncio.get_running_loop()
+
+    def _forward_signal(sig: int) -> None:
+        if process.returncode is None:
+            try:
+                process.send_signal(sig)
+            except ProcessLookupError:
+                pass
+
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(sig, _forward_signal, sig)
+        except NotImplementedError:
+            pass
+
     try:
-        # Build the command: julia server.jl [app_target]
-        cmd = ["julia", serverfile]
-        if len(sys.argv) > 1:
-            cmd.append(sys.argv[1])
-            
-        # Start the Julia process
-        process = await asyncio.create_subprocess_exec(*cmd)
-        
-        # Wait for it to finish (optional, but ensures Ctrl+C propagates cleanly)
-        print(f"🚀 Running Julia server: {' '.join(cmd)}")
-        await process.wait()
-        
+        rc = await process.wait()
+        return int(rc)
     except KeyboardInterrupt:
-        print("\nOxiserver left the stage...")
-        return
-    except Exception as exc:
-        excname = exc.__class__.__name__
-        print(f"{excname}: {exc}")
-        print("Leaving now")
-        return
+        _forward_signal(signal.SIGINT)
+        try:
+            return int(await asyncio.wait_for(process.wait(), timeout=5.0))
+        except asyncio.TimeoutError:
+            process.kill()
+            return int(await process.wait())
 
-if __name__ == '__main__':
-    asyncio.run(main())
+
+if __name__ == "__main__":
+    raise SystemExit(asyncio.run(main()))

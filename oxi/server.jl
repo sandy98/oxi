@@ -106,7 +106,7 @@ end
 # end
 
 const PYTHON_APP = Ref{Union{Py, Nothing}}(nothing)
-const UNIX_SOCKET_PATH = Ref{AbstractString}("/tmp/julia_python.sock")
+const UNIX_SOCKET_PATH = Ref{AbstractString}(get(ENV, "OXI_JULIA_SOCK", "/tmp/oxi_julia_python_$(getpid()).sock"))
 
 
 py_socket = pyimport("socket")
@@ -1414,24 +1414,30 @@ function handle_conn(client_socket, python_app)
 end
 
 function run_py_server(app::AbstractString)
-    # Spawn the python worker process independently
+    # Spawn the python worker process independently with an isolated per-PID Unix socket
     python_process = nothing
     try
-        # 🚀 Use base_dir() to find server.py next to server.jl
         python_script_path = joinpath(base_dir(), "server.py")
-        
-        # 🚀 Use the Python executable from the venv if available
         python_bin = get(ENV, "OXI_PYTHON", "python3")
-        
-        python_process = run(pipeline(`$python_bin $python_script_path $(app) --worker`, 
-                                      stdout=stdout, stderr=stderr), 
-                             wait=false)
-        # Give Python a brief moment to initialize and bind to the Unix Socket
-        sleep(1.5)
-        log_msg("Launched background ASGI handler Python process\n $(string(python_process))")
+        sock_path = UNIX_SOCKET_PATH[]
+        ENV["OXI_JULIA_SOCK"] = sock_path
+
+        python_process = run(
+            pipeline(`$python_bin $python_script_path $(app) --worker --worker-sock $(sock_path)`,
+                     stdout=stdout, stderr=stderr),
+            wait=false
+        )
+        # Wait up to 5s for the Python worker to bind its Unix socket
+        for _ in 1:50
+            if ispath(sock_path)
+                break
+            end
+            sleep(0.1)
+        end
+        log_msg("Launched background ASGI handler Python process on $(sock_path)\n $(string(python_process))")
     catch exc
         log_msg("❌ Couldn't start child Python process (ASGI handler).\nERROR:\n$(exc)")
-        python_process = -1
+        python_process = nothing
     finally
         return python_process
     end
@@ -1465,9 +1471,10 @@ function run_server(app::Union{AbstractString, Nothing}; port::Int=8086, host::A
         end
     end
    
+    py_worker_proc = nothing
     if !isnothing(PYTHON_APP[]) 
         log_msg("[$(get_styled_date())] ℹ Initializing Python's environment...")
-        run_py_server(string(app))
+        py_worker_proc = run_py_server(string(app))
     else
         log_msg("[$(get_styled_date())] ℹ Starting Oxi Server in static mode...")
     end
@@ -1571,6 +1578,16 @@ function run_server(app::Union{AbstractString, Nothing}; port::Int=8086, host::A
             close(server                                                           )
         end
 
+        # Cleanly terminate the spawned Python IPC worker if still running
+        if !isnothing(py_worker_proc)
+            try
+                if process_running(py_worker_proc)
+                    kill(py_worker_proc)
+                end
+            catch
+            end
+        end
+
         # SOLUCIÓN CRÍTICA: Forzamos la salida limpia del proceso al sistema operativo.
         # Esto impide que las micro-tareas huérfanas del scheduler de Julia lancen fallas fatales en el hook de cierre.
         if servidor_iniciado_con_exito
@@ -1596,20 +1613,14 @@ function clearscreen()
 end
 
 function julia_main()::Cint
-    if !isdir("$(current_dir())/logs")
-        mkpath("$(current_dir())/logs")
-    end
-    err_fp::IOStream = open("$(current_dir())/logs/error.log", "w")
-    redirect_stderr(err_fp)
-
-    clearscreen()
-
     # Default values
     app_param = ""
     port_param = 8086
     host_param = "0.0.0.0"
-    
-    # Parse arguments manually to match C++/Python behavior
+    ssl_cert_param = get(ENV, "OXI_SSL_CERTFILE", "")
+    ssl_key_param = get(ENV, "OXI_SSL_KEYFILE", "")
+
+    # Parse arguments before redirecting stderr or clearing screen
     i = 1
     while i <= length(ARGS)
         arg = ARGS[i]
@@ -1629,10 +1640,43 @@ function julia_main()::Cint
                 println(stderr, "❌ Error: Missing host")
                 return 1
             end
+        elseif arg == "--ws"
+            if i + 1 <= length(ARGS)
+                ENV["OXI_WS_BACKEND"] = ARGS[i+1]
+                i += 2
+            else
+                println(stderr, "❌ Error: Missing --ws backend")
+                return 1
+            end
+        elseif startswith(arg, "--ws=")
+            ENV["OXI_WS_BACKEND"] = split(arg, "=", limit=2)[2]
+            i += 1
+        elseif arg == "--ssl-certfile" || arg == "--cert"
+            if i + 1 <= length(ARGS)
+                ssl_cert_param = ARGS[i+1]
+                i += 2
+            else
+                println(stderr, "❌ Error: Missing TLS certificate path")
+                return 1
+            end
+        elseif arg == "--ssl-keyfile" || arg == "--key"
+            if i + 1 <= length(ARGS)
+                ssl_key_param = ARGS[i+1]
+                i += 2
+            else
+                println(stderr, "❌ Error: Missing TLS key path")
+                return 1
+            end
+        elseif arg == "--ssl-keyfile-password" || arg == "--ssl-ca-certs"
+            if i + 1 <= length(ARGS)
+                i += 2
+            else
+                println(stderr, "❌ Error: Missing value for $arg")
+                return 1
+            end
         elseif arg == "-v" || arg == "--version"
-            # Read version from Python's _version module if available
             try
-                oxipy = pyimport("_version")
+                oxipy = pyimport("oxi._version")
                 ver = pyconvert(String, oxipy.__version__)
                 println("OxiServer $ver (Julia ASGI/WSGI Engine)")
             catch
@@ -1643,12 +1687,15 @@ function julia_main()::Cint
             println("Usage: oxiserver [OPTIONS] [APP_TARGET]\n")
             println("OxiServer: Julia ASGI/WSGI Engine\n")
             println("Options:")
-            println("  -h, --host HOST        Bind socket to HOST (default: 0.0.0.0)")
-            println("  -p, --port PORT        Bind socket to PORT (default: 8086)")
-            println("      --version          Show version and exit")
-            println("      --help             Show this help message and exit")
+            println("  -h, --host HOST          Bind socket to HOST (default: 0.0.0.0)")
+            println("  -p, --port PORT          Bind socket to PORT (default: 8086)")
+            println("  -w, --workers N          Spawn N worker processes via SO_REUSEPORT (or 'auto')")
+            println("      --ws BACKEND         WebSocket backend: oxi, wsproto, websockets, none, or module:callable")
+            println("      --dev, --reload      Auto-reload on .py and config.json changes")
+            println("      --version            Show version and exit")
+            println("      --help               Show this help message and exit")
             println("\nArguments:")
-            println("  APP_TARGET             Python module (default: static:static_app)")
+            println("  APP_TARGET               Python module (default: static:static_app)")
             return 0
         else
             if isempty(app_param)
@@ -1659,6 +1706,21 @@ function julia_main()::Cint
                 return 1
             end
         end
+    end
+
+    if !isempty(ssl_cert_param) || !isempty(ssl_key_param)
+        println(stderr, "⚠️  [OxiServer Julia] Native TLS termination is supported by --cpp and --python engines; use --cpp or --python for HTTPS/WSS/h2.")
+        return 1
+    end
+
+    if !isdir("$(current_dir())/logs")
+        mkpath("$(current_dir())/logs")
+    end
+    err_fp::IOStream = open("$(current_dir())/logs/error.log", "w")
+    redirect_stderr(err_fp)
+
+    if isempty(get(ENV, "OXI_WORKER_ID", ""))
+        clearscreen()
     end
 
     try

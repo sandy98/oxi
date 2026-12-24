@@ -1700,14 +1700,29 @@ def run_standalone_server(
     finally:
         loop.close()
 
-def run_worker_server(python_app, loop: asyncio.AbstractEventLoop):
+def run_worker_server(python_app, loop: asyncio.AbstractEventLoop, unix_socket_path: str | None = None):
         # =====================================================================
         # 🟡 MODO 2: ESCLAVO (Tándem Híbrido coordinado por Julia)
         # =====================================================================
-        UNIX_SOCKET_PATH = "/tmp/julia_python.sock"
+        UNIX_SOCKET_PATH = unix_socket_path or os.environ.get("OXI_JULIA_SOCK", "/tmp/julia_python.sock")
         if os.path.exists(UNIX_SOCKET_PATH):
             os.remove(UNIX_SOCKET_PATH)
-            
+
+        # Run ASGI Lifespan startup before accepting requests from Julia
+        lifespan_queue = None
+        lifespan_shutdown_event = None
+        lifespan_task = None
+        if not is_wsgi(python_app):
+            try:
+                lifespan_queue, lifespan_shutdown_event, lifespan_task = loop.run_until_complete(
+                    run_lifespan(python_app, loop)
+                )
+            except LifespanStartupError as exc:
+                sys.stderr.write(f"\nPYTHON: ❌ Lifespan startup failed: {exc}\n")
+                sys.stderr.flush()
+                loop.close()
+                sys.exit(1)
+
         server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         server.bind(UNIX_SOCKET_PATH)
         server.listen(128)
@@ -1728,9 +1743,12 @@ def run_worker_server(python_app, loop: asyncio.AbstractEventLoop):
                     await asyncio.sleep(0.005)
                     json_bytes, _, _, _ = julia_conn.recvmsg(chsize)
 
+                julia_conn.setblocking(False)
                 while True:
-                    await asyncio.sleep(0.005)
-                    more_bytes , _, _, _ = julia_conn.recvmsg(chsize)
+                    try:
+                        more_bytes, _, _, _ = julia_conn.recvmsg(chsize)
+                    except BlockingIOError:
+                        break
                     if more_bytes:
                         json_bytes += more_bytes
                     else:
@@ -1771,8 +1789,19 @@ def run_worker_server(python_app, loop: asyncio.AbstractEventLoop):
             loop.create_task(read_and_dispatch(julia_conn))
 
         loop.add_reader(server.fileno(), handle_julia_connection)
+
+        def _request_stop():
+            loop.stop()
+
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            try:
+                loop.add_signal_handler(sig, _request_stop)
+            except NotImplementedError:
+                pass
         
-        sys.stdout.write(f"\nPYTHON: 🚀 Oxi Worker fully operational in single asynchronous thread (PID: {os.getpid()}).\n")
+        sys.stdout.write(
+            f"\nPYTHON: 🚀 Oxi Worker fully operational on {UNIX_SOCKET_PATH} (PID: {os.getpid()}).\n"
+        )
         sys.stdout.flush()
 
         try:
@@ -1781,6 +1810,27 @@ def run_worker_server(python_app, loop: asyncio.AbstractEventLoop):
             sys.stdout.write(f"\nPYTHON: 🚀 Oxi Worker leaving the stage... (PID: {os.getpid()}).\n")
             sys.stdout.flush()
         finally:
+            try:
+                loop.remove_reader(server.fileno())
+            except Exception:
+                pass
+            try:
+                server.close()
+            except Exception:
+                pass
+            if os.path.exists(UNIX_SOCKET_PATH):
+                try:
+                    os.remove(UNIX_SOCKET_PATH)
+                except OSError:
+                    pass
+            if lifespan_queue is not None and lifespan_shutdown_event is not None:
+                try:
+                    async def _shutdown_lifespan():
+                        await lifespan_queue.put({"type": "lifespan.shutdown"})
+                        await asyncio.wait_for(lifespan_shutdown_event.wait(), timeout=5.0)
+                    loop.run_until_complete(_shutdown_lifespan())
+                except Exception:
+                    pass
             try:
                 loop.run_until_complete(cancel_pending_tasks(loop))
             except Exception:
@@ -2104,6 +2154,8 @@ def main():
     parser.add_argument("--ssl-keyfile", "--key", dest="ssl_keyfile", default=None, help="Path to PEM TLS private key file")
     parser.add_argument("--ssl-keyfile-password", default=None, help="Optional password for encrypted TLS private key")
     parser.add_argument("--ssl-ca-certs", default=None, help="Optional CA certificates bundle for client verification")
+    parser.add_argument("--worker", action="store_true", help="Run as Julia IPC Unix-socket ASGI worker")
+    parser.add_argument("--worker-sock", default=None, help="Unix socket path for Julia IPC worker")
     parser.add_argument("-v", "--version", action="store_true", help="Show version and exit")
     parser.add_argument("--help", action="store_true", help="Show this help message")
 
@@ -2168,9 +2220,12 @@ def main():
     asyncio.set_event_loop(loop)
 
     # 4. Load app and run
+    python_app = load_application_target(args.app_target)
+    if args.worker:
+        run_worker_server(python_app, loop, unix_socket_path=args.worker_sock)
+        return
     if not os.environ.get("OXI_WORKER_ID"):
         subprocess.run("clear")
-    python_app = load_application_target(args.app_target)
     run_standalone_server(args.host, args.port, python_app, loop, ssl_context=ssl_context)
 
 if __name__ == "__main__":
