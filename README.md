@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Current version: <strong>2.1.0</strong>
+  Current version: <strong>2.2.0</strong>
 </p>
 
 <p align="center">
@@ -459,7 +459,7 @@ __config__ = {
 * **☑** **SCGI Gateway** (`oxi.scgi`: zero-dependency async SCGI 1.0 over TCP & Unix sockets + `mount_scgi`)
 * **☑** **FastCGI (FCGI) Client** (`oxi.fcgi`: zero-dependency async FastCGI 1.0 for PHP-FPM & FCGI pools over TCP & Unix sockets + `mount_fcgi`)
 * **☑** **Multi-Worker Mode (`-w` / `--workers N`, `SO_REUSEPORT`) & Bounded C++ Thread Pool** (`OXI_CPP_THREADS`)
-* **□** Prometheus metrics endpoint
+* **☑** **Prometheus Metrics Endpoint** (`oxi.metrics`: zero-dependency `Counter`, `Gauge`, `Histogram`, `MetricsMiddleware` & `mount_metrics`)
 
 ## License
 

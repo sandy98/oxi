@@ -146,6 +146,13 @@ This section contains the automatically generated API documentation for the Oxi 
    :members: FastCGIApp, mount_fcgi, encode_record, encode_stream_records, encode_nv_pair, decode_nv_pairs, read_record, build_fcgi_params
 ```
 
+## Prometheus Metrics
+
+```{eval-rst}
+.. automodule:: oxi.metrics
+   :members: Counter, Gauge, Histogram, MetricsRegistry, MetricsMiddleware, mount_metrics
+```
+
 ## Oxi Static
 
 ```{eval-rst}

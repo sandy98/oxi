@@ -144,6 +144,8 @@ class OxiApp(TinApp):
         self.config = CONFIG
         self.version = __version__
         self.name = name or self.__class__.__name__
+        self._asgi_middlewares: list[Callable[..., Any]] = []
+        self._asgi_chain: Callable[..., Any] | None = None
         self.session_backend: SessionBackend = self._build_session_backend(
             session_backend,
             session_secret=session_secret,
@@ -562,6 +564,11 @@ class OxiApp(TinApp):
         """Purge expired session records via :attr:`session_backend`."""
         return await self.session_backend.cleanup()
 
+    def add_middleware(self, middleware_factory: Callable[..., Any]) -> None:
+        """Register an ASGI 3.0 middleware factory wrapping HTTP/WebSocket calls on this app."""
+        self._asgi_middlewares.append(middleware_factory)
+        self._asgi_chain = None
+
     async def __call__(self, scope, receive, send):
         """ASGI 3.0 callable interface with full Lifespan protocol support.
 
@@ -616,8 +623,16 @@ class OxiApp(TinApp):
                             'message': str(exc)
                         })
                         return # Exit the lifespan loop entirely                
-        else: 
-            await super(OxiApp, self).__call__(scope, receive, send)
+        else:
+            if self._asgi_middlewares:
+                if self._asgi_chain is None:
+                    chain = super(OxiApp, self).__call__
+                    for mw_factory in reversed(self._asgi_middlewares):
+                        chain = mw_factory(chain)
+                    self._asgi_chain = chain
+                await self._asgi_chain(scope, receive, send)
+            else:
+                await super(OxiApp, self).__call__(scope, receive, send)
 
     async def error(self, code: int = 404, msg: str = ""):
         """Send a styled HTML error page for an HTTP error status.

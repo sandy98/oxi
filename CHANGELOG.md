@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.2.0] - 2026-12-24 — Zero-Dependency Prometheus Metrics (`oxi.metrics`) & `OxiApp.add_middleware`
+
+### Added
+- **Zero-dependency Prometheus Text Exposition 0.0.4 module (`oxi/metrics.py`, `oxi/__init__.py`)**: Implemented thread-safe `Counter`, `Gauge`, `Histogram`, `MetricsRegistry` (with process uptime, RSS memory, and `oxi_build_info`), `MetricsMiddleware` (tracking HTTP requests/status codes, latency histograms, response bytes, active HTTP/WebSocket connections, and optional constant-time Bearer `auth_token` protection), and `mount_metrics()`.
+- **First-class ASGI middleware hook (`oxi/oxiapp.py`)**: Added `OxiApp.add_middleware(factory)` so `mount_metrics(app, "/metrics")` and third-party ASGI 3.0 middlewares wrap `OxiApp` cleanly without changing the `oxiserver app:app` entrypoint.
+- **Demo `/metrics`, tests & docs (`oxi/apps/demo.py`, `oxi/apps/templates/index.html`, `oxi/apps/static/index.html`, `tests/test_metrics.py`, `README.md`, `docs/quickstart.md`, `docs/api.md`, `todo.md`)**: Mounted `/metrics` in the Demo App with a **Prometheus Metrics** menu item, added unit and end-to-end tests, and documented Prometheus metrics in Quickstart and API docs.
+
+---
+
 ## [2.1.0] - 2026-12-24 — Multi-Worker Mode (`-w`/`--workers`, `SO_REUSEPORT`) & Bounded C++ Thread Pool
 
 ### Added

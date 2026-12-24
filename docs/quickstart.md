@@ -221,7 +221,27 @@ php_pool = FastCGIApp(["127.0.0.1:9001", "127.0.0.1:9002"], document_root="/var/
 
 `FastCGIApp` implements the binary FastCGI 1.0 record layer (`FCGI_BEGIN_REQUEST`, `FCGI_PARAMS` with 1/4-byte length encoding, `FCGI_STDIN`, streaming `FCGI_STDOUT`, `FCGI_STDERR` logging, and `FCGI_END_REQUEST`) with automatic 64 KiB record chunking and clean `502` / `504` handling.
 
-## 10. Next steps
+## 10. Zero-Dependency Prometheus Metrics (`/metrics`)
+
+Expose a Prometheus Text Exposition Format 0.0.4 `/metrics` endpoint (with request counts, status codes, latency histograms, response bytes, active HTTP/WebSocket connections, uptime, RSS memory, and custom counters/gauges/histograms) using `oxi.metrics`:
+
+```python
+from oxi import OxiApp, mount_metrics
+
+app = OxiApp("My App")
+registry = mount_metrics(app, "/metrics")  # pass auth_token="secret" to protect in production
+
+orders = registry.counter("app_orders_total", "Completed orders", label_names=("plan",))
+
+@app.post("/order")
+async def create_order():
+    orders.inc(plan="pro")
+    return "ok"
+```
+
+You can also wrap any standard ASGI 3.0 application directly with `MetricsMiddleware(asgi_app, path="/metrics", auth_token=...)`.
+
+## 11. Next steps
 
 *   Explore {doc}`Oxi Studio & Developer Toolbelt <studio>` (`oxi-studio`, `scaffolding`, `OxiModel`, `OxiAdmin`, and `VisualOxi`).
 
