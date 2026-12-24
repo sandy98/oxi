@@ -52,8 +52,29 @@ except ImportError:
     from apps.simple_asgi import app as simple_asgi_app
     from apps.fast_app import app as fast_app
 
-app = OxiApp("Oxi Demo App")
+app = OxiApp("Oxi Demo App", template_dir=str(parentpath / "templates"))
 app.next = static_app
+
+@app.get("/")
+async def demo_root():
+    return await app.render("index.html", version=app.version)
+
+# _DEMO_INDEX_HTML = parentpath / "static" / "index.html"
+
+# @app.get("/")
+# async def demo_root():
+#     if _DEMO_INDEX_HTML.is_file():
+#         content = _DEMO_INDEX_HTML.read_text(encoding="utf-8")
+#         return content.replace(
+#             '<h1 id="oxi-hero-title">Welcome to Oxi</h1>',
+#             f'<h1 id="oxi-hero-title">Welcome to Oxi v.{html.escape(str(app.version))}</h1>',
+#             1,
+#         ) 
+#     return f"<h1>Welcome to Oxi v.{html.escape(str(app.version))}</h1>"
+
+# @app.get("/api/version", content_type="application/json")
+# async def demo_version():
+#     return json.dumps({"version": str(app.version)})
 
 visitors = 0
 @app.get("/raise")
@@ -820,7 +841,7 @@ async def auth_login():
 @app.get("/auth/dashboard")
 @app.login_required(redirect_to="/auth", failure_msg="Please sign in to view the dashboard.", next_param="next")
 async def auth_dashboard():
-    user = await app.current_user()
+    user = (await app.current_user()) or {}
     flashes_html = await _render_auth_flashes()
     body = f"""
     <div class="card">
@@ -849,7 +870,7 @@ async def auth_dashboard():
     forbidden_msg="Admins only! Try signing in as 'alice' (role: admin).",
 )
 async def auth_admin():
-    user = await app.current_user()
+    user = (await app.current_user()) or {}
     flashes_html = await _render_auth_flashes()
     body = f"""
     <div class="card">

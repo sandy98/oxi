@@ -26,7 +26,7 @@ import os
 import re
 import sqlite3
 import threading
-from typing import Any, Callable, Sequence, Type, TypeVar
+from typing import TYPE_CHECKING, Any, Callable, Sequence, Type, TypeVar
 
 logger = logging.getLogger("oxi.model")
 logger.addHandler(logging.NullHandler())
@@ -103,6 +103,32 @@ class Field:
         searchable (bool | None): Include this field in ``search=`` queries
             (defaults to ``True`` for text/email/textarea fields).
     """
+
+    if TYPE_CHECKING:
+        def __new__(
+            cls,
+            *,
+            field_type: str | None = None,
+            primary_key: bool = False,
+            auto_increment: bool = False,
+            default: Any = ...,
+            required: bool = False,
+            unique: bool = False,
+            nullable: bool | None = None,
+            label: str | None = None,
+            placeholder: str = "",
+            help_text: str = "",
+            choices: Sequence[Any] | None = None,
+            min_value: int | float | None = None,
+            max_value: int | float | None = None,
+            max_length: int | None = None,
+            foreign_key: Any = None,
+            auto_now_add: bool = False,
+            auto_now: bool = False,
+            show_in_list: bool = True,
+            editable: bool = True,
+            searchable: bool | None = None,
+        ) -> Any: ...
 
     def __init__(
         self,

@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.0.1] - 2026-12-24 — Demo Template Root (`Welcome to Oxi v.{{ version }}`) & Pylance Typing Polish
+
+### Changed
+- **Idiomatic Oxi template for Demo root (`oxi/apps/templates/index.html`, `oxi/apps/demo.py`)**: Added `oxi/apps/templates/index.html` with `<h1 id="oxi-hero-title">Welcome to Oxi v.{{ version }}</h1>`, configured `OxiApp(..., template_dir=...)`, and rendered `/` via `await app.render("index.html", version=app.version)` (also eliminating the `MANIFEST.in` empty-templates build warning).
+
+### Fixed
+- **Pylance/Pyright typing for `OxiModel` & `demo.py` (`oxi/model.py`, `oxi/apps/demo.py`)**: Added a `TYPE_CHECKING`-only `Field.__new__(...) -> Any` signature so annotated model fields (`id: int = Field(...)`, `title: str = Field(...)`, etc.) pass static type checking with full parameter autocomplete and zero runtime overhead, and guarded `current_user()` subscripts in `auth_dashboard` / `auth_admin`.
+
+---
+
 ## [2.0.0] - 2026-12-24 — Native Async FastCGI (`oxi.fcgi`) & Full Dual-Stack Roadmap Milestone
 
 ### Added
