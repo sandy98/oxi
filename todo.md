@@ -14,8 +14,8 @@ Oxi has crossed the threshold from a personal framework into a cohesive, full-st
   - Zero-dependency RFC 9113 HTTP/2 & RFC 7541 HPACK engine (`oxi/http2.py`, including Appendix B Huffman decoding, multiplexed streams, flow control) wired into TLS ALPN (`h2` + `http/1.1`) and `h2c` prior knowledge in both Python and C++/OpenSSL engines.
 - [x] **Reverse Proxy**
   - Zero-dependency async HTTP/HTTPS, SSE streaming, and WebSocket reverse proxy (`oxi/proxy.py`: `ReverseProxyApp`, `ProxyRouter` with longest-prefix & round-robin load balancing, `mount_proxy`, `X-Forwarded-*` & RFC 9110 hop-by-hop header hygiene, 502/504 handling).
-- [ ] **SCGI Support**
-  - Native SCGI gateway alongside existing out-of-the-box CGI/PHP support.
+- [x] **SCGI Support**
+  - Zero-dependency async SCGI 1.0 gateway (`oxi/scgi.py`: `SCGIApp`, `mount_scgi`, TCP & Unix domain sockets, round-robin pools, streaming responses, 502/504 handling).
 - [ ] **FastCGI (FCGI) Support**
   - Native FastCGI client for persistent PHP-FPM and external FCGI application pools.
 

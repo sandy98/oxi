@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.18.0] - 2026-12-24 — Native Async SCGI Gateway (`oxi.scgi`)
+
+### Added
+- **Zero-dependency SCGI 1.0 ASGI 3.0 gateway (`oxi/scgi.py`, `oxi/__init__.py`)**: Implemented `SCGIApp` and `mount_scgi()` supporting TCP (`host:port`, `scgi://host:port`, `(host, port)`), Unix domain sockets (`unix:///path`, `/path`), round-robin worker pools, DJB netstring header encoding (`CONTENT_LENGTH` first, `SCGI=1`, CGI/1.1 meta-variables), streaming response bodies, `Status:` and multi-header CGI parsing, and `502`/`504` error responses.
+- **Tests & documentation (`tests/test_scgi.py`, `README.md`, `docs/quickstart.md`, `docs/api.md`, `todo.md`)**: Added unit and live end-to-end tests for TCP and Unix domain socket SCGI backends, `mount_scgi()` on `OxiApp`, POST bodies, custom statuses, `Set-Cookie`, and `502`/`504` handling, along with README, Quickstart, and API documentation.
+
+---
+
 ## [1.17.1] - 2026-12-24 — Demo Reverse Proxy (`/tina`) & Reverse Proxy Docs
 
 ### Added

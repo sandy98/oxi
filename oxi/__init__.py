@@ -7,12 +7,13 @@ if __name__ == "__main__" and not __package__:
 
 from ._version import __version__
 from .config import __config__
-from . import config, server, static, oxiapp, utils, tina, apps, session_backends, template_backends, auth_backends, model, admin, visualform, studio, tls, http2, proxy
+from . import config, server, static, oxiapp, utils, tina, apps, session_backends, template_backends, auth_backends, model, admin, visualform, studio, tls, http2, proxy, scgi
 from .oxiapp import OxiApp
 from .model import OxiDB, OxiModel, Field, ValidationError
 from .admin import OxiAdmin, ModelAdminConfig, mount_admin
 from .visualform import mount_visualform, create_visualform_app
 from .proxy import ReverseProxyApp, ProxyRouter, mount_proxy
+from .scgi import SCGIApp, mount_scgi
 
 # Backwards-compatible namespace alias for `from oxi.app import OxiApp`
 # without keeping an `oxi/app.py` file on disk that could collide with user `app.py`.
@@ -44,6 +45,8 @@ __all__ = [
     "ReverseProxyApp",
     "ProxyRouter",
     "mount_proxy",
+    "SCGIApp",
+    "mount_scgi",
     "config",
     "tina",
     "server",
@@ -60,6 +63,7 @@ __all__ = [
     "tls",
     "http2",
     "proxy",
+    "scgi",
     "utils",
     "apps",
 ]

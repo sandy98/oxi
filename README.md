@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Current version: <strong>1.17.1</strong>
+  Current version: <strong>1.18.0</strong>
 </p>
 
 <p align="center">
@@ -412,6 +412,18 @@ gateway = ProxyRouter({
 
 > **Tip:** When proxying a full external website whose HTML uses root-relative links (`/css/...`), either mount at `/` via `ProxyRouter` or set `app.next = ReverseProxyApp("https://...")` so local routes take precedence and unmatched paths fall through. Pass `ssl_verify=False` for self-signed internal upstreams. See the [Quickstart Reverse Proxy Guide](https://oxi.readthedocs.io/en/latest/quickstart.html#zero-dependency-reverse-proxy-http-sse-websockets) for details.
 
+## 🔌 Native SCGI Gateway (TCP & Unix Sockets)
+
+Forward routes or whole apps to SCGI 1.0 backends over TCP or Unix domain sockets (with round-robin pools and streaming responses):
+
+```python
+from oxi import OxiApp, SCGIApp, mount_scgi
+
+app = OxiApp("Gateway")
+mount_scgi(app, "/scgi", "127.0.0.1:4000")
+mount_scgi(app, "/legacy", "unix:///run/legacy.sock")
+```
+
 ## 🛠️ Configuration
 
 Customize OxiServer defaults in `oxi/config.py` (or override per-project with a `config.json` in your working directory):
@@ -443,7 +455,8 @@ __config__ = {
 * **☑** **Native TLS (HTTPS & WSS)** in both C++/OpenSSL and pure-Python engines
 * **☑** **Native HTTP/2 (`h2` ALPN & `h2c`)** zero-dependency RFC 9113 + RFC 7541 HPACK engine
 * **☑** **Reverse Proxy** (`oxi.proxy`: HTTP/HTTPS, SSE streaming, WebSocket tunneling & round-robin load balancing)
-* **□** SCGI & FastCGI (FCGI)
+* **☑** **SCGI Gateway** (`oxi.scgi`: zero-dependency async SCGI 1.0 over TCP & Unix sockets + `mount_scgi`)
+* **□** FastCGI (FCGI)
 * **□** Multi-worker mode for C++ & Prometheus metrics endpoint
 
 ## License

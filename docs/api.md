@@ -132,6 +132,13 @@ This section contains the automatically generated API documentation for the Oxi 
    :members: ReverseProxyApp, ProxyRouter, mount_proxy
 ```
 
+## SCGI Gateway
+
+```{eval-rst}
+.. automodule:: oxi.scgi
+   :members: SCGIApp, mount_scgi, encode_netstring, build_scgi_headers, parse_cgi_response_head
+```
+
 ## Oxi Static
 
 ```{eval-rst}
