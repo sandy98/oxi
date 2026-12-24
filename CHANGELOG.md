@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.3.0] - 2026-12-24 — Built-in Production Middlewares (`oxi.middleware`) & Julia Startup Banner
+
+### Added
+- **Zero-dependency production ASGI 3.0 middlewares (`oxi/middleware.py`, `oxi/__init__.py`)**: Implemented `CORSMiddleware` (`enable_cors`), `GZipMiddleware` (`enable_gzip`, skipping SSE & pre-encoded responses), `SecurityHeadersMiddleware` (`enable_security_headers`, with HTTPS-only HSTS), and `RateLimitMiddleware` (`enable_rate_limit`, bounded-memory fixed-window limiter with `X-RateLimit-*` and `429` + `Retry-After`).
+- **Tests & documentation (`tests/test_middleware.py`, `README.md`, `docs/quickstart.md`, `docs/api.md`)**: Added end-to-end middleware test coverage and Quickstart/API reference documentation.
+
+### Fixed
+- **Julia launcher startup message (`oxi/run_julia.py`)**: Restored immediate `🚀 Launching Julia server...` banner during JIT warmup (while keeping `--help` and `--version` output clean).
+
+---
+
 ## [2.2.2] - 2026-12-24 — `rundemo` Engine Flags & Unified `--julia` / `--jl` CLI
 
 ### Added

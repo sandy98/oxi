@@ -153,6 +153,13 @@ This section contains the automatically generated API documentation for the Oxi 
    :members: Counter, Gauge, Histogram, MetricsRegistry, MetricsMiddleware, mount_metrics
 ```
 
+## Production Middlewares
+
+```{eval-rst}
+.. automodule:: oxi.middleware
+   :members: CORSMiddleware, GZipMiddleware, SecurityHeadersMiddleware, RateLimitMiddleware, enable_cors, enable_gzip, enable_security_headers, enable_rate_limit
+```
+
 ## Oxi Static
 
 ```{eval-rst}

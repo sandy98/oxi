@@ -30,6 +30,12 @@ async def main(argv: list[str] | None = None) -> int:
     env = os.environ.copy()
     env.setdefault("OXI_PYTHON", sys.executable)
 
+    if not any(flag in cmd[2:] for flag in ("--help", "-v", "--version")):
+        print(
+            f"🚀 Launching Julia server: {' '.join(cmd)} (JIT warmup may take a few seconds...)",
+            flush=True,
+        )
+
     process = await asyncio.create_subprocess_exec(*cmd, env=env)
     loop = asyncio.get_running_loop()
 

@@ -241,7 +241,27 @@ async def create_order():
 
 You can also wrap any standard ASGI 3.0 application directly with `MetricsMiddleware(asgi_app, path="/metrics", auth_token=...)`.
 
-## 11. Next steps
+## 11. Built-in Production Middlewares (CORS, GZip, Security Headers & Rate Limiting)
+
+Attach zero-dependency production middlewares directly onto any `OxiApp` (or wrap any ASGI 3.0 app):
+
+```python
+from oxi import (
+    OxiApp,
+    enable_cors,
+    enable_gzip,
+    enable_security_headers,
+    enable_rate_limit,
+)
+
+app = OxiApp("API")
+enable_cors(app, allow_origins=["https://example.com"], allow_credentials=True)
+enable_gzip(app, minimum_size=500)
+enable_security_headers(app, content_security_policy="default-src 'self'")
+enable_rate_limit(app, requests_per_window=100, window_seconds=60)
+```
+
+## 12. Next steps
 
 *   Explore {doc}`Oxi Studio & Developer Toolbelt <studio>` (`oxi-studio`, `scaffolding`, `OxiModel`, `OxiAdmin`, and `VisualOxi`).
 

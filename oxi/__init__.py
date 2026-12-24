@@ -7,7 +7,7 @@ if __name__ == "__main__" and not __package__:
 
 from ._version import __version__
 from .config import __config__
-from . import config, server, static, oxiapp, utils, tina, apps, session_backends, template_backends, auth_backends, model, admin, visualform, studio, tls, http2, proxy, scgi, fcgi, metrics
+from . import config, server, static, oxiapp, utils, tina, apps, session_backends, template_backends, auth_backends, model, admin, visualform, studio, tls, http2, proxy, scgi, fcgi, metrics, middleware
 from .oxiapp import OxiApp
 from .model import OxiDB, OxiModel, Field, ValidationError
 from .admin import OxiAdmin, ModelAdminConfig, mount_admin
@@ -16,6 +16,16 @@ from .proxy import ReverseProxyApp, ProxyRouter, mount_proxy
 from .scgi import SCGIApp, mount_scgi
 from .fcgi import FastCGIApp, mount_fcgi
 from .metrics import Counter, Gauge, Histogram, MetricsRegistry, MetricsMiddleware, mount_metrics
+from .middleware import (
+    CORSMiddleware,
+    GZipMiddleware,
+    SecurityHeadersMiddleware,
+    RateLimitMiddleware,
+    enable_cors,
+    enable_gzip,
+    enable_security_headers,
+    enable_rate_limit,
+)
 
 # Backwards-compatible namespace alias for `from oxi.app import OxiApp`
 # without keeping an `oxi/app.py` file on disk that could collide with user `app.py`.
@@ -57,6 +67,14 @@ __all__ = [
     "MetricsRegistry",
     "MetricsMiddleware",
     "mount_metrics",
+    "CORSMiddleware",
+    "GZipMiddleware",
+    "SecurityHeadersMiddleware",
+    "RateLimitMiddleware",
+    "enable_cors",
+    "enable_gzip",
+    "enable_security_headers",
+    "enable_rate_limit",
     "config",
     "tina",
     "server",
@@ -76,6 +94,7 @@ __all__ = [
     "scgi",
     "fcgi",
     "metrics",
+    "middleware",
     "utils",
     "apps",
 ]
