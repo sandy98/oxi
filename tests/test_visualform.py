@@ -179,6 +179,18 @@ def test_data_grid_display_and_editable_modes():
         "csrf": True,
         "controls": [
             {
+                "id": "img1",
+                "type": "image",
+                "name": "brand_logo",
+                "label": "Oxi Logo",
+                "src": "/img/oxi_logo.png",
+                "alt": "Oxi",
+                "width": "120px",
+                "align": "center",
+                "shape": "circle",
+                "col_span": 2,
+            },
+            {
                 "id": "g1",
                 "type": "table",
                 "name": "recent_orders",
@@ -204,6 +216,10 @@ def test_data_grid_display_and_editable_modes():
         ],
     }
     html_out = generate_html(spec)
+    # Image widget: <figure> + <img ...> + <figcaption>
+    assert '<img src="/img/oxi_logo.png" alt="Oxi"' in html_out
+    assert "border-radius:50%" in html_out
+    assert "<figcaption" in html_out and "Oxi Logo" in html_out
     # Display mode: TemplateLight loop + Actions column
     assert "{% for row in recent_orders_rows %}" in html_out
     assert "{{ row['order_id'] }}" in html_out

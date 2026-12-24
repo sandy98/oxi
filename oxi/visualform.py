@@ -219,6 +219,22 @@ def generate_html(spec: dict[str, Any]) -> str:
 
         if ctype == "heading":
             lines.append(f'                <div class="vf-field{span_cls}"><h2 style="margin:0.25rem 0 0;font-size:1.15rem;">{clabel}</h2></div>')
+        elif ctype == "image":
+            src = html.escape(str(c.get("src") or "/img/oxi_logo.png"))
+            alt = html.escape(str(c.get("alt") or clabel or "Image"))
+            width = html.escape(str(c.get("width") or "140px"))
+            align = str(c.get("align") or "center").lower()
+            if align not in ("left", "center", "right"):
+                align = "center"
+            shape = str(c.get("shape") or "rounded").lower()
+            radius = "50%" if shape == "circle" else ("0" if shape == "square" else "10px")
+            cap_html = f'<figcaption style="font-size:0.84rem;color:#6b7280;margin-top:0.35rem;">{clabel}</figcaption>' if clabel else ""
+            lines.append(
+                f'                <div class="vf-field{span_cls}">'
+                f'<figure style="margin:0;text-align:{align};">'
+                f'<img src="{src}" alt="{alt}" style="max-width:100%;width:{width};height:auto;border-radius:{radius};display:inline-block;">'
+                f'{cap_html}</figure></div>'
+            )
         elif ctype == "note":
             lines.append(f'                <div class="vf-field{span_cls}"><p style="margin:0;color:#4b5563;">{clabel or chelp}</p></div>')
         elif ctype == "divider":
@@ -995,6 +1011,7 @@ const PALETTE = [
     ]}},
     {{ group: "Layout & Actions", items: [
         {{ type: "table", label: "Data Grid (Table)", icon: "▦" }},
+        {{ type: "image", label: "Image (<img>)", icon: "🖼" }},
         {{ type: "heading", label: "Section Heading", icon: "H" }},
         {{ type: "note", label: "Info Paragraph", icon: "ℹ" }},
         {{ type: "divider", label: "Divider Line", icon: "—" }},
@@ -1051,10 +1068,11 @@ function makeControl(type) {{
         default: "",
         help_text: "",
         required: false,
-        col_span: (type === "textarea" || type === "table" || type === "heading" || type === "note" || type === "divider" || type === "submit") ? 2 : 1,
+        col_span: (type === "textarea" || type === "table" || type === "image" || type === "heading" || type === "note" || type === "divider" || type === "submit") ? 2 : 1,
     }};
     if (type === "oxi-password") {{ base.name = "password_" + nextId; base.label = "Password"; base.placeholder = "Enter password"; }}
     if (type === "table") {{ base.name = "grid_" + nextId; base.label = "Data Grid"; base.mode = "display"; base.columns = ["Name", "Category", "Status"]; base.striped = true; base.bordered = true; base.show_actions = false; }}
+    if (type === "image") {{ base.name = "image_" + nextId; base.label = ""; base.src = "/img/oxi_logo.png"; base.alt = "Oxi Logo"; base.width = "120px"; base.align = "center"; base.shape = "circle"; }}
     if (type === "select" || type === "radio") base.options = ["Option 1", "Option 2", "Option 3"];
     if (type === "submit") {{ base.label = "Submit"; base.button_style = "primary"; }}
     if (type === "reset") {{ base.label = "Reset"; base.button_style = "secondary"; }}
@@ -1101,6 +1119,11 @@ function renderControlPreview(c) {{
     const req = c.required ? ' <span style="color:#dc2626;">*</span>' : '';
     const help = c.help_text ? `<div style="font-size:0.78rem;color:#64748b;margin-top:0.2rem;">${{esc(c.help_text)}}</div>` : '';
     if (c.type === "heading") return `<h3 style="margin:0;font-size:1.1rem;">${{esc(c.label)}}</h3>`;
+    if (c.type === "image") {{
+        const rad = c.shape === "circle" ? "50%" : (c.shape === "square" ? "0" : "10px");
+        const cap = c.label ? `<div style="font-size:0.78rem;color:#64748b;margin-top:0.25rem;">${{esc(c.label)}}</div>` : "";
+        return `<div style="text-align:${{esc(c.align || "center")}};"><img src="${{esc(c.src || "/img/oxi_logo.png")}}" alt="${{esc(c.alt || "Image")}}" style="max-width:100%;width:${{esc(c.width || "120px")}};height:auto;border-radius:${{rad}};display:inline-block;">${{cap}}</div>`;
+    }}
     if (c.type === "note") return `<p style="margin:0;color:#475569;font-size:0.9rem;">${{esc(c.label)}}</p>`;
     if (c.type === "divider") return `<hr style="border:none;border-top:1px solid #cbd5e1;margin:0.4rem 0;">`;
     if (c.type === "submit" || c.type === "reset") {{
@@ -1272,7 +1295,8 @@ function renderInspector() {{
         return;
     }}
 
-    const isLayout = ["heading", "note", "divider"].includes(ctrl.type);
+    const isLayout = ["heading", "note", "divider", "image"].includes(ctrl.type);
+    const isImage = ctrl.type === "image";
     const isTable = ctrl.type === "table";
     const isBtn = ["submit", "reset"].includes(ctrl.type);
     const hasOpts = ["select", "radio"].includes(ctrl.type);
@@ -1281,7 +1305,22 @@ function renderInspector() {{
     host.innerHTML = `
         <div class="vo-prop-group"><label>Type</label><input type="text" value="${{esc(ctrl.type)}}" disabled></div>
         ${{!isLayout ? `<div class="vo-prop-group"><label>Field Name</label><input type="text" id="cp-name" value="${{esc(ctrl.name)}}"></div>` : ""}}
-        ${{ctrl.type !== "divider" ? `<div class="vo-prop-group"><label>Label / Text</label><input type="text" id="cp-label" value="${{esc(ctrl.label)}}"></div>` : ""}}
+        ${{ctrl.type !== "divider" ? `<div class="vo-prop-group"><label>${{isImage ? "Caption (optional)" : "Label / Text"}}</label><input type="text" id="cp-label" value="${{esc(ctrl.label)}}"></div>` : ""}}
+        ${{isImage ? `
+            <div class="vo-prop-group"><label>Image URL (src)</label><input type="text" id="cp-imgsrc" value="${{esc(ctrl.src || "/img/oxi_logo.png")}}" placeholder="/img/logo.png or https://..."></div>
+            <div class="vo-prop-group"><label>Alt Text</label><input type="text" id="cp-imgalt" value="${{esc(ctrl.alt || "")}}"></div>
+            <div class="vo-prop-group"><label>Width (CSS)</label><input type="text" id="cp-imgwidth" value="${{esc(ctrl.width || "120px")}}" placeholder="120px, 50%, 100%"></div>
+            <div class="vo-prop-group"><label>Alignment</label><select id="cp-imgalign">
+                <option value="left" ${{ctrl.align === "left" ? "selected" : ""}}>Left</option>
+                <option value="center" ${{(ctrl.align || "center") === "center" ? "selected" : ""}}>Center</option>
+                <option value="right" ${{ctrl.align === "right" ? "selected" : ""}}>Right</option>
+            </select></div>
+            <div class="vo-prop-group"><label>Shape</label><select id="cp-imgshape">
+                <option value="circle" ${{ctrl.shape === "circle" ? "selected" : ""}}>Circle (50%)</option>
+                <option value="rounded" ${{(ctrl.shape || "rounded") === "rounded" ? "selected" : ""}}>Rounded (10px)</option>
+                <option value="square" ${{ctrl.shape === "square" ? "selected" : ""}}>Square (0px)</option>
+            </select></div>
+        ` : ""}}
         ${{(!isLayout && !isBtn && !isTable && ctrl.type !== "checkbox" && ctrl.type !== "select" && ctrl.type !== "radio") ? `<div class="vo-prop-group"><label>Placeholder</label><input type="text" id="cp-ph" value="${{esc(ctrl.placeholder || "")}}"></div>` : ""}}
         ${{(!isLayout && !isBtn && !isTable && ctrl.type !== "file") ? `<div class="vo-prop-group"><label>Default Value</label><input type="text" id="cp-def" value="${{esc(ctrl.default || "")}}"></div>` : ""}}
         ${{hasOpts ? `<div class="vo-prop-group"><label>Options (comma-separated)</label><textarea id="cp-opts" rows="2">${{esc((ctrl.options || []).join(", "))}}</textarea></div>` : ""}}
@@ -1335,6 +1374,11 @@ function renderInspector() {{
     bindC("cp-tstriped", "striped", Boolean);
     bindC("cp-tbordered", "bordered", Boolean);
     bindC("cp-tactions", "show_actions", Boolean);
+    bindC("cp-imgsrc", "src");
+    bindC("cp-imgalt", "alt");
+    bindC("cp-imgwidth", "width");
+    bindC("cp-imgalign", "align");
+    bindC("cp-imgshape", "shape");
     const tmodeEl = document.getElementById("cp-tmode");
     if (tmodeEl) {{
         tmodeEl.addEventListener("input", e => {{
@@ -1607,14 +1651,22 @@ def mount_visualform(
             model_names=list(model_map.keys()),
         )
 
-    # Serve bundled <oxi-password> Web Component so live preview works standalone too
+    # Serve bundled <oxi-password> Web Component & default logo so live preview works standalone too
     _oxi_pw_js = Path(__file__).resolve().parent / "apps" / "static" / "js" / "oxi-password.js"
+    _oxi_logo_png = Path(__file__).resolve().parent / "apps" / "static" / "img" / "oxi_logo.png"
 
     @app.get("/js/oxi-password.js", content_type="application/javascript; charset=utf-8")
     async def visualform_oxi_password_js():
         if _oxi_pw_js.is_file():
             return _oxi_pw_js.read_text(encoding="utf-8")
         await app.error(404, "oxi-password.js not found")
+        return b""
+
+    @app.get("/img/oxi_logo.png", content_type="image/png")
+    async def visualform_oxi_logo_png():
+        if _oxi_logo_png.is_file():
+            return _oxi_logo_png.read_bytes()
+        await app.error(404, "oxi_logo.png not found")
         return b""
 
     def _read_json_payload() -> dict[str, Any] | None:

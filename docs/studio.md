@@ -148,7 +148,7 @@ mount_visualform(
 ```
 
 Capabilities:
-- **Controls Palette**: drag-and-drop (or click-to-add) Text, Email, Password, **Oxi Password (`<oxi-password>` Web Component)**, Integer, Decimal, Textarea, Date, Date & Time, File Upload, Dropdown Select, Checkbox, Radio Group, **Data Grid (`<table>` — Display & Editable Line Items)**, Heading, Note, Divider, Submit & Reset Buttons.
+- **Controls Palette**: drag-and-drop (or click-to-add) Text, Email, Password, **Oxi Password (`<oxi-password>` Web Component)**, Integer, Decimal, Textarea, Date, Date & Time, File Upload, Dropdown Select, Checkbox, Radio Group, **Data Grid (`<table>` — Display & Editable Line Items)**, **Image (`<img>`)**, Heading, Note, Divider, Submit & Reset Buttons.
 - **Interactive Canvas**: responsive 1- or 2-column grid, drag-and-drop reordering, quick up/down/duplicate/delete, and Undo/Redo.
 - **Property Inspector**: live editing of control attributes and form settings.
 - **OxiModel Import & 4-Tab Code Generation**: import any `OxiModel`, preview live in an iframe, and export **HTML5 / TemplateLight**, **`OxiModel` Python**, **`OxiApp` ASGI Routes**, and **`.oxiform.json`**.

@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.15.2] - 2026-12-24 — VisualOxi Image (`<img>`) Widget
+
+### Added
+- **Image (`<img>`) control in VisualOxi (`oxi/visualform.py`, `tests/test_visualform.py`, `docs/studio.md`)**: Added an **Image (`<img>`)** widget to VisualOxi's Controls Palette with Property Inspector controls for `src`, `alt`, optional `figcaption`, CSS `width`, `align` (`left`/`center`/`right`), `shape` (`circle`/`rounded`/`square`), and `col_span`, emitting semantic `<figure><img><figcaption>` markup and serving `/img/oxi_logo.png` in standalone `visualoxi` for live previews.
+
+---
+
 ## [1.15.1] - 2026-12-24 — Native TLS Documentation in README & Quickstart
 
 ### Changed
