@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Current version: <strong>1.15.2</strong>
+  Current version: <strong>1.16.0</strong>
 </p>
 
 <p align="center">
@@ -362,15 +362,19 @@ OxiServer is a **three-tier** system. When a request arrives:
 
 This hybrid approach means you get the raw network speed of C++ for static files, and the ecosystem of Python for dynamic logic.
 
-## 🔒 Native TLS (HTTPS & WSS)
+## 🔒 Native TLS (HTTPS/WSS) & HTTP/2 (h2 / h2c)
 
-Both the **C++23 OpenSSL engine** (auto-enabled by `oxibuild` when `libssl-dev` is present) and the **pure-Python asyncio engine** terminate TLS 1.2/1.3 natively with ALPN support — automatically setting ASGI `scope["scheme"] = "https"`, `"wss"` for WebSockets, `wsgi.url_scheme = "https"`, and `Secure` session cookies:
+Both the **C++23 OpenSSL engine** (auto-enabled by `oxibuild` when `libssl-dev` is present) and the **pure-Python asyncio engine** terminate TLS 1.2/1.3 natively with **ALPN `h2` + `http/1.1` negotiation**, plus **zero-dependency RFC 9113 HTTP/2 & RFC 7541 HPACK** (with Appendix B Huffman decoding, multiplexed streams, and `h2c` cleartext prior knowledge):
 
 ```bash
-# Start OxiServer over HTTPS & WSS
+# Start OxiServer over HTTPS + HTTP/2 (ALPN h2) & WSS
 oxiserver app:app -p 8443 --ssl-certfile cert.pem --ssl-keyfile key.pem
 # Short aliases: --cert and --key (plus optional --ssl-ca-certs for mTLS)
 oxiserver app:app -p 8443 --cert fullchain.pem --key privkey.pem
+
+# Test with curl over HTTP/2 (h2 over TLS or h2c cleartext prior knowledge)
+curl --http2 -k https://localhost:8443/
+curl --http2-prior-knowledge http://localhost:8086/
 ```
 
 Or configure TLS via environment variables (`OXI_SSL_CERTFILE`, `OXI_SSL_KEYFILE`, `OXI_SSL_CA_CERTS`), `config.json`, or Python:
@@ -412,7 +416,7 @@ __config__ = {
 * **☑** Pluggable Sessions, Templates, Auth (`scrypt`/JWT/CSRF/Roles) & FIFO Flash Queue
 * **☑** **Oxi Studio**: `scaffolding`, `OxiModel`, `OxiAdmin`, `VisualOxi` Form Designer & `oxi-studio` CLI
 * **☑** **Native TLS (HTTPS & WSS)** in both C++/OpenSSL and pure-Python engines
-* **□** HTTP/2 support (via ALPN)
+* **☑** **Native HTTP/2 (`h2` ALPN & `h2c`)** zero-dependency RFC 9113 + RFC 7541 HPACK engine
 * **□** Reverse Proxy, SCGI & FastCGI (FCGI)
 * **□** Multi-worker mode for C++ & Prometheus metrics endpoint
 

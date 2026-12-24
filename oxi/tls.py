@@ -22,7 +22,7 @@ def build_ssl_context(
     *,
     password: str | None = None,
     ca_certs: str | os.PathLike[str] | None = None,
-    alpn_protocols: Sequence[str] = ("http/1.1",),
+    alpn_protocols: Sequence[str] = ("h2", "http/1.1"),
     min_version: ssl.TLSVersion = ssl.TLSVersion.TLSv1_2,
     ciphers: str | None = None,
     verify_client: bool = False,

@@ -82,9 +82,11 @@ except ImportError:
 try:
     from .ws_backends import resolve_ws_backend
     from .tls import build_ssl_context, resolve_tls_config
+    from .http2 import handle_http2_connection
 except ImportError:
     from ws_backends import resolve_ws_backend
     from tls import build_ssl_context, resolve_tls_config
+    from http2 import handle_http2_connection
 
 VERSION = version
 CONFIG = config
@@ -232,6 +234,9 @@ async def parse_standalone_request(reader: asyncio.StreamReader) -> dict:
         
         if not raw_buffer:
             return {}
+
+        if raw_buffer == b"PRI * HTTP/2.0\r\n\r\n":
+            return {"_http2_preface": raw_buffer}
             
         return parse_http_raw_text(to_bytes(raw_buffer).decode('latin-1'))
     except asyncio.IncompleteReadError as e:
@@ -1537,6 +1542,26 @@ async def create_standalone_server(
 
         ssl_obj = writer.get_extra_info('ssl_object')
         is_tls = ssl_obj is not None
+        alpn = None
+        if is_tls:
+            try:
+                alpn = ssl_obj.selected_alpn_protocol()
+            except Exception:
+                alpn = None
+
+        # Fast-path ALPN-negotiated HTTP/2 (h2) over TLS
+        if alpn == "h2":
+            active_loop.create_task(
+                handle_http2_connection(
+                    reader,
+                    writer,
+                    python_app,
+                    scheme="https",
+                    server_version=VERSION,
+                    is_wsgi_fn=is_wsgi,
+                )
+            )
+            return
 
         request_data = None
         try:
@@ -1546,14 +1571,23 @@ async def create_standalone_server(
         except Exception:
             request_data = None
         if request_data:
+            if "_http2_preface" in request_data:
+                active_loop.create_task(
+                    handle_http2_connection(
+                        reader,
+                        writer,
+                        python_app,
+                        scheme="https" if is_tls else "http",
+                        initial_bytes=request_data["_http2_preface"],
+                        server_version=VERSION,
+                        is_wsgi_fn=is_wsgi,
+                    )
+                )
+                return
             if is_tls:
                 request_data["scheme"] = "https"
-                try:
-                    alpn = ssl_obj.selected_alpn_protocol()
-                    if alpn:
-                        request_data["alpn_protocol"] = alpn
-                except Exception:
-                    pass
+                if alpn:
+                    request_data["alpn_protocol"] = alpn
             active_loop.create_task(process_message(client_sock, request_data, python_app, reader, writer))
         else:
             try:
@@ -2018,6 +2052,17 @@ def run_from_socket(socket_fd: int, python_app, scheme: str = "http"):
             request_data = await parse_standalone_request(reader)
             
             if request_data:
+                if "_http2_preface" in request_data:
+                    await handle_http2_connection(
+                        reader,
+                        writer,
+                        python_app,
+                        scheme=scheme,
+                        initial_bytes=request_data["_http2_preface"],
+                        server_version=VERSION,
+                        is_wsgi_fn=is_wsgi,
+                    )
+                    return
                 if scheme == "https":
                     request_data["scheme"] = "https"
                 # Dispatch the full state execution to the Oxi core handler

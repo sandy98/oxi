@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [1.16.0] - 2026-12-24 — Zero-Dependency Native HTTP/2 (`h2` ALPN & `h2c`) Engine
+
+### Added
+- **Zero-dependency RFC 9113 HTTP/2 & RFC 7541 HPACK engine (`oxi/http2.py`, `oxi/__init__.py`, `docs/api.md`)**: Implemented `HTTP2Connection`, `HPACKDecoder` (complete Appendix A static table, dynamic table with FIFO eviction, and full Appendix B canonical Huffman decoder), `HPACKEncoder`, frame codec (`DATA`, `HEADERS`, `CONTINUATION`, `SETTINGS`, `PING`, `WINDOW_UPDATE`, `RST_STREAM`, `GOAWAY`, `PRIORITY`), multiplexed concurrent streams, flow-control replenishment, hop-by-hop header stripping, and direct ASGI 3.0 (`http_version="2"`) & WSGI dispatch.
+- **ALPN `h2` & `h2c` wiring (`oxi/tls.py`, `oxi/server.py`, `oxi/src/server.cpp`)**: Updated default TLS ALPN to `("h2", "http/1.1")` in both Python and C++/OpenSSL engines, and added automatic `h2c` cleartext prior-knowledge preface detection (`PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n`).
+- **Tests & documentation (`tests/test_http2.py`, `README.md`, `docs/quickstart.md`, `todo.md`)**: Added HPACK Huffman/dynamic-table tests, multiplexed `h2c` + `PING ACK` tests, ALPN `h2` over TLS, and live `curl --http2` (nghttp2) end-to-end verification, plus README and Quickstart HTTP/2 guides.
+
+---
+
 ## [1.15.2] - 2026-12-24 — VisualOxi Image (`<img>`) Widget
 
 ### Added

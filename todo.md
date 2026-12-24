@@ -10,8 +10,8 @@ Oxi has crossed the threshold from a personal framework into a cohesive, full-st
 
 - [x] **Native TLS (HTTPS)**
   - Terminate TLS natively in OxiServer (Python `ssl.SSLContext` & C++ OpenSSL with `socketpair` ASGI/WSGI bridge) with ALPN negotiation, cert/key config in `config.json`, env vars, and CLI flags (`--ssl-certfile`/`--cert`, `--ssl-keyfile`/`--key`, `--ssl-ca-certs`).
-- [ ] **HTTP/2 Support**
-  - Built on top of TLS + ALPN (`h2`), multiplexing streams cleanly onto the ASGI/WSGI dispatch layer.
+- [x] **HTTP/2 Support**
+  - Zero-dependency RFC 9113 HTTP/2 & RFC 7541 HPACK engine (`oxi/http2.py`, including Appendix B Huffman decoding, multiplexed streams, flow control) wired into TLS ALPN (`h2` + `http/1.1`) and `h2c` prior knowledge in both Python and C++/OpenSSL engines.
 - [ ] **Reverse Proxy**
   - Upstream HTTP/WebSocket forwarding with `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`, and route/prefix rules.
 - [ ] **SCGI Support**

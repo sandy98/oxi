@@ -100,17 +100,22 @@ oxiserver app:app --python
 oxiserver app:app --julia
 ```
 
-## 6. Enabling Native TLS (HTTPS & WSS)
+## 6. Enabling Native TLS (HTTPS/WSS) & HTTP/2
 
-OxiServer supports native TLS 1.2/1.3 (with ALPN) in both the **pure-Python engine** and the **C++ engine** (when compiled with OpenSSL headers such as `libssl-dev` installed).
+OxiServer supports native TLS 1.2/1.3 with **ALPN `h2` / `http/1.1`** negotiation and a zero-dependency **RFC 9113 HTTP/2 + RFC 7541 HPACK** engine (supporting both `h2` over TLS and `h2c` cleartext prior knowledge) in both the **pure-Python engine** and the **C++ OpenSSL engine**.
 
 ```bash
 # Generate a local self-signed dev certificate with oxi.tls
 python3 -c 'from oxi.tls import generate_self_signed_cert; generate_self_signed_cert("cert.pem", "key.pem")'
 
-# Launch OxiServer over HTTPS & WSS
+# Launch OxiServer over HTTPS + HTTP/2 (ALPN h2) & WSS
 oxiserver app:app -p 8443 --ssl-certfile cert.pem --ssl-keyfile key.pem
 # Short aliases: --cert and --key (optional --ssl-ca-certs for mTLS)
+
+# Verify HTTP/2 with curl
+curl --http2 -k https://localhost:8443/
+# Or cleartext HTTP/2 (h2c prior knowledge) on an HTTP port:
+curl --http2-prior-knowledge http://localhost:8086/
 ```
 
 TLS paths can also be supplied via `OXI_SSL_CERTFILE` / `OXI_SSL_KEYFILE` / `OXI_SSL_CA_CERTS` environment variables, `config.json` (`"ssl_certfile"`, `"ssl_keyfile"`, `"ssl_ca_certs"`), or programmatically:

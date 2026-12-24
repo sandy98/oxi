@@ -118,6 +118,13 @@ This section contains the automatically generated API documentation for the Oxi 
    :members: build_ssl_context, resolve_tls_config, generate_self_signed_cert
 ```
 
+## HTTP/2 & HPACK
+
+```{eval-rst}
+.. automodule:: oxi.http2
+   :members: HTTP2Connection, HPACKDecoder, HPACKEncoder, huffman_decode, build_frame, handle_http2_connection
+```
+
 ## Oxi Static
 
 ```{eval-rst}

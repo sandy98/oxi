@@ -22,12 +22,15 @@ static int oxi_alpn_select_cb(
     unsigned int inlen,
     void* /*arg*/
 ) {
-    static const unsigned char kAlpnHttp11[] = { 8, 'h', 't', 't', 'p', '/', '1', '.', '1' };
+    static const unsigned char kAlpnProtos[] = {
+        2, 'h', '2',
+        8, 'h', 't', 't', 'p', '/', '1', '.', '1'
+    };
     if (SSL_select_next_proto(
             const_cast<unsigned char**>(out),
             outlen,
-            kAlpnHttp11,
-            sizeof(kAlpnHttp11),
+            kAlpnProtos,
+            sizeof(kAlpnProtos),
             in,
             inlen) == OPENSSL_NPN_NEGOTIATED) {
         return SSL_TLSEXT_ERR_OK;
@@ -1846,6 +1849,12 @@ void offload_to_python_asgi(int client_fd, bool is_tls = false) {
 
 void handle_client(int client_fd, bool is_tls = false) {
     std::string request_line = peek_request_line(client_fd);
+
+    // HTTP/2 connection preface (both ALPN h2 over TLS and h2c prior knowledge)
+    if (request_line.rfind("PRI * HTTP/2.0", 0) == 0) {
+        offload_to_python_asgi(client_fd, is_tls);
+        return;
+    }
     
     if (request_line.empty()) {
         // 🚀 We failed to parse the request. We don't have a Request object.
