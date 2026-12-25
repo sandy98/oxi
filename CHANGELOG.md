@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.3.4] - 2026-12-25 — Julia Syntax Fix in `oxi/server.jl`
+
+### Fixed
+- **Julia syntax in `oxi/server.jl`**: Wrapped `(@__FILE__)` in parentheses before `&& !_IS_INFO_CLI` and restored the `function probe_php_runtime()` definition accidentally matched during the `2.3.3` edit.
+
+---
+
 ## [2.3.3] - 2026-12-25 — Unified `--py` / `-v` CLI, Python 3.14 `SyntaxWarning` Fixes & Quiet Julia `-v`
 
 ### Added
