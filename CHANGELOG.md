@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.3.2] - 2026-12-25 — `rundemo --browser` Auto-Open Support
+
+### Added
+- **Auto-open browser option for `rundemo` (`oxi/rundemo.py`)**: Added `-b` / `--browser` flag to `rundemo`, waiting until `localhost:<port>` is accepting connections (handling fast Python/C++ startup and Julia JIT warmup cleanly) before opening the system's default browser.
+
+---
+
 ## [2.3.1] - 2026-12-25 — Python 3.14 & GCC 16 Compatibility Fixes
 
 ### Fixed
