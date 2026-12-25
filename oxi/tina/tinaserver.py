@@ -61,7 +61,7 @@ except:
 
 tina_port = int("".join(list(map(lambda x: str(ord(x)), "TinA")))) // 1000000
 
-g_lock = multiprocessing.Lock()
+g_lock = threading.Lock()
 t_lock: threading.Lock = threading.Lock()
 
 async def get_visitors() -> int:

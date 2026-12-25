@@ -407,8 +407,8 @@ void probe_cgi_handlers() {
 
 extern "C" void set_lifespan_fatal() {
     Py_BEGIN_ALLOW_THREADS
-    const char* msg = "\n\034[31m[Server]\033[0m Aborting server startup due to Lifespan failure.\n";
-    (void)write(STDOUT_FILENO, msg, strlen(msg));
+    const char* msg = "\n\033[31m[Server]\033[0m Aborting server startup due to Lifespan failure.\n";
+    [[maybe_unused]] ssize_t written = write(STDOUT_FILENO, msg, strlen(msg));
     _exit(2);
     Py_END_ALLOW_THREADS
     
@@ -1714,7 +1714,9 @@ void handle_cgi(int client_fd, const Request& request, const std::string& local_
         }
 
         // Pipe the chunk data directly to PHP-CGI or your target sub-process
-        write(stdin_pipe[1], chunk.data(), chunk.size());
+        if (write(stdin_pipe[1], chunk.data(), chunk.size()) < 0) {
+            break;
+        }
     }
 
     if (overflowed) {
@@ -2317,7 +2319,7 @@ void print_usage(const char* prog_name) {
               << "      --ssl-certfile PATH  PEM TLS certificate file (alias: --cert)\n"
               << "      --ssl-keyfile PATH   PEM TLS private key file (alias: --key)\n"
               << "      --ssl-ca-certs PATH  Optional CA bundle for client verification\n"
-              << "  -w, --workers N          Number of workers (reserved for future use)\n"
+              << "  -w, --workers N          Spawn N worker processes via SO_REUSEPORT (via oxiserver)\n"
               << "      --ws BACKEND       WebSocket backend: oxi (default), wsproto, websockets,\n"
               << "                         none, or module:callable (via oxiserver)\n"
               << "      --dev, --reload    Auto-reload on .py and config.json changes (via oxiserver)\n"

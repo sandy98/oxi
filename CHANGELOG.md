@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.3.1] - 2026-12-25 — Python 3.14 & GCC 16 Compatibility Fixes
+
+### Fixed
+- **Python 3.14 `multiprocessing.resource_tracker` leaked semaphore (`oxi/tina/tinaserver.py`)**: Replaced unused import-time `g_lock = multiprocessing.Lock()` with `threading.Lock()`, eliminating the leaked semaphore warning on `os.execv()` (`oxiserver -v` / C++ launch) and avoiding spawning a `resource_tracker` helper process on every `import oxi`.
+- **GCC 16 `-Wunused-result` warnings (`oxi/src/server.cpp`)**: Handled `write()` return values in `set_lifespan_fatal()` (also fixing an ANSI escape typo `\034[31m` -> `\033[31m`) and `handle_cgi()`, and updated the `-w`/`--workers` help text.
+
+---
+
 ## [2.3.0] - 2026-12-24 — Built-in Production Middlewares (`oxi.middleware`) & Julia Startup Banner
 
 ### Added
