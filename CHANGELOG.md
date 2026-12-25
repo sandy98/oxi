@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.4.0] - 2026-12-25 — Shared Multi-Engine Conformance Suite
+
+### Added
+- **Shared Multi-Engine Conformance Suite (`tests/test_conformance.py`, `todo.md`)**: Added an end-to-end conformance matrix that runs the identical 9-point protocol test suite (ASGI Lifespan `startup`/`shutdown`, HTTP/1.1 `GET` with path/query params, `POST` JSON, `HEAD`, `404`, static `200` & `206` `Range` partial content, `@app.sse` Server-Sent Events, RFC 6455 WebSockets, and native CGI execution) against `--python`, `--cpp` (when compiled), and `--julia` (when installed and `OXI_TEST_JULIA=1`), preventing behavioral drift across engines.
+
+---
+
 ## [2.3.4] - 2026-12-25 — Julia Syntax Fix in `oxi/server.jl`
 
 ### Fixed

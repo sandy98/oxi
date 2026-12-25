@@ -28,7 +28,7 @@ Oxi has crossed the threshold from a personal framework into a cohesive, full-st
 ## 2. Multi-Engine Parity & Conformance
 
 - [x] **Bring `oxi/server.jl` (Julia engine) back to parity** with the C++ and pure-Python engines (`run_julia.py` full CLI/signal forwarding, restored `--worker` + `--worker-sock` IPC with ASGI Lifespan & per-PID Unix sockets, `OXI_WS_BACKEND`, clean child teardown).
-- [ ] **Shared Engine Conformance Suite**: Run the same HTTP/1.1, RFC 6455 WebSocket, SSE, ASGI Lifespan, Range streaming, and CGI/PHP test matrix against all three engines (`python`, `cpp`, `julia`) to prevent drift.
+- [x] **Shared Engine Conformance Suite**: `tests/test_conformance.py` runs the identical HTTP/1.1 (`GET`/`POST`/`HEAD`/`404`), static `200`/`206` Range streaming, SSE, RFC 6455 WebSocket, CGI, and ASGI Lifespan (`startup`/`shutdown`) matrix against `--python`, `--cpp`, and `--julia` (when available).
 
 ---
 
