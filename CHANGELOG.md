@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.3.3] - 2026-12-25 — Unified `--py` / `-v` CLI, Python 3.14 `SyntaxWarning` Fixes & Quiet Julia `-v`
+
+### Added
+- **`--py` alias alongside `--python` (`oxi/__main__.py`, `oxi/server.py`, `oxi/rundemo.py`)**: Both `oxiserver` and `rundemo` now accept `--py` and `--python` interchangeably (matching `--jl` / `--julia`).
+
+### Changed
+- **Unified `-v` / `--version` banners (`oxi/src/server.cpp`, `oxi/server.py`, `oxi/server.jl`)**: Standardized version output across all three engines to `OxiServer <ver> ({C++/OpenSSL|C++|Python|Julia} Powered ASGI/WSGI Web Engine)`.
+
+### Fixed
+- **Python 3.14 PEP 765 `SyntaxWarning`s (`oxi/tina/tinaserver.py`)**: Removed all 4 `return`-inside-`finally` statements so Python 3.14 imports `oxi` with zero syntax warnings.
+- **Quiet Julia `-v` / `--help` (`oxi/server.jl`)**: Skipped the missing-`static` directory alert and `probe_php_runtime()` log when invoked only for `-v`, `--version`, or `--help`.
+- **Proxy-safe localhost tests (`tests/test_http2.py`, `tests/test_multiworker.py`)**: Bypassed `HTTP_PROXY` for `127.0.0.1` in `curl` (`--noproxy '*'`) and `urllib` (`ProxyHandler({})`).
+
+---
+
 ## [2.3.2] - 2026-12-25 — `rundemo --browser` Auto-Open Support
 
 ### Added

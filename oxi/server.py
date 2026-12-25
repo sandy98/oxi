@@ -2134,9 +2134,8 @@ def run_from_socket(socket_fd: int, python_app, scheme: str = "http"):
 import argparse
 
 def main():
-    # 1. Pre-process --python if it was passed
-    if "--python" in sys.argv:
-        sys.argv.remove("--python")
+    # 1. Pre-process --python / --py if it was passed
+    sys.argv = [a for a in sys.argv if a not in ("--python", "--py")]
 
     # 2. Set up argparse to match the C++ CLI exactly
     parser = argparse.ArgumentParser(
@@ -2163,7 +2162,7 @@ def main():
 
     # Handle --version
     if args.version:
-        print(f"OxiServer {version} (Python ASGI/WSGI Engine)")
+        print(f"OxiServer {version} (Python Powered ASGI/WSGI Web Engine)")
         return
 
     # Handle --help

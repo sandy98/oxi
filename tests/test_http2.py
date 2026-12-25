@@ -216,7 +216,7 @@ class TestHTTP2AndHPACK(unittest.TestCase):
                         ver = subprocess.run(["curl", "--version"], capture_output=True, text=True)
                         if "HTTP2" in ver.stdout or "nghttp2" in ver.stdout:
                             proc = await asyncio.create_subprocess_exec(
-                                "curl", "-sS", "--http2", "--cacert", str(cert_path),
+                                "curl", "-sS", "--noproxy", "*", "--http2", "--cacert", str(cert_path),
                                 "--resolve", f"localhost:{port}:127.0.0.1",
                                 f"https://localhost:{port}/h2",
                                 stdout=asyncio.subprocess.PIPE,

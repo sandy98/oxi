@@ -44,6 +44,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     engine_group = parser.add_mutually_exclusive_group()
     engine_group.add_argument(
         "--python",
+        "--py",
         action="store_const",
         const="python",
         dest="engine",

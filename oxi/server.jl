@@ -195,11 +195,12 @@ function load_config()
     end
 end
 
+const _IS_INFO_CLI = any(a -> a in ("-v", "--version", "--help"), ARGS)
 const CONFIG = load_config()
 
 staticdir = get(CONFIG, "static_dir", "static")
 if !isdir(staticdir)
-    if abspath(PROGRAM_FILE) == @__FILE__
+    if abspath(PROGRAM_FILE) == @__FILE__ && !_IS_INFO_CLI
         println(stderr, "⚠️ Alert: static directory '$staticdir' does not exist. Using base directory instead.")
     end
     staticdir = ""
@@ -220,7 +221,9 @@ const PHP_BINARY_PATH = Ref{Union{String, Nothing}}(nothing)
 Probes the OS environment paths at startup to detect an available PHP execution engine.
 Prioritizes php-cgi over standard php CLI wrappers.
 """
-function probe_php_runtime()
+function if !_IS_INFO_CLI
+    probe_php_runtime()
+end
     # Check for the ideal CGI bin interface first
     cgi_path = Sys.which("php-cgi")
     if cgi_path !== nothing
@@ -241,7 +244,9 @@ function probe_php_runtime()
     log_msg("⚠️ Warning: No compatible PHP execution engine found (php-cgi/php). PHP routing will be disabled.")
 end
 
-probe_php_runtime()
+if !_IS_INFO_CLI
+    probe_php_runtime()
+end
 
 # Declaramos el diccionario global que albergará los tipos MIME
 const MIME_TYPES = Dict{String, String}()
@@ -1678,9 +1683,9 @@ function julia_main()::Cint
             try
                 oxipy = pyimport("oxi._version")
                 ver = pyconvert(String, oxipy.__version__)
-                println("OxiServer $ver (Julia ASGI/WSGI Engine)")
+                println("OxiServer $ver (Julia Powered ASGI/WSGI Web Engine)")
             catch
-                println("OxiServer Unknown Version (Julia ASGI/WSGI Engine)")
+                println("OxiServer Unknown Version (Julia Powered ASGI/WSGI Web Engine)")
             end
             return 0
         elseif arg == "--help"

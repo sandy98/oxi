@@ -1005,8 +1005,7 @@ class TinaHandler():
         except Exception as exc:
             print(f"Exception {exc} happened in get_scope, returning an empty dictionary.")
             retval = SmartDict({})
-        finally:
-            return retval
+        return retval
 
     @staticmethod
     async def get_scope_headers(reader: asyncio.StreamReader)-> dict:
@@ -1054,9 +1053,7 @@ class TinaHandler():
                 retval = False
         except:
             retval = False
-        finally:
-            # print(f"'{request}' is {'' if retval else 'NOT '}a valid request line. Returning {retval} from is_request_line.")
-            return retval
+        return retval
         
     @staticmethod
     async def get_content_length(scope: dict)-> int:
@@ -1429,7 +1426,6 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
             except:
                 pass
             print("Video stream closed.")
-            return
 
     async def send_chunked_file(filepath):
         ftype = guess_type(filepath)
@@ -1719,12 +1715,11 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
                 print(f"Exception occurred while trying to send CGI data to remote host: '{exc}'")
                 return await send_error(500, repr(exc))
             finally:
-                try: 
+                try:
                     writer.close()
                     await writer.wait_closed()
-                except:
-                    print(f"Exception occurred while trying to close pipe to remote host for CGI data: '{exc}'")
-                    return await send_error(500, repr(exc))
+                except Exception as close_exc:
+                    print(f"Exception occurred while trying to close pipe to remote host for CGI data: '{close_exc}'")
 
 # 
         if TinaHandler.config.get('cgi-enabled'):

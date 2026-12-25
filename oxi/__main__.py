@@ -334,8 +334,8 @@ def main():
         except KeyboardInterrupt:
             pass
 
-    elif "--python" in sys.argv:
-        sys.argv.remove("--python")
+    elif "--python" in sys.argv or "--py" in sys.argv:
+        sys.argv = [a for a in sys.argv if a not in ("--python", "--py")]
         from .server import main as server_main
         sys.argv[0] = "oxiserver"
         server_main()

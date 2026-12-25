@@ -2408,9 +2408,9 @@ int main(int argc, char* argv[]) {
        std::string py_version = get_py_version();
         if (py_version.empty()) py_version = "0.0.1";
 #ifdef OXI_ENABLE_TLS
-        std::cout << "OxiServer " << py_version << " (C++/OpenSSL Powered ASGI Engine)\n";
+        std::cout << "OxiServer " << py_version << " (C++/OpenSSL Powered ASGI/WSGI Web Engine)\n";
 #else
-        std::cout << "OxiServer " << py_version << " (C++/Julia Powered ASGI Engine)\n";
+        std::cout << "OxiServer " << py_version << " (C++ Powered ASGI/WSGI Web Engine)\n";
 #endif
         return 0;
     }

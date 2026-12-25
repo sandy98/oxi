@@ -20,12 +20,15 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
+_LOCAL_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def _wait_for_http(url: str, timeout: float = 8.0) -> str:
     deadline = time.monotonic() + timeout
     last_err: Exception | None = None
     while time.monotonic() < deadline:
         try:
-            with urllib.request.urlopen(url, timeout=1.0) as resp:
+            with _LOCAL_OPENER.open(url, timeout=1.0) as resp:
                 return resp.read().decode("utf-8")
         except Exception as exc:
             last_err = exc
@@ -71,7 +74,7 @@ class TestMultiWorkerAndThreadPool(unittest.TestCase):
                 self.assertIn(":", first)
                 seen = {first}
                 for _ in range(20):
-                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/pid", timeout=2.0) as resp:
+                    with _LOCAL_OPENER.open(f"http://127.0.0.1:{port}/pid", timeout=2.0) as resp:
                         seen.add(resp.read().decode("utf-8"))
                 self.assertGreaterEqual(len(seen), 1)
             finally:
@@ -121,9 +124,9 @@ class TestMultiWorkerAndThreadPool(unittest.TestCase):
                 self.assertEqual(body, "pong-cpp-pool")
                 # Burst static + dynamic requests through the C++ thread pool across 2 workers
                 for _ in range(16):
-                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/ping.txt", timeout=2.0) as resp:
+                    with _LOCAL_OPENER.open(f"http://127.0.0.1:{port}/ping.txt", timeout=2.0) as resp:
                         self.assertEqual(resp.read().decode("utf-8"), "pong-cpp-pool")
-                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/hello", timeout=2.0) as resp:
+                    with _LOCAL_OPENER.open(f"http://127.0.0.1:{port}/hello", timeout=2.0) as resp:
                         self.assertTrue(resp.read().decode("utf-8").startswith("hi:"))
             finally:
                 proc.send_signal(signal.SIGTERM)
