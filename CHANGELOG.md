@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.6.0] - 2026-12-26 — Unified Access & Error File Logging + Shutdown Archiving
+
+### Added
+- **Unified file logging across all 3 engines (`oxi/server.py`, `oxi/src/server.cpp`, `oxi/server.jl`)**: All three engines (`--python`, `--cpp`, `--julia`) now mirror access and error output to `logs/access.log` and `logs/error.log` (creating `logs/` automatically, stripping ANSI color codes from log files while preserving colorful terminal output). Python uses stdlib `logging` (`oxi.access` & `oxi.error` loggers with `FileHandler` in append mode); C++ and Julia use mutex/lock-protected file streams.
+- **Automatic shutdown log archiving**: On graceful exit (`SIGINT`/`SIGTERM`), the primary engine flushes, closes, and renames `logs/access.log` and `logs/error.log` to `logs/access.<YYYY-MM-DD_HH-MM-SS>.log` and `logs/error.<YYYY-MM-DD_HH-MM-SS>.log` (with `_<pid>` collision guard). In hybrid C++/Julia modes, the embedded/worker Python process appends without prematurely rotating.
+- **Conformance & docs (`tests/test_conformance.py`, `README.md`, `docs/architecture.md`)**: Added check #10 to the shared multi-engine conformance suite verifying `logs/access.log` & `logs/error.log` creation, ANSI-free request entries, and shutdown timestamp archiving across all engines.
+
+### Changed
+- **Silenced legacy `oxi/tina/` console output (`oxi/tina/tinaserver.py`, `oxi/tina/formhandler.py`)**: Commented out 69 legacy `print()` statements (including `WSGI: (PID ...) ...`) so all request/error logging is owned cleanly by OxiServer.
+
+---
+
 ## [2.5.4] - 2026-12-26 — Shared Per-User Julia Sysimage Cache & Low-RAM Safeguards
 
 ### Changed

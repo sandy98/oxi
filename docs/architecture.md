@@ -69,6 +69,15 @@ OxiServer is fully compliant with the ASGI Lifespan protocol across **all three 
 
 If the app fails to start (e.g., a database connection fails), the server exits cleanly with code `1`. This ensures that your server never accepts requests before it is fully ready.
 
+Unified Access & Error Logging
+------------------------------
+
+All three engines (`--cpp`, `--julia`, and `--python`) follow the same logging contract:
+
+* **Dual Output**: Requests and errors are printed to the terminal (`stdout` / `stderr`) with ANSI styling while simultaneously written (with ANSI escape sequences stripped) to `logs/access.log` and `logs/error.log` (the `logs/` directory is created automatically when the server starts serving, never for `-v` / `--help`).
+* **Engine Coordination**: In hybrid modes (C++ embedded Python and Julia's Python `--worker`), Python appends dynamic ASGI access/error entries to the shared `logs/access.log` and `logs/error.log` while the primary server engine owns shutdown archiving.
+* **Automatic Shutdown Archiving**: On graceful exit (`SIGINT` / `SIGTERM`), both log files are flushed, closed, and renamed to `logs/access.<YYYY-MM-DD_HH-MM-SS>.log` and `logs/error.<YYYY-MM-DD_HH-MM-SS>.log` (appending `_<pid>` if a same-second collision occurs).
+
 Why this Architecture?
 ----------------------
 

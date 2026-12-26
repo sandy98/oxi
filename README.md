@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Current version: <strong>2.5.4</strong>
+  Current version: <strong>2.6.0</strong>
 </p>
 
 <p align="center">
@@ -468,6 +468,7 @@ __config__ = {
 * **☑** **FastCGI (FCGI) Client** (`oxi.fcgi`: zero-dependency async FastCGI 1.0 for PHP-FPM & FCGI pools over TCP & Unix sockets + `mount_fcgi`)
 * **☑** **Multi-Worker Mode (`-w` / `--workers N`, `SO_REUSEPORT`) & Bounded C++ Thread Pool** (`OXI_CPP_THREADS`)
 * **☑** **Prometheus Metrics Endpoint** (`oxi.metrics`: zero-dependency `Counter`, `Gauge`, `Histogram`, `MetricsMiddleware` & `mount_metrics`)
+* **☑** **Unified Access & Error Logging** (`logs/access.log` & `logs/error.log` across C++, Julia, and Python engines, auto-archived on exit as `access.<YYYY-MM-DD_HH-MM-SS>.log` & `error.<YYYY-MM-DD_HH-MM-SS>.log`)
 * **☑** **Production Middlewares** (`oxi.middleware`: zero-dependency `CORSMiddleware`, `GZipMiddleware`, `SecurityHeadersMiddleware`, `RateLimitMiddleware`)
 
 ## License

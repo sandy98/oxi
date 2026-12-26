@@ -3,7 +3,7 @@
 
 # master_worker.py
 import socket, struct, asyncio, os, sys, subprocess, json, importlib, ssl
-import inspect, io, hashlib, base64, logging, signal
+import inspect, io, hashlib, base64, logging, re, signal
 from urllib.parse import urlparse, unquote
 from http import HTTPStatus
 from time import strftime
@@ -29,10 +29,128 @@ MAGENTA = '\033[35m'
 CYAN    = '\033[36m'
 WHITE   = '\033[37m'
 
-async def log_msg(msg:str, fp=sys.stdout):
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+_access_logger: logging.Logger | None = None
+_error_logger: logging.Logger | None = None
+_log_dir_active: str = "logs"
+_file_logging_initialized: bool = False
+
+
+def _strip_ansi(text: str) -> str:
+    return _ANSI_RE.sub("", text)
+
+
+def init_file_logging(log_dir: str = "logs") -> None:
+    """Initialize Python ``logging`` FileHandlers for ``logs/access.log`` and ``logs/error.log``."""
+    global _access_logger, _error_logger, _log_dir_active, _file_logging_initialized
+    if _file_logging_initialized:
+        return
+    _log_dir_active = log_dir
+    os.makedirs(log_dir, exist_ok=True)
+    fmt = logging.Formatter("%(message)s")
+
+    acc = logging.getLogger("oxi.access")
+    acc.setLevel(logging.INFO)
+    acc.propagate = False
+    for h in list(acc.handlers):
+        acc.removeHandler(h)
+        try:
+            h.close()
+        except Exception:
+            pass
+    acc_handler = logging.FileHandler(os.path.join(log_dir, "access.log"), mode="a", encoding="utf-8")
+    acc_handler.setFormatter(fmt)
+    acc.addHandler(acc_handler)
+
+    err = logging.getLogger("oxi.error")
+    err.setLevel(logging.ERROR)
+    err.propagate = False
+    for h in list(err.handlers):
+        err.removeHandler(h)
+        try:
+            h.close()
+        except Exception:
+            pass
+    err_handler = logging.FileHandler(os.path.join(log_dir, "error.log"), mode="a", encoding="utf-8")
+    err_handler.setFormatter(fmt)
+    err.addHandler(err_handler)
+
+    _access_logger = acc
+    _error_logger = err
+    _file_logging_initialized = True
+
+
+def close_and_rotate_logs(*, rotate: bool = True, log_dir: str | None = None) -> tuple[str | None, str | None]:
+    """Flush and close ``logs/access.log`` and ``logs/error.log``, optionally archiving them with a timestamp."""
+    global _access_logger, _error_logger, _file_logging_initialized
+    target_dir = log_dir or _log_dir_active
+
+    for logger in (_access_logger, _error_logger):
+        if logger is None:
+            continue
+        for h in list(logger.handlers):
+            try:
+                h.flush()
+                h.close()
+            except Exception:
+                pass
+            logger.removeHandler(h)
+
+    _access_logger = None
+    _error_logger = None
+    _file_logging_initialized = False
+
+    if not rotate:
+        return None, None
+
+    ts = strftime("%Y-%m-%d_%H-%M-%S")
+    archived: list[str | None] = []
+    for kind in ("access", "error"):
+        src = os.path.join(target_dir, f"{kind}.log")
+        if os.path.isfile(src):
+            dst = os.path.join(target_dir, f"{kind}.{ts}.log")
+            if os.path.exists(dst):
+                dst = os.path.join(target_dir, f"{kind}.{ts}_{os.getpid()}.log")
+            try:
+                os.replace(src, dst)
+                archived.append(dst)
+            except OSError:
+                archived.append(None)
+        else:
+            archived.append(None)
+    return archived[0], archived[1]
+
+
+def log_error_sync(msg: str) -> None:
+    """Write an error message to ``stderr`` and ``logs/error.log``."""
+    sys.stderr.write(f"{msg}\n")
+    sys.stderr.flush()
+    try:
+        if not _file_logging_initialized:
+            init_file_logging()
+        if _error_logger is not None:
+            _error_logger.error(_strip_ansi(msg))
+    except Exception:
+        pass
+
+
+async def log_msg(msg: str, fp=sys.stdout):
     wmsg = f"{msg}\n"
     fp.write(wmsg)
     fp.flush()
+    is_err = (
+        fp is sys.stderr
+        or msg.startswith(("ERROR", "Exception", "❌"))
+        or "Exception" in msg
+    )
+    if is_err:
+        try:
+            if not _file_logging_initialized:
+                init_file_logging()
+            if _error_logger is not None:
+                _error_logger.error(_strip_ansi(msg))
+        except Exception:
+            pass
 
 filepath = Path(__file__)
 # print(str(filepath))
@@ -270,8 +388,15 @@ async def log_access(scope: dict, status_code: int, bytes_sent: int):
     # Ensamblar la cadena final estilo Nginx
     nginx_log_line = f'{CYAN}{remote_addr}{RESET} - - [{get_styled_date()}] "{request_line}" {status_code} {bytes_sent}'
     
-    # Escribir al canal de logs del sistema de forma asíncrona
+    # Escribir al canal de logs del sistema de forma asíncrona (pantalla + logs/access.log)
     await log_msg(nginx_log_line)
+    try:
+        if not _file_logging_initialized:
+            init_file_logging()
+        if _access_logger is not None:
+            _access_logger.info(_strip_ansi(nginx_log_line))
+    except Exception:
+        pass
 
 def is_websocket_upgrade(request):
     has_upgrade_ws = False
@@ -1633,6 +1758,8 @@ def run_standalone_server(
     # =====================================================================
     # 🟢 MODE 1: STANDALONE 
     # =====================================================================
+    init_file_logging()
+
     async def start_standalone_server():
         if uvloop_available:
             print(f"{CYAN}[Python Worker]{RESET} Asyncio using Uvloop.")
@@ -1701,11 +1828,13 @@ def run_standalone_server(
         sys.stdout.flush()
     finally:
         loop.close()
+        close_and_rotate_logs(rotate=True)
 
 def run_worker_server(python_app, loop: asyncio.AbstractEventLoop, unix_socket_path: str | None = None):
         # =====================================================================
         # 🟡 MODO 2: ESCLAVO (Tándem Híbrido coordinado por Julia)
         # =====================================================================
+        init_file_logging()
         UNIX_SOCKET_PATH = unix_socket_path or os.environ.get("OXI_JULIA_SOCK", "/tmp/julia_python.sock")
         if os.path.exists(UNIX_SOCKET_PATH):
             os.remove(UNIX_SOCKET_PATH)
@@ -1838,6 +1967,8 @@ def run_worker_server(python_app, loop: asyncio.AbstractEventLoop, unix_socket_p
             except Exception:
                 pass
             loop.close()
+            # Parent Julia engine owns rotation after this worker exits
+            close_and_rotate_logs(rotate=False)
 
 def run(
     app,

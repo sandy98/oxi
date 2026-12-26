@@ -41,7 +41,7 @@ def pad2(num):
     
 async def formhandler(scope, receive, send):
     if TinaHandler.config == {}:
-        print("Reloading HttpRequesHandler config from formhandler")
+        # print("Reloading HttpRequesHandler config from formhandler")
         TinaHandler.load_config()
     body = b"""
     <style>
@@ -151,14 +151,14 @@ async def formhandler(scope, receive, send):
                                 TinaHandler.load_config()
                                 thconfig = getattr(TinaHandler, 'config', {})
                                 static_dir = thconfig.get('static-dir')
-                            print(f"Static dir is: {static_dir}")
+                            # print(f"Static dir is: {static_dir}")
                             static_dir = str(static_dir)
                             filepath = os.path.abspath(static_dir) + os.path.sep + 'uploads' + os.path.sep + filename
-                            print(f"Filepath: {filepath}")
+                            # print(f"Filepath: {filepath}")
                             with open(filepath, "wb") as fd:
                                 fd.write(value)
                             filetype = d.get('content-type')
-                            print(f"File type is: {filetype}")
+                            # print(f"File type is: {filetype}")
                             if filetype.startswith("image"):
                                 newline = f'<p><img src="/uploads/{filename}"/></p>'
                                 body += newline.encode()
@@ -173,7 +173,7 @@ async def formhandler(scope, receive, send):
                                 body += newline.encode()
                     except Exception as exc:
                         exc_type, exc_obj, exc_tb = sys.exc_info()
-                        print(f"Se ha producido una excepción en linea {'exc_tb.tb_lineno'} al procesar el formulario: {exc}\n")
+                        # print(f"Se ha producido una excepción en linea {'exc_tb.tb_lineno'} al procesar el formulario: {exc}\n")
                           
 
                 body += b"<hr/>"  

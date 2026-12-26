@@ -216,6 +216,64 @@ std::string pad_left(const std::string& s, size_t width = 15, char fill = ' ') {
 }
 
 std::mutex log_mutex;
+std::ofstream g_access_log_file;
+std::ofstream g_error_log_file;
+
+static std::string strip_ansi(const std::string& input) {
+    std::string out;
+    out.reserve(input.size());
+    for (size_t i = 0; i < input.size(); ++i) {
+        if (input[i] == '\033' && i + 1 < input.size() && input[i + 1] == '[') {
+            i += 2;
+            while (i < input.size() && input[i] != 'm') ++i;
+        } else {
+            out.push_back(input[i]);
+        }
+    }
+    return out;
+}
+
+static void init_file_logging() {
+    std::lock_guard<std::mutex> lock(log_mutex);
+    std::error_code ec;
+    std::filesystem::create_directories("logs", ec);
+    if (!g_access_log_file.is_open()) {
+        g_access_log_file.open("logs/access.log", std::ios::out | std::ios::app);
+    }
+    if (!g_error_log_file.is_open()) {
+        g_error_log_file.open("logs/error.log", std::ios::out | std::ios::app);
+    }
+}
+
+static void close_and_rotate_logs() {
+    std::lock_guard<std::mutex> lock(log_mutex);
+    if (g_access_log_file.is_open()) {
+        g_access_log_file.flush();
+        g_access_log_file.close();
+    }
+    if (g_error_log_file.is_open()) {
+        g_error_log_file.flush();
+        g_error_log_file.close();
+    }
+
+    std::time_t now = std::time(nullptr);
+    std::tm* local_time = std::localtime(&now);
+    char ts_buf[64];
+    std::strftime(ts_buf, sizeof(ts_buf), "%Y-%m-%d_%H-%M-%S", local_time);
+    std::string ts(ts_buf);
+
+    for (const char* kind : {"access", "error"}) {
+        std::filesystem::path src = std::filesystem::path("logs") / (std::string(kind) + ".log");
+        std::error_code ec;
+        if (std::filesystem::exists(src, ec)) {
+            std::filesystem::path dst = std::filesystem::path("logs") / (std::string(kind) + "." + ts + ".log");
+            if (std::filesystem::exists(dst, ec)) {
+                dst = std::filesystem::path("logs") / (std::string(kind) + "." + ts + "_" + std::to_string(getpid()) + ".log");
+            }
+            std::filesystem::rename(src, dst, ec);
+        }
+    }
+}
 
 template <typename... Args>
 void log_msg(Args&&... args) {
@@ -223,9 +281,30 @@ void log_msg(Args&&... args) {
     (oss << ... << std::forward<Args>(args));   // C++17 fold expression
     // synced_out << oss.str() << '\n';
     // synced_out.emit();
-    oss << '\n';
+    std::string line = oss.str();
     std::lock_guard<std::mutex> lock(log_mutex);
-    std::cout << oss.str(); // std::cout is line-buffered, this triggers a write() on newline
+    std::cout << line << '\n'; // std::cout is line-buffered, this triggers a write() on newline
+    if (g_error_log_file.is_open() &&
+        (line.find("\033[31m") != std::string::npos ||
+         line.find("❌") != std::string::npos ||
+         line.find("ERROR") != std::string::npos ||
+         line.find("Exception") != std::string::npos)) {
+        g_error_log_file << strip_ansi(line) << '\n';
+        g_error_log_file.flush();
+    }
+}
+
+template <typename... Args>
+void log_error(Args&&... args) {
+    std::ostringstream oss;
+    (oss << ... << std::forward<Args>(args));
+    std::string line = oss.str();
+    std::lock_guard<std::mutex> lock(log_mutex);
+    std::cerr << line << '\n';
+    if (g_error_log_file.is_open()) {
+        g_error_log_file << strip_ansi(line) << '\n';
+        g_error_log_file.flush();
+    }
 }
 
 std::string get_styled_date() {
@@ -244,7 +323,13 @@ void log_access(const Request& request, int status_code, int bytes_sent) {
     std::string request_line = request.get_request_line();
     std::ostringstream nginx_log_line;
     nginx_log_line << GREEN << pad_left(remote_addr) << RESET << " - - [" << get_styled_date() << "] " << request_line << " " << status_code  << " " << bytes_sent;
-    log_msg(nginx_log_line.str());
+    std::string formatted = nginx_log_line.str();
+    std::lock_guard<std::mutex> lock(log_mutex);
+    std::cout << formatted << '\n';
+    if (g_access_log_file.is_open()) {
+        g_access_log_file << strip_ansi(formatted) << '\n';
+        g_access_log_file.flush();
+    }
 }
 
 static bool write_all(int fd, const char* p, size_t n) {
@@ -2450,7 +2535,8 @@ int main(int argc, char* argv[]) {
     signal(SIGINT, handle_sigint);
     signal(SIGTERM, handle_sigint);
 
-    // --- 4. ENVIRONMENT PROBING ---
+    // --- 4. ENVIRONMENT PROBING & FILE LOGGING ---
+    init_file_logging();
     probe_php_runtime();
     probe_cgi_handlers();
     clear_screen();
@@ -2519,6 +2605,7 @@ int main(int argc, char* argv[]) {
 #endif
 
     log_msg(GREEN, "[C++]", RESET, " Server finalized cleanly. Goodbye!");
+    close_and_rotate_logs();
     return 0;
 }
 

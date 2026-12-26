@@ -131,19 +131,93 @@ function prepare_ancillary_data(client_socket)
     return [(py_socket.SOL_SOCKET, py_socket.SCM_RIGHTS, anc_payload)]
 end
 
+const ACCESS_LOG_IO = Ref{Union{IOStream, Nothing}}(nothing)
+const ERROR_LOG_IO = Ref{Union{IOStream, Nothing}}(nothing)
+const LOG_LOCK = ReentrantLock()
+
+_strip_ansi(s::AbstractString) = replace(String(s), r"\e\[[0-9;]*m" => "")
+
+function init_file_logging(log_dir::AbstractString = joinpath(current_dir(), "logs"))
+    lock(LOG_LOCK) do
+        if !isdir(log_dir)
+            mkpath(log_dir)
+        end
+        if isnothing(ACCESS_LOG_IO[])
+            ACCESS_LOG_IO[] = open(joinpath(log_dir, "access.log"), "a")
+        end
+        if isnothing(ERROR_LOG_IO[])
+            ERROR_LOG_IO[] = open(joinpath(log_dir, "error.log"), "a")
+        end
+    end
+end
+
+function close_and_rotate_logs(log_dir::AbstractString = joinpath(current_dir(), "logs"))
+    lock(LOG_LOCK) do
+        if !isnothing(ACCESS_LOG_IO[])
+            try
+                flush(ACCESS_LOG_IO[])
+                close(ACCESS_LOG_IO[])
+            catch
+            end
+            ACCESS_LOG_IO[] = nothing
+        end
+        if !isnothing(ERROR_LOG_IO[])
+            try
+                flush(ERROR_LOG_IO[])
+                close(ERROR_LOG_IO[])
+            catch
+            end
+            ERROR_LOG_IO[] = nothing
+        end
+
+        ts = Dates.format(now(), "yyyy-mm-dd_HH-MM-SS")
+        for kind in ("access", "error")
+            src = joinpath(log_dir, "$(kind).log")
+            if isfile(src)
+                dst = joinpath(log_dir, "$(kind).$(ts).log")
+                if ispath(dst)
+                    dst = joinpath(log_dir, "$(kind).$(ts)_$(getpid()).log")
+                end
+                try
+                    mv(src, dst; force=true)
+                catch
+                end
+            end
+        end
+    end
+end
+
 """
-Logs messages to diverse outputs
-Examples:
-  log_msg("Active server") # Writes to stdout
-  log_msg("Crytical error", fp=stderr) # Writes to stderr
+Logs messages to screen (stdout/stderr) and mirrors access/error lines to
+``logs/access.log`` and ``logs/error.log`` (with ANSI codes stripped).
 """
 function log_msg(msg::AbstractString; fp=stdout)
-    # Clonamos de inmediato el contenido del texto para estabilizar 
-    # la memoria capturada por la Task asíncrona
     mensaje_local = string(msg)
+    plain = _strip_ansi(mensaje_local)
+    is_access = occursin(" - - [", plain) && occursin("\" ", plain)
+    is_error = (fp === stderr) || occursin("❌", plain) || occursin("Exception", plain) || occursin("ERROR", plain)
     @async begin
-        println(fp, mensaje_local)
-        flush(fp)
+        lock(LOG_LOCK) do
+            try
+                println(fp, mensaje_local)
+                flush(fp)
+            catch
+            end
+            if is_access && !isnothing(ACCESS_LOG_IO[]) && isopen(ACCESS_LOG_IO[])
+                try
+                    println(ACCESS_LOG_IO[], plain)
+                    flush(ACCESS_LOG_IO[])
+                catch
+                end
+            end
+            if is_error && !isnothing(ERROR_LOG_IO[]) && isopen(ERROR_LOG_IO[])
+                try
+                    println(ERROR_LOG_IO[], plain)
+                    flush(ERROR_LOG_IO[])
+                catch
+                end
+            end
+        end
     end
 end
 
@@ -1668,6 +1742,9 @@ function run_server(app::Union{AbstractString, Nothing}; port::Int=8086, host::A
             end
         end
 
+        # Close and archive logs/access.log and logs/error.log after worker exits
+        close_and_rotate_logs()
+
         # SOLUCIÓN CRÍTICA: Forzamos la salida limpia del proceso al sistema operativo.
         # Esto impide que las micro-tareas huérfanas del scheduler de Julia lancen fallas fatales en el hook de cierre.
         if servidor_iniciado_con_exito
@@ -1793,11 +1870,7 @@ function julia_main()::Cint
         return 1
     end
 
-    if !isdir("$(current_dir())/logs")
-        mkpath("$(current_dir())/logs")
-    end
-    err_fp::IOStream = open("$(current_dir())/logs/error.log", "w")
-    redirect_stderr(err_fp)
+    init_file_logging()
 
     if isempty(get(ENV, "OXI_WORKER_ID", ""))
         clearscreen()

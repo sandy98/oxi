@@ -14,9 +14,12 @@ enabled via ``OXI_TEST_JULIA=1``) to prevent behavioral drift across engines:
 7. Server-Sent Events (``@app.sse``)
 8. RFC 6455 WebSocket handshake & text frame round-trip
 9. Native CGI script execution (``/cgi-bin/hello.py``)
+10. Unified file logging (``logs/access.log`` & ``logs/error.log``) and shutdown
+    archiving to ``logs/access.<timestamp>.log`` & ``logs/error.<timestamp>.log``
 """
 
 import base64
+import glob
 import json
 import os
 import shutil
@@ -302,6 +305,23 @@ class _EngineConformanceMixin:
                 events = fd.read().splitlines()
             self.assertIn("startup", events)
             self.assertIn("shutdown", events)
+
+            # 10. Verify unified logs/access.log & logs/error.log were archived on exit
+            logs_dir = os.path.join(tmpdir, "logs")
+            self.assertTrue(os.path.isdir(logs_dir), "logs/ directory was not created")
+            self.assertFalse(os.path.exists(os.path.join(logs_dir, "access.log")), "access.log was not rotated on exit")
+            self.assertFalse(os.path.exists(os.path.join(logs_dir, "error.log")), "error.log was not rotated on exit")
+
+            archived_access = glob.glob(os.path.join(logs_dir, "access.*.log"))
+            archived_error = glob.glob(os.path.join(logs_dir, "error.*.log"))
+            self.assertTrue(archived_access, f"No archived access.<ts>.log in {os.listdir(logs_dir)}")
+            self.assertTrue(archived_error, f"No archived error.<ts>.log in {os.listdir(logs_dir)}")
+
+            with open(archived_access[0], encoding="utf-8") as fd:
+                access_txt = fd.read()
+            self.assertIn("/greet/oxi", access_txt)
+            self.assertIn("/hello.txt", access_txt)
+            self.assertNotIn("\x1b[", access_txt)
 
 
 class TestPythonEngineConformance(_EngineConformanceMixin, unittest.TestCase):

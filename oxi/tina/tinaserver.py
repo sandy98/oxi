@@ -50,14 +50,16 @@ try:
         subprocess.run("clear")
     import uvloop # pyright: ignore[reportMissingImports]
     if __name__ == '__main__':
-        print(f"UVloop imported successfully.")
+        # print(f"UVloop imported successfully.")
     # asyncio.set_event_loop_policy(uvloop.EventLoopPolicy())
         uvloop.install()
     if __name__ == '__main__':
-        print(f"Event loop policy successfully set to UVloop.\n")
+        # print(f"Event loop policy successfully set to UVloop.\n")
+        pass
 except:
     if __name__ == '__main__':
-     print("UVloop not found\n")
+     # print("UVloop not found\n")
+     pass
 
 tina_port = int("".join(list(map(lambda x: str(ord(x)), "TinA")))) // 1000000
 
@@ -185,16 +187,16 @@ async def handle_echo_stand_alone(reader: asyncio.StreamReader, writer: asyncio.
     message = data.decode('utf-8')
     addr = writer.get_extra_info('peername')
 
-    print(f"Received {message!r} from {addr!r}")
+    # print(f"Received {message!r} from {addr!r}")
 
-    print(f"Send: {message!r}")
+    # print(f"Send: {message!r}")
     writer.write(data)
     try:
         await writer.drain()
     except:
         pass
 
-    print("Close the connection")
+    # print("Close the connection")
     writer.close()
     await writer.wait_closed()
 
@@ -250,7 +252,7 @@ class TinaHandler():
                 return {}
 
             if len(scope.get('request_body')): # receive was run previously so, just deliver the saved request body
-                print(f"{scope.get('path')}: request body already delivered.") 
+                # print(f"{scope.get('path')}: request body already delivered.") 
                 body = scope.get('request_body')
                 return {
                     "type": "http.request",
@@ -273,7 +275,7 @@ class TinaHandler():
                         if len(body) >= content_length or len(morebody) == 0:
                             break
                     except asyncio.TimeoutError:
-                        print("Timed out waiting for request body")
+                        # print("Timed out waiting for request body")
                         break    
 
             scope["request_body"] = body
@@ -311,7 +313,8 @@ class TinaHandler():
                 raise
             except Exception as exc:
                 if "connection lost" not in str(exc).lower():
-                    print(f"Exception occured while sending data to remote host on route '{scope.get('path')}': {exc}")
+                    # print(f"Exception occured while sending data to remote host on route '{scope.get('path')}': {exc}")
+                    pass
                 raise 
 
             if event.get("more_body", False) is False:
@@ -323,7 +326,8 @@ class TinaHandler():
                     return
                 except Exception as exc:
                     if "connection lost" not in str(exc).lower():
-                        print(f"Exception occured while closing connection to remote host: {exc}")
+                        # print(f"Exception occured while closing connection to remote host: {exc}")
+                        pass
                     raise
 
         try:
@@ -342,7 +346,7 @@ class TinaHandler():
             etype, _, tb = sys.exc_info()
             info = f"""Exception '{etype}' occurred while sending response
             at line {tb.tb_lineno} of file {tb.tb_frame.f_code.co_filename}.""" # type: ignore
-            print(info)
+            # print(info)
             response_body = f"""
             <h2 style="font-family: sans-serif; text-align: center">
                 <span style="color: red;">500</span>
@@ -390,7 +394,7 @@ class TinaHandler():
             try:
                 header = await reader.read(2)
             except Exception as exc:
-                print(f"Exception occurred while trying to read frame: {repr(exc)}")
+                # print(f"Exception occurred while trying to read frame: {repr(exc)}")
                 raise
 
             unpacked = struct.unpack("<BB", header)
@@ -503,7 +507,7 @@ class TinaHandler():
                     writer.writelines(response)
                     await writer.drain()
                 except Exception as exc:
-                    print(f"Exception occurred in send websocket coroutine accepting connection: {exc}")
+                    # print(f"Exception occurred in send websocket coroutine accepting connection: {exc}")
                     raise
             elif ev_type == "websocket.ping" or ev_type == "websocket.pong" or ev_type == "websocket.send":
                 # App's sending data
@@ -512,7 +516,7 @@ class TinaHandler():
                     writer.write(frame)
                     await writer.drain()
                 except Exception as exc:
-                    print(f"Exception occurred in send websocket coroutine while sending frame: {exc}")
+                    # print(f"Exception occurred in send websocket coroutine while sending frame: {exc}")
                     raise
             elif ev_type == "websocket.close":
                 # App's requesting to close the connection
@@ -524,7 +528,7 @@ class TinaHandler():
                     writer.close()
                     await writer.wait_closed()
                 except Exception as exc:
-                    print(f"Exception occurred in send websocket coroutine while closing connection: {exc}")
+                    # print(f"Exception occurred in send websocket coroutine while closing connection: {exc}")
                     raise
 
         # Invoke the app!
@@ -534,7 +538,7 @@ class TinaHandler():
             etype, _, tb = sys.exc_info()
             info = f"""Exception '{etype}' occurred while sending response
             at line {tb.tb_lineno} of file {tb.tb_frame.f_code.co_filename}.""" # type: ignore
-            print(info)
+            # print(info)
             raise
 
 #####################################################################################################
@@ -870,7 +874,7 @@ class TinaHandler():
             remote_host = scope.get('remote_host', 'Unknow host')
             pth = scope.get('path', "/")
             status = wsgi_callable.status_code
-            print(f"\nWSGI: (PID {os.getpid()}) {method} {pth} request from {remote_ip}({remote_host}) {time.strftime('%Y-%m-%d %H:%M:%S')} - {status}")
+            # print(f"\nWSGI: (PID {os.getpid()}) {method} {pth} request from {remote_ip}({remote_host}) {time.strftime('%Y-%m-%d %H:%M:%S')} - {status}")
             d = {
                 'type': 'http.response.body',
                 'body': to_bytes(result),
@@ -1003,7 +1007,7 @@ class TinaHandler():
                 retval['_wsgi_environ'] = environ
 
         except Exception as exc:
-            print(f"Exception {exc} happened in get_scope, returning an empty dictionary.")
+            # print(f"Exception {exc} happened in get_scope, returning an empty dictionary.")
             retval = SmartDict({})
         return retval
 
@@ -1158,7 +1162,7 @@ class TinaHandler():
                 replacement = f"/{key}" if url.startswith("/") else f"/{key}/"
                 orig = m.group()
                 rewrites.append((orig, orig.replace(url, f"{replacement}{url}")))
-        print('REWRITES: #\n', rewrites, '\n#\n')
+        # print('REWRITES: #\n', rewrites, '\n#\n')
         for orig, rewrite in rewrites:
             payload = payload.replace(orig, rewrite)
         return to_bytes(payload)
@@ -1274,7 +1278,7 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
         pt_writer = None
         try:
             pt_reader, pt_writer = await asyncio.open_connection(addr, port, limit = 65536 * 4)
-            print(f"CONNECTION OPENED WITH {addr}:{port} AT {time.strftime(strftime_template)}")
+            # print(f"CONNECTION OPENED WITH {addr}:{port} AT {time.strftime(strftime_template)}")
         except:
             await send_error(404, pth)
             return 404
@@ -1283,19 +1287,19 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
             pt_writer.write(to_bytes(request))
             await pt_writer.drain()
         except Exception as exc:
-            print(f"Exception occurred while writing headers to proxy pass: '{exc}'")
+            # print(f"Exception occurred while writing headers to proxy pass: '{exc}'")
             return await send_error(500, repr(exc))
         if len(request_body) > 2:
             try:
                 pt_writer.write(request_body)
                 await pt_writer.drain()
             except Exception as exc:
-                print(f"Exception occurred while writing request body to proxy pass: '{exc}'")
+                # print(f"Exception occurred while writing request body to proxy pass: '{exc}'")
                 return await send_error(500, repr(exc))
-        print(f"REQUEST SENT AT {time.strftime(strftime_template)}, AWAITING RESPONSE.")
+        # print(f"REQUEST SENT AT {time.strftime(strftime_template)}, AWAITING RESPONSE.")
 
         response_head = await pt_reader.readuntil(b'\r\n\r\n')
-        print(f"GOT RESPONSE HEAD  AT {time.strftime(strftime_template)}")
+        # print(f"GOT RESPONSE HEAD  AT {time.strftime(strftime_template)}")
 
         lines = response_head.split(b'\r\n')
         try: 
@@ -1303,15 +1307,15 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
             three_values_expected = lines[0].split(b" ")
             # response_status = int(response_status)
             response_status = int(three_values_expected[1])
-            print(f"RESPONSE STATUS CODE: {response_status}")
+            # print(f"RESPONSE STATUS CODE: {response_status}")
         except Exception as exc:
-            print(f"Error processing line: '{lines[0]}'")
+            # print(f"Error processing line: '{lines[0]}'")
             await send_error(500, repr(exc))
             return 500
         
         response_headers = []
         for line in lines[1:]:
-            print(f"Processing response header line: '{line.decode()}'")
+            # print(f"Processing response header line: '{line.decode()}'")
             if len(line):
                 try:
                     k, v = line.split(b': ')
@@ -1328,7 +1332,7 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
                 response_body += response_chunk
                 if not len(response_chunk):
                     break
-        print(f"GOT RESPONSE BODY AT {time.strftime(strftime_template)}")
+        # print(f"GOT RESPONSE BODY AT {time.strftime(strftime_template)}")
 
         # print(response_headers)
 
@@ -1337,13 +1341,14 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
 
         response_content_type = response_headers_dict.get('content-type')
         if response_content_type and response_content_type.startswith(b'text/html'):
-            print("It is HTML informed by response content-type header.")
+            # print("It is HTML informed by response content-type header.")
             response_body = TinaHandler.rewrite_urls(key, response_body)
         elif response_content_type:
-            print(f"It is {response_content_type}")
+            # print(f"It is {response_content_type}")
+            pass
         else:
             if TinaHandler.is_html(response_body):
-                print("It is HTML guessed examining contents")
+                # print("It is HTML guessed examining contents")
                 response_headers_dict[b'content-type'] = b'text/html; charset=utf-8'
                 response_body = TinaHandler.rewrite_urls(key, response_body)
             else:
@@ -1352,14 +1357,14 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
                     response_headers_dict[b'content-type'] = guessed_type.encode('utf-8')
                     if guessed_type.startswith("text/html"):
                         response_headers_dict[b'content-type'] += b"; charset=utf-8"
-                        print("It is HTML detected by guess_type")
+                        # print("It is HTML detected by guess_type")
                         response_body = TinaHandler.rewrite_urls(key, response_body)
                 else:    
-                    print("Shit! We don't know what it is, and we should, in order to provide 'rewrite_urls' in case it's HTML.")
+                    # print("Shit! We don't know what it is, and we should, in order to provide 'rewrite_urls' in case it's HTML.")
                     response_body = TinaHandler.rewrite_urls(key, response_body)
 
         response_headers = response_headers_dict.items()
-        print(f"RESPONSE HEADERS:\n{response_headers}")
+        # print(f"RESPONSE HEADERS:\n{response_headers}")
 
         await send({
         "type": "http.response.start",
@@ -1384,7 +1389,8 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
             #     fd.write(to_bytes(pth) + b" (" + time.strftime("%X").encode() + b"): " + rangebytes + b'\n')
             _, points = rangebytes.split(b"=")
             if b"," in points:
-                print(f"\n@Range requested@\n{points}\n@@@\n")
+                # print(f"\n@Range requested@\n{points}\n@@@\n")
+                pass
             begin, end = points.split(b"-")
             try:
                 b = int(begin)
@@ -1418,14 +1424,15 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
                 bodydict = SmartDict(type='http.response.body', body=chunk, more_body=True)
                 await send(bodydict)
         except Exception as exc:
-            print(f"Exception occurred while streaming mp4 content to client: {exc}")
+            # print(f"Exception occurred while streaming mp4 content to client: {exc}")
+            pass
         finally:
             try:
                 bodydict = SmartDict(type='http.response.body', body=b'', more_body=False)
                 await send(bodydict)
             except:
                 pass
-            print("Video stream closed.")
+            # print("Video stream closed.")
 
     async def send_chunked_file(filepath):
         ftype = guess_type(filepath)
@@ -1481,7 +1488,7 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
             stri = f"Ranges requested: {ranges.decode('utf-8')}"
             with open("log/file_log.txt", "a") as logfile:
                 logfile.writelines([stri + '\n'])
-            print(stri)
+            # print(stri)
 
         try:
             await send({
@@ -1494,7 +1501,7 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
                 chunk_size = TinaHandler.config.get("chunk-size")
                 for index, chunk in enumerate(chunks):
                     # print(f"Sending chunk number {index + 1} ({chunk[0]}-{chunk[1]}) of {len(chunks)}")
-                    print(".", end="")
+                    # print(".", end="")
                     await send({
                         "type": "http.response.body",
                         # "body": body[chunk[0]:chunk[1]],
@@ -1503,7 +1510,7 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
                         "more_body": True
                     })
             if tail:
-                print(f"\nSending last chunk (tail) ({tail[0]}-{tail[1]}) for file {scope.get('path')}")
+                # print(f"\nSending last chunk (tail) ({tail[0]}-{tail[1]}) for file {scope.get('path')}")
                 tail_bytes = body.read()
                 tail_len = len(tail_bytes)
                 await send({
@@ -1514,7 +1521,8 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
                     "more_body": True
                 })
             else:
-                print(f"Closing transmission for file {scope.get('path')} with no further data.")
+                # print(f"Closing transmission for file {scope.get('path')} with no further data.")
+                pass
             
             await send({
                 "type": "http.response.body",
@@ -1528,7 +1536,8 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
             return
         except Exception as exc:
             if "connection lost" not in str(exc).lower():
-                print(f"Exception ({exc}). Leaving intent of sending {scope.get('path')}.")
+                # print(f"Exception ({exc}). Leaving intent of sending {scope.get('path')}.")
+                pass
             return
 
     async def send_file(filepath):
@@ -1607,7 +1616,8 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
             return
         except Exception as exc:
             if "connection lost" not in str(exc).lower():
-                print(f"Exception ({exc}). Leaving intent of sending {scope.get('path')}.")
+                # print(f"Exception ({exc}). Leaving intent of sending {scope.get('path')}.")
+                pass
             return
         finally:
             try:
@@ -1712,14 +1722,15 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
             try: 
                 await writer.drain()
             except Exception as exc:
-                print(f"Exception occurred while trying to send CGI data to remote host: '{exc}'")
+                # print(f"Exception occurred while trying to send CGI data to remote host: '{exc}'")
                 return await send_error(500, repr(exc))
             finally:
                 try:
                     writer.close()
                     await writer.wait_closed()
                 except Exception as close_exc:
-                    print(f"Exception occurred while trying to close pipe to remote host for CGI data: '{close_exc}'")
+                    # print(f"Exception occurred while trying to close pipe to remote host for CGI data: '{close_exc}'")
+                    pass
 
 # 
         if TinaHandler.config.get('cgi-enabled'):
@@ -1793,7 +1804,7 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
         except Exception as exc:
             _, _, trace_back = os.sys.exc_info()
             lineno = trace_back.tb_lineno
-            print(f"Exception occurred while trying to load demo app at line {lineno}: '{exc}'\nTraceback: {repr(trace_back)}")
+            # print(f"Exception occurred while trying to load demo app at line {lineno}: '{exc}'\nTraceback: {repr(trace_back)}")
 
     if pth == '/uploader':
         try:
@@ -1802,7 +1813,7 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
         except Exception as exc:
             _, _, trace_back = os.sys.exc_info()
             lineno = trace_back.tb_lineno
-            print(f"Exception occurred while trying to load formhandler at line {lineno}: '{exc}'\nTraceback: {repr(trace_back)}")
+            # print(f"Exception occurred while trying to load formhandler at line {lineno}: '{exc}'\nTraceback: {repr(trace_back)}")
 
 
     fullpath = f"{os.path.abspath(static_dir)}{pth}"
@@ -1874,7 +1885,8 @@ async def demo_app(scope, receive: Callable, send: Callable)-> None:
     """.replace('\n', ' ')
     # print(info)
     if  len(req_body): 
-        print(f"Request body length: {len(req_body)}")
+        # print(f"Request body length: {len(req_body)}")
+        pass
     
     body = "<style> body { font-family: sans-serif;}\n .tspan {color: steelblue;}</style>"
     body += '<div style="text-align: center;"><img src="/img/tina.png" style="border-radius: 15px;"/></div><hr>'
@@ -1923,7 +1935,7 @@ async def demo_app(scope, receive: Callable, send: Callable)-> None:
 ######################################################################################
 
 def main_sigint_handler():
-    print(f"\nServer process {os.getpid()} exiting...\nBye, bye!\n")
+    # print(f"\nServer process {os.getpid()} exiting...\nBye, bye!\n")
     os.sys.exit(0)
 
 ######################################################################################
@@ -1936,7 +1948,7 @@ def loop_sigint_handler(loop, signl):
         except Exception as exc:
             pass
         finally:
-            print(f"\nServer process {os.getpid()} exiting...\nBye, bye!\n")
+            # print(f"\nServer process {os.getpid()} exiting...\nBye, bye!\n")
             os.sys.exit(0)
 
 ######################################################################################
@@ -1949,7 +1961,7 @@ def loop_sigusr_handler(loop, signl):
         except Exception as exception:
             pass
         finally:
-            print(f"\nReceived USR1 signal.\nRestarting...\n")
+            # print(f"\nReceived USR1 signal.\nRestarting...\n")
             time.sleep(0.5)
             os.execv(os.sys.executable, ['python3'] + os.sys.argv)
 
@@ -1959,12 +1971,12 @@ def fs_monitor():
     def get_file_hash(file):
         fd = open(file, 'rb')
         if not fd:
-            print(f"Error opening file '{file}' for hash calculation.")
+            # print(f"Error opening file '{file}' for hash calculation.")
             return None
         filebytes = fd.read()
         fd.close()
         if not filebytes:
-            print(f"Error reading file '{file}' for hash calculation.")
+            # print(f"Error reading file '{file}' for hash calculation.")
             return None
         return hashlib.sha1(filebytes).hexdigest()
 
@@ -1983,11 +1995,11 @@ def fs_monitor():
         for k in files.keys():
             if os.path.exists(k):
                 if get_file_hash(k) != files[k]:
-                    print(f"File '{k}' has changed. Signaling server restart")
+                    # print(f"File '{k}' has changed. Signaling server restart")
                     os.kill(os.getpid(), signal.SIGUSR1)
                     return
             else:
-                print(f"File '{k}' has been deleted. Signaling server restart")
+                # print(f"File '{k}' has been deleted. Signaling server restart")
                 os.kill(os.getpid(), signal.SIGUSR1)
                 return
             
@@ -2004,14 +2016,15 @@ async def run_dev_server(app: Callable = None, host: str = '', port: int = tina_
         loop.add_signal_handler(signal.SIGINT, loop_sigint_handler, loop, signal.SIGINT)
         loop.add_signal_handler(signal.SIGUSR1, loop_sigusr_handler, loop, signal.SIGUSR1)
     except Exception as exc:
-        print(f"Exception ocurred while trying to set loop signal handler: {exc}")
+        # print(f"Exception ocurred while trying to set loop signal handler: {exc}")
+        pass
 
     server = await asyncio.start_server(TinaHandler(app or static_app), host, port, reuse_address=True, reuse_port=True)
     addrs = ', '.join(str(sock.getsockname()) for sock in server.sockets)
     banner = f'''
 TinA {server.__class__.__name__} v. {tina_version} (PID {os.getpid()}) serving HTTP on {addrs}
     '''
-    print(f"{banner}\n{'-' * len(banner)}\n")
+    # print(f"{banner}\n{'-' * len(banner)}\n")
 
     # asyncio.create_task(asyncio.to_thread(fs_monitor))
     monitor = threading.Thread(target=fs_monitor, daemon=True)
@@ -2030,12 +2043,14 @@ async def run_server(app: Callable = None, host: str = '', port: int = tina_port
     try:
         signal.signal(signal.SIGINT, main_sigint_handler)
     except Exception as exc:
-        print(f"Exception ocurred while trying to set main signal handler: {exc}")
+        # print(f"Exception ocurred while trying to set main signal handler: {exc}")
+        pass
 
     try:
         loop.add_signal_handler(signal.SIGINT, loop_sigint_handler, loop, signal.SIGINT)
     except Exception as exc:
-        print(f"Exception ocurred while trying to set loop signal handler: {exc}")
+        # print(f"Exception ocurred while trying to set loop signal handler: {exc}")
+        pass
 
     num_processes = os.cpu_count() if not num_processes else num_processes
     num_threads = num_processes * 4 if not num_threads else num_threads
@@ -2058,7 +2073,7 @@ async def run_server(app: Callable = None, host: str = '', port: int = tina_port
         banner = f'''
         TinA {server.__class__.__name__} v. {tina_version} (PID {os.getpid()}) serving HTTP on {addrs} - Processes: {num_processes or 1} - Threads: {num_threads}
     '''
-        print(f"{banner}\n{'-' * len(banner)}\n")
+        # print(f"{banner}\n{'-' * len(banner)}\n")
         await server.serve_forever()
     
     # await asyncio.gather(*[asyncio.to_thread(await runner()) for _ in range(num_threads)])
@@ -2103,15 +2118,15 @@ def start_running():
 def main():
     os.system("clear")
     visitors: int = asyncio.run(get_visitors())
-    print(f"Opening server. Currently {visitors} visitors.\n")
+    # print(f"Opening server. Currently {visitors} visitors.\n")
     try:
         start_running()
     except KeyboardInterrupt:
-        print()
-        print("Tina server shutting down.\nBye for now...")
+        # print()
+        # print("Tina server shutting down.\nBye for now...")
         os.sys.exit(0)
     except Exception as exc:
-        print(f"ERROR: {exc} Trying to restore...")
+        # print(f"ERROR: {exc} Trying to restore...")
         main()
         # os.sys.exit(-1)
 
