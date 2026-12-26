@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.5.2] - 2026-12-26 — `makeapp` / `oxi-studio new` & Installable Mobile-First PWA Scaffolding
+
+### Added
+- **Friendlier project generator aliases (`pyproject.toml`, `oxi/studio.py`, `oxi/scaffolding.py`)**: Added the standalone `makeapp` console script (keeping `scaffolding` for backwards compatibility) and promoted `new` as the primary `oxi-studio` command and interactive menu label (`New OxiApp Project (new / makeapp)`), with `makeapp`, `make-app`, `make_app`, `scaffold`, and `scaffolding` all working as aliases.
+- **Installable Mobile-First PWA scaffolding (`oxi/scaffolding.py`)**: Generated projects now ship with an enhanced mobile-first `static/css/styles.css` (`100dvh`, `safe-area-inset-*`, 44px touch targets, `.stack`, responsive `.grid` at `640px`/`960px`), per-project `static/manifest.json` (`display: standalone`), network-first `static/sw.js` registered in `static/js/index.js`, a customizable circular SVG stock icon (`static/img/app-icon.svg`) with project initials, bundled `app-icon-192.png` / `app-icon-512.png` / `favicon.ico`, and full PWA/OG `<head>` tags in `templates/index.html`.
+- **Tests & Docs (`tests/test_scaffolding.py`, `tests/test_studio.py`, `README.md`, `docs/quickstart.md`, `docs/studio.md`)**: Verified PWA manifest, Service Worker, stock icons, mobile-first CSS, and `oxi-studio new` / `makeapp` aliases.
+
+---
+
 ## [2.5.1] - 2026-12-26 — Direct-Script Julia Launcher Fix & English Shutdown Logs
 
 ### Fixed

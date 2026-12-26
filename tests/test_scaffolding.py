@@ -2,6 +2,7 @@
 """Test suite for oxi.scaffolding and bundled <oxi-password> Web Component."""
 
 import asyncio
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -22,6 +23,31 @@ class TestScaffoldingAndWebComponents(unittest.TestCase):
             self.assertTrue(pw_js.is_file())
             self.assertIn('customElements.define("oxi-password"', pw_js.read_text(encoding="utf-8"))
             self.assertFalse((proj / "demo.py").exists())
+
+            # Mobile-first CSS & PWA installability plumbing
+            css = (proj / "static" / "css" / "styles.css").read_text(encoding="utf-8")
+            self.assertIn("@media (min-width: 640px)", css)
+            self.assertIn("safe-area-inset-bottom", css)
+
+            manifest = json.loads((proj / "static" / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["name"], "myapp")
+            self.assertEqual(manifest["display"], "standalone")
+            icon_srcs = {ic["src"] for ic in manifest["icons"]}
+            self.assertIn("/img/app-icon-192.png", icon_srcs)
+            self.assertIn("/img/app-icon-512.png", icon_srcs)
+            self.assertIn("/img/app-icon.svg", icon_srcs)
+
+            self.assertTrue((proj / "static" / "sw.js").is_file())
+            self.assertTrue((proj / "static" / "img" / "app-icon.svg").is_file())
+            self.assertTrue((proj / "static" / "img" / "app-icon-192.png").is_file())
+            self.assertTrue((proj / "static" / "img" / "app-icon-512.png").is_file())
+            self.assertTrue((proj / "static" / "favicon.ico").is_file())
+
+            idx_html = (proj / "templates" / "index.html").read_text(encoding="utf-8")
+            self.assertIn('<link rel="manifest" href="/manifest.json">', idx_html)
+            self.assertIn('href="/img/app-icon.svg"', idx_html)
+            idx_js = (proj / "static" / "js" / "index.js").read_text(encoding="utf-8")
+            self.assertIn("serviceWorker.register('/sw.js')", idx_js)
 
     def test_scaffold_with_demo(self):
         with tempfile.TemporaryDirectory() as td:

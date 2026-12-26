@@ -32,7 +32,10 @@ def test_help_version_and_menu():
     buf = io.StringIO()
     with redirect_stdout(buf):
         studio.main(["--help"])
-    assert "Oxi Studio" in buf.getvalue() and "visual" in buf.getvalue()
+    help_txt = buf.getvalue()
+    assert "Oxi Studio" in help_txt and "visual" in help_txt and "new" in help_txt and "makeapp" in help_txt
+    for alias in ("makeapp", "make-app", "make_app", "scaffold", "scaffolding"):
+        assert studio.ALIASES.get(alias) == "new", alias
 
     buf2 = io.StringIO()
     with redirect_stdout(buf2):
@@ -44,6 +47,7 @@ def test_help_version_and_menu():
     with redirect_stdout(buf3):
         rc = studio.interactive_menu(input_fn=lambda _prompt: "0")
     assert rc == 0
+    assert "New OxiApp Project" in buf3.getvalue()
     assert "VisualOxi Form Designer" in buf3.getvalue()
 
     # Interactive menu option 6 inspects oxi.apps.demo

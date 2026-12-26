@@ -2,7 +2,10 @@
 """Project scaffolding CLI for Oxi applications (part of Oxi Studio)."""
 
 import argparse
+import json
+import re
 import shutil
+import sys
 from pathlib import Path
 
 OXI_PKG_DIR = Path(__file__).resolve().parent
@@ -35,17 +38,19 @@ html {
 body {
     margin: 0;
     padding: 0;
-    min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
     background-color: var(--oxi-bg);
     color: var(--oxi-text);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     line-height: 1.55;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 nav {
     width: 100%;
+    padding-top: env(safe-area-inset-top, 0px);
 }
 
 flex-menu:not(:defined) {
@@ -56,7 +61,7 @@ flex-menu:not(:defined) {
 
 main {
     width: 100%;
-    max-width: 920px;
+    max-width: 960px;
     margin: 0 auto;
     padding: 1rem;
     flex: 1;
@@ -71,6 +76,38 @@ main {
     margin-bottom: 1rem;
 }
 
+.stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+}
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0.65rem 1.15rem;
+    border-radius: 8px;
+    border: none;
+    background: var(--oxi-primary);
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.btn:hover {
+    background: var(--oxi-primary-dark);
+    text-decoration: none;
+}
+
 h1, h2, h3 {
     color: var(--oxi-accent);
     margin-top: 0;
@@ -79,6 +116,11 @@ h1, h2, h3 {
 
 h1 {
     font-size: clamp(1.5rem, 4.5vw, 2.2rem);
+}
+
+img, video {
+    max-width: 100%;
+    height: auto;
 }
 
 a {
@@ -101,7 +143,7 @@ footer {
     margin-top: auto;
 }
 
-/* Tablet and desktop enhancements */
+/* Tablet enhancements */
 @media (min-width: 640px) {
     main {
         padding: 1.75rem 1.5rem;
@@ -109,6 +151,17 @@ footer {
 
     .card {
         padding: 1.6rem 2rem;
+    }
+
+    .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* Desktop enhancements */
+@media (min-width: 960px) {
+    .grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 """
@@ -131,10 +184,127 @@ document.addEventListener('DOMContentLoaded', () => {
 
     window.addEventListener('hashchange', navigateForHash);
 });
+
+// Register PWA Service Worker for installability & offline shell caching
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+}
 """
 
 
-def build_index_template(include_demo: bool = False) -> str:
+def build_manifest_json(project_name: str) -> str:
+    """Return a Web App Manifest enabling PWA installation on desktop & mobile."""
+    short_name = project_name[:12] if len(project_name) > 12 else project_name
+    manifest = {
+        "name": project_name,
+        "short_name": short_name,
+        "description": f"{project_name} — Mobile-first Oxi web application.",
+        "start_url": "/",
+        "scope": "/",
+        "display": "standalone",
+        "background_color": "#f4f6f8",
+        "theme_color": "#008080",
+        "icons": [
+            {
+                "src": "/img/app-icon-192.png",
+                "sizes": "192x192",
+                "type": "image/png",
+                "purpose": "any maskable",
+            },
+            {
+                "src": "/img/app-icon-512.png",
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "any maskable",
+            },
+            {
+                "src": "/img/app-icon.svg",
+                "sizes": "any",
+                "type": "image/svg+xml",
+                "purpose": "any",
+            },
+        ],
+    }
+    return json.dumps(manifest, indent=2) + "\n"
+
+
+def build_service_worker_js(project_name: str) -> str:
+    """Return a lightweight network-first PWA Service Worker."""
+    slug = re.sub(r"[^a-z0-9]+", "-", project_name.lower()).strip("-") or "oxi-app"
+    return f"""// Lightweight PWA Service Worker for {project_name}
+const CACHE_NAME = '{slug}-v1';
+const SHELL_ASSETS = [
+  '/',
+  '/css/styles.css',
+  '/js/index.js',
+  '/manifest.json',
+  '/img/app-icon.svg',
+  '/img/app-icon-192.png'
+];
+
+self.addEventListener('install', (event) => {{
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(SHELL_ASSETS))
+      .then(() => self.skipWaiting())
+  );
+}});
+
+self.addEventListener('activate', (event) => {{
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+      ))
+      .then(() => self.clients.claim())
+  );
+}});
+
+self.addEventListener('fetch', (event) => {{
+  if (event.request.method !== 'GET') return;
+  event.respondWith(
+    fetch(event.request)
+      .then((response) => {{
+        if (response && response.status === 200 && response.type === 'basic') {{
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }}
+        return response;
+      }})
+      .catch(() => caches.match(event.request))
+  );
+}});
+"""
+
+
+def build_stock_icon_svg(project_name: str) -> str:
+    """Return a crisp, customizable circular SVG stock icon for the new app."""
+    words = [w for w in re.split(r"[^A-Za-z0-9]+", project_name) if w]
+    if len(words) >= 2:
+        initials = (words[0][0] + words[1][0]).upper()
+    elif words:
+        initials = words[0][:2].upper()
+    else:
+        initials = "OX"
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="{project_name}">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#008080"/>
+      <stop offset="100%" stop-color="#4682b4"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="244" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="224" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="8"/>
+  <text x="256" y="295" text-anchor="middle"
+        font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+        font-size="188" font-weight="700" fill="#ffffff" letter-spacing="4">{initials}</text>
+</svg>
+"""
+
+
+def build_index_template(include_demo: bool = False, project_name: str = "Oxi App") -> str:
     demo_item = ""
     if include_demo:
         demo_item = (
@@ -146,8 +316,18 @@ def build_index_template(include_demo: bool = False) -> str:
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{{{ title }}}} &mdash; Oxi App</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#008080">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="{project_name}">
+    <meta property="og:title" content="{project_name}">
+    <meta property="og:image" content="/img/app-icon-512.png">
+    <title>{{{{ title }}}} &mdash; {project_name}</title>
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/svg+xml" href="/img/app-icon.svg">
+    <link rel="icon" type="image/png" sizes="192x192" href="/img/app-icon-192.png">
+    <link rel="apple-touch-icon" href="/img/app-icon-192.png">
     <link rel="stylesheet" href="/css/styles.css">
     <script src="https://unpkg.com/@esavoretti/flexmenu" type="module"></script>
     <script src="/js/index.js" type="module"></script>
@@ -250,9 +430,12 @@ def scaffold_project(target_dir: Path, *, include_demo: bool = False, app_name: 
     (target_dir / "static" / "css").mkdir(parents=True, exist_ok=True)
     (target_dir / "templates").mkdir(parents=True, exist_ok=True)
 
-    # Static assets
+    # Static assets (mobile-first CSS, JS + PWA manifest & service worker)
     write_file(target_dir / "static" / "js" / "index.js", INDEX_JS)
     write_file(target_dir / "static" / "css" / "styles.css", MOBILE_FIRST_CSS)
+    write_file(target_dir / "static" / "manifest.json", build_manifest_json(project_name))
+    write_file(target_dir / "static" / "sw.js", build_service_worker_js(project_name))
+    write_file(target_dir / "static" / "img" / "app-icon.svg", build_stock_icon_svg(project_name))
 
     # Copy bundled Oxi Web Components (e.g. <oxi-password>) into static/js/
     oxi_pw_src = OXI_PKG_DIR / "apps" / "static" / "js" / "oxi-password.js"
@@ -260,16 +443,25 @@ def scaffold_project(target_dir: Path, *, include_demo: bool = False, app_name: 
         shutil.copy2(oxi_pw_src, target_dir / "static" / "js" / oxi_pw_src.name)
         print(f"  🧩 Copied {target_dir / 'static' / 'js' / oxi_pw_src.name}")
 
-    # Copy circular transparent Oxi logo into static/img/ if available
-    logo_src = OXI_PKG_DIR / "apps" / "static" / "img" / "oxi_logo.png"
-    if logo_src.is_file():
-        shutil.copy2(logo_src, target_dir / "static" / "img" / logo_src.name)
-        print(f"  🖼️  Copied {target_dir / 'static' / 'img' / logo_src.name}")
+    # Copy stock round PNG icons (192x192, 512x512, logo) and favicon for full PWA installability
+    bundled_static = OXI_PKG_DIR / "apps" / "static"
+    for src_rel, dst_rel in (
+        ("img/oxi_icon_192.png", "img/app-icon-192.png"),
+        ("img/oxi_icon_512.png", "img/app-icon-512.png"),
+        ("img/oxi_logo.png", "img/oxi_logo.png"),
+        ("favicon.ico", "favicon.ico"),
+    ):
+        src_file = bundled_static / src_rel
+        if src_file.is_file():
+            dst_file = target_dir / "static" / dst_rel
+            dst_file.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src_file, dst_file)
+            print(f"  🖼️  Copied {dst_file}")
 
     # Template
     write_file(
         target_dir / "templates" / "index.html",
-        build_index_template(include_demo=include_demo),
+        build_index_template(include_demo=include_demo, project_name=project_name),
     )
 
     # Optional demo.py + demo static assets copied when --demo is opted
@@ -313,9 +505,12 @@ def scaffold_project(target_dir: Path, *, include_demo: bool = False, app_name: 
 
 
 def main() -> None:
+    prog_name = Path(sys.argv[0]).name if sys.argv else "makeapp"
+    if prog_name not in ("makeapp", "scaffolding"):
+        prog_name = "makeapp"
     parser = argparse.ArgumentParser(
-        prog="scaffolding",
-        description="Generate a new mobile-first Oxi project structure (Oxi Studio).",
+        prog=prog_name,
+        description="Create a new mobile-first, installable PWA Oxi project (Oxi Studio).",
     )
     parser.add_argument(
         "name",

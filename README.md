@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Current version: <strong>2.5.1</strong>
+  Current version: <strong>2.5.2</strong>
 </p>
 
 <p align="center">
@@ -116,9 +116,9 @@ rundemo
 rundemo -p 9000      # or: rundemo --port 9000  /  rundemo 9000
 ```
 
-🚀 Or, you can scaffold a new ASGI by running:
+🚀 Or, you can scaffold a new mobile-first, installable PWA `OxiApp` by running:
 ```bash
-scaffolding my_blog [--with-demo]
+makeapp my_blog [--with-demo]    # alias: scaffolding my_blog [--demo]
 cd my_blog 
 ```
 
@@ -299,18 +299,18 @@ Oxi ships with **Oxi Studio**, a complete zero-dependency suite of CLI and web t
 ```bash
 oxi-studio                       # Interactive numbered launcher menu
 oxi-studio demo                  # Run the full-stack Demo App (rundemo)
-oxi-studio scaffold myapp --demo # Generate a mobile-first OxiApp project (scaffolding)
+oxi-studio new myapp --demo      # Create a mobile-first PWA OxiApp project (makeapp / scaffolding)
 oxi-studio visual --port 8090    # Launch VisualOxi drag-and-drop form designer (visualoxi)
 oxi-studio models oxi.apps.demo  # Inspect OxiModel schemas in any Python module
 oxi-studio serve app:app         # Start OxiServer (oxiserver)
-oxi-studio build                 # Compile the native C++ OxiServer binary (oxibuild)
+oxi-studio build                 # Compile C++ binary or Julia AOT sysimage (oxibuild)
 ```
 
 | Tool / Module | CLI Command | What It Does |
 | :--- | :--- | :--- |
 | **Unified Launcher** (`oxi.studio`) | `oxi-studio` / `oxistudio` | Interactive menu & direct subcommands for all Oxi tools |
 | **Demo App** (`oxi.rundemo`) | `rundemo` | Launches the live showcase (Auth, Notes CRUD, Admin UI, VisualOxi, WS, SSE, CGI/PHP) |
-| **Project Scaffolding** (`oxi.scaffolding`) | `scaffolding <name> [--demo]` | Generates a mobile-first `OxiApp` skeleton with `<flex-menu>` and optional mounted `/demo` |
+| **New App Generator** (`oxi.scaffolding`) | `makeapp <name> [--demo]` *(alias: `scaffolding`)* | Generates a mobile-first, installable PWA `OxiApp` skeleton (`styles.css`, `manifest.json`, `sw.js`, stock icons, `<flex-menu>`) |
 | **Async Data Models** (`oxi.model`) | `oxi-studio models <mod>` | Declarative `OxiModel` + `OxiDB` (zero-dependency SQLite WAL, auto-migrations, `schema()`, `from_form()`) |
 | **Auto Admin UI** (`oxi.admin`) | *(mounted via `mount_admin`)* | Auto-generated, admin-role-protected CRUD dashboard, search, sort, pagination, FK dropdowns, CSV/JSON export |
 | **VisualOxi Designer** (`oxi.visualform`) | `visualoxi` | Visual Basic-style browser drag-and-drop form designer with `OxiModel` import & HTML/Python/Route codegen |

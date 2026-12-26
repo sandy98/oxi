@@ -28,7 +28,7 @@ oxi-studio models oxi.apps.demo --json # Emit JSON schema array
 | :--- | :--- | :--- |
 | `oxi-studio` / `oxistudio` | `oxi.studio:main` | Unified interactive menu & subcommand launcher |
 | `rundemo` | `oxi.rundemo:main` | Launch the full-stack Oxi Demo App |
-| `scaffolding` | `oxi.scaffolding:main` | Generate a mobile-first OxiApp project skeleton |
+| `makeapp` / `scaffolding` | `oxi.scaffolding:main` | Create a mobile-first, installable PWA OxiApp project skeleton |
 | `visualoxi` | `oxi.visualform:main` | Launch VisualOxi drag-and-drop form designer |
 | `oxiserver` | `oxi.__main__:main` | Run OxiServer (C++, Julia, or Python engine) |
 | `oxibuild` | `oxi.build_binary:main` | Build/clean the native C++ binary (`--cpp`) and/or Julia AOT sysimage (`--julia`/`--jl`/`--all`) |
@@ -36,28 +36,36 @@ oxi-studio models oxi.apps.demo --json # Emit JSON schema array
 
 ---
 
-## 2. Project Scaffolding (`scaffolding`)
+## 2. New App Generator (`makeapp` / `oxi-studio new`)
 
-Generate a ready-to-run, mobile-first `OxiApp` project with `@esavoretti/flexmenu` navigation:
+Generate a ready-to-run, **mobile-first, installable PWA** `OxiApp` project with `@esavoretti/flexmenu` navigation, `static/css/styles.css`, `manifest.json`, `sw.js`, and stock app icons:
 
 ```bash
-scaffolding myapp
+makeapp myapp                   # aliases: oxi-studio new myapp, scaffolding myapp
 # Or include the full Oxi Demo App mounted at /demo:
-scaffolding myapp --demo
+makeapp myapp --demo
 ```
 
 Generated layout:
 
 ```text
 myapp/
-├── app.py                  # OxiApp with routes (and mounted /demo when --demo is passed)
-├── demo.py                 # Copied automatically when --demo is passed
+├── app.py                      # OxiApp with routes (and mounted /demo when --demo is passed)
+├── demo.py                     # Copied automatically when --demo is passed
 ├── templates/
-│   └── index.html          # Mobile-first template with <flex-menu>
+│   └── index.html              # Mobile-first PWA template with <flex-menu>, manifest & icons
 └── static/
-    ├── css/styles.css      # Mobile-first stylesheet
-    ├── js/index.js
+    ├── manifest.json           # Web App Manifest (display: standalone)
+    ├── sw.js                   # Network-first Service Worker for PWA installability
+    ├── favicon.ico
+    ├── css/styles.css          # Mobile-first stylesheet (breakpoints, safe-area insets, .grid, .btn)
+    ├── js/index.js             # Hash navigation + Service Worker registration
+    ├── js/oxi-password.js      # Bundled <oxi-password> Web Component
     └── img/
+        ├── app-icon.svg        # Customizable circular SVG stock icon (project initials)
+        ├── app-icon-192.png    # 192x192 PNG icon for PWA install prompt
+        ├── app-icon-512.png    # 512x512 PNG icon for PWA install prompt & splash screen
+        └── oxi_logo.png
 ```
 
 ---

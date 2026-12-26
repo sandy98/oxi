@@ -36,9 +36,11 @@ Open your browser and navigate to `http://localhost:8086` (or the custom port yo
 ## 3. Create your own project.
 
 ```bash
-scaffolding my_app
+makeapp my_app          # alias: scaffolding my_app  (or: oxi-studio new my_app)
 cd my_app
 ```
+
+`makeapp` generates a ready-to-run, **mobile-first, installable PWA** `OxiApp` skeleton complete with `static/css/styles.css`, `static/manifest.json`, `static/sw.js`, stock SVG/PNG icons, and `<oxi-password>`.
 
 The generated `app.py` is a standard ASGI application:
 

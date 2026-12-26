@@ -6,8 +6,8 @@ subcommand directly:
 
 * ``oxi-studio demo`` — Launch the Oxi Demo App (including Auth, Notes CRUD,
   Admin UI, VisualOxi, WebSockets, SSE, and CGI/PHP).
-* ``oxi-studio scaffold <project> [--demo]`` — Scaffold a new mobile-first
-  OxiApp project.
+* ``oxi-studio new <project> [--demo]`` — Create a new mobile-first,
+  installable PWA OxiApp project (aliases: ``makeapp``, ``scaffold``).
 * ``oxi-studio visual [--port 8090]`` — Launch the VisualOxi drag-and-drop
   form designer in your browser.
 * ``oxi-studio serve [args...]`` — Start ``OxiServer``.
@@ -106,9 +106,12 @@ def cmd_demo(argv: Sequence[str]) -> int:
     return _invoke_with_argv(demo_main, "rundemo", argv)
 
 
-def cmd_scaffold(argv: Sequence[str]) -> int:
+def cmd_new(argv: Sequence[str]) -> int:
     from .scaffolding import main as scaffold_main
-    return _invoke_with_argv(scaffold_main, "scaffolding", argv)
+    return _invoke_with_argv(scaffold_main, "makeapp", argv)
+
+
+cmd_scaffold = cmd_new
 
 
 def cmd_visual(argv: Sequence[str]) -> int:
@@ -129,16 +132,20 @@ def cmd_build(argv: Sequence[str]) -> int:
 
 COMMANDS: dict[str, tuple[str, Callable[[Sequence[str]], int]]] = {
     "demo": ("Launch the Oxi Demo App (rundemo)", cmd_demo),
-    "scaffold": ("Scaffold a new OxiApp project (scaffolding)", cmd_scaffold),
+    "new": ("Create a new mobile-first PWA OxiApp project (makeapp)", cmd_new),
     "visual": ("Launch VisualOxi drag-and-drop form designer (visualoxi)", cmd_visual),
     "serve": ("Start OxiServer (oxiserver)", cmd_serve),
-    "build": ("Build native C++ OxiServer binary (oxibuild)", cmd_build),
+    "build": ("Build native C++ binary or Julia AOT sysimage (oxibuild)", cmd_build),
     "models": ("Inspect OxiModel schemas in a Python module", cmd_models),
 }
 
 ALIASES: dict[str, str] = {
     "rundemo": "demo",
-    "scaffolding": "scaffold",
+    "makeapp": "new",
+    "make-app": "new",
+    "make_app": "new",
+    "scaffold": "new",
+    "scaffolding": "new",
     "visualform": "visual",
     "visualoxi": "visual",
     "form": "visual",
@@ -167,10 +174,10 @@ def interactive_menu(input_fn: Callable[[str], str] = input) -> int:
     print(f"  Oxi Studio  (v.{__version__})")
     print("=" * 50)
     print("  1) Run Demo App              (rundemo)")
-    print("  2) Scaffold New Project      (scaffolding)")
+    print("  2) New OxiApp Project        (new / makeapp)")
     print("  3) VisualOxi Form Designer   (visualoxi)")
     print("  4) Start OxiServer           (oxiserver)")
-    print("  5) Build Native C++ Engine   (oxibuild)")
+    print("  5) Build Native Engines      (oxibuild)")
     print("  6) Inspect OxiModel Schemas  (models)")
     print("  0) Exit")
     print("=" * 50)
