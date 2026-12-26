@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.6.1] - 2026-12-26 — Remove Stale `global_loop` Shutdown Warning in Julia
+
+### Fixed
+- **Clean Julia `error.log` on `CTRL-C` (`oxi/server.jl`)**: Removed two leftover `global_loop.stop()` / `global_loop.close()` blocks from `run_server()` that logged `UndefVarError(:global_loop, ..., Main.OxiServer)` on every graceful interrupt; all three engines now exit with clean 0-byte `error.<timestamp>.log` files on normal runs.
+
+---
+
 ## [2.6.0] - 2026-12-26 — Unified Access & Error File Logging + Shutdown Archiving
 
 ### Added

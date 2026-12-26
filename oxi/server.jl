@@ -1676,12 +1676,6 @@ function run_server(app::Union{AbstractString, Nothing}; port::Int=8086, host::A
                 if accept_err isa Base.IOError 
                     break
                 elseif accept_err isa InterruptException
-                    try
-                        global_loop.stop()
-                        global_loop.close()
-                    catch exc
-                        log_msg("⚠️ Warning: Failed to stop/close Python loop: $exc", fp=stderr)
-                    end
                     break
                 else
                     rethrow(accept_err)
@@ -1703,12 +1697,6 @@ function run_server(app::Union{AbstractString, Nothing}; port::Int=8086, host::A
             # Volcamos también el rastro en error.log para saber la línea exacta del fallo
             log_msg("Stacktrace: $(sprint(Base.show_backtrace, catch_backtrace()))", fp=stdout)
         else
-            try
-                global_loop.stop()
-                global_loop.close()
-            catch exc
-                log_msg("⚠️ Warning: Failed to stop/close Python loop: $exc", fp=stderr)
-            end
             log_msg("[$(get_styled_date())] ℹ ASGI Server stopped by interrupt signal (CTRL-C).", fp=stdout)
         end
     finally
