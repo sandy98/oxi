@@ -45,20 +45,27 @@ What makes OxiServer unique is that you can swap out the execution engine at run
 
 ### The C++ Engine (`server`)
 
-The flagship engine. It uses embedded CPython for dynamic routes and zero-copy `sendfile` for static assets. It is designed for maximum production performance.
+The flagship engine (`oxi/src/server.cpp`). It uses embedded CPython for dynamic routes, zero-copy `sendfile()` for static assets, a bounded `OxiThreadPool` (`OXI_CPP_THREADS`) with `SO_REUSEPORT` multi-worker scaling (`-w` / `--workers`), and native OpenSSL TLS 1.2/1.3 + HTTP/2 (`h2` / `h2c`). It is designed for maximum production performance.
 
 ### The Julia Engine (`server.jl`)
 
-A high-performance engine written in Julia. Unlike the C++ engine (which embeds Python), the Julia engine spawns a separate Python worker process and communicates with it via a **Unix domain socket** using `SCM_RIGHTS` to pass file descriptors. This is ideal for scientific computing or REPL-driven development.
+A high-performance engine written in Julia (`oxi/server.jl`), launched via `oxi/run_julia.py` (`--julia` / `--jl`). Unlike the C++ engine (which embeds CPython), the Julia engine spawns a dedicated Python ASGI/WSGI worker (`oxi/server.py --worker --worker-sock <path>`) and hands live TCP client file descriptors across a per-PID **Unix domain socket** (`OXI_JULIA_SOCK`, `/tmp/oxi_julia_python_<pid>.sock`) using POSIX `SCM_RIGHTS` ancillary messages.
+
+Key capabilities of the Julia engine:
+
+* **Full Protocol Conformance**: Serves static files directly from Julia with RFC 7233 `Range` (`206 Partial Content`) and `HEAD` support, streams `.mp3`/`.mp4` media, executes native CGI and `php-cgi` scripts, and delegates dynamic HTTP, Server-Sent Events (SSE), and RFC 6455 WebSocket connections (respecting `--ws` / `OXI_WS_BACKEND`) to the Python worker with zero payload copying.
+* **Graceful ASGI Lifespan & Signal Handling**: `run_julia.py` translates `SIGTERM` to `SIGINT`; `server.jl` sets `Base.exit_on_sigint(false)` so `run_server`'s `finally` block sends `SIGTERM` to the Python worker, waits for `lifespan.shutdown` to complete, and unlinks the Unix socket cleanly.
+* **AOT Sysimage Compilation (`oxibuild --julia` / `--jl`)**: To eliminate Julia's ~6–10s cold-start JIT warmup, `oxibuild --julia` compiles a custom `PackageCompiler.jl` sysimage (`oxi/oxi_sysimage.{so|dylib|dll}`) using `oxi/julia_precompile.jl` and writes `oxi/oxi_sysimage.meta.json`. `run_julia.py` auto-detects the sysimage for **< 1s startup** while keeping `server.jl` dynamically editable, and automatically falls back to standard JIT if the active Julia or Python minor version changes (or when `OXI_JULIA_NO_SYSIMAGE=1`).
+* **Multi-Worker Ready**: Binds with `reuseport=true` and works with `-w` / `--workers` and `rundemo --jl`.
 
 ### The Python Engine (`server.py`)
 
-A pure Python `asyncio` server. It has zero external dependencies (other than the standard library) and works everywhere Python runs. It is the fallback engine and the most portable option.
+A pure Python `asyncio` server (`--python` / `--py`). It has zero external dependencies (other than the standard library), supports native TLS 1.2/1.3, HTTP/2 (`h2` / `h2c`), `SO_REUSEPORT` multi-worker scaling, and also serves as the `--worker` backend for the Julia engine. It is the fallback engine and the most portable option.
 
 The ASGI Lifespan Protocol
 --------------------------
 
-OxiServer is fully compliant with the ASGI Lifespan protocol. When a Python application is loaded, the C++ engine sends a `lifespan.startup` event and **blocks the socket from binding** until the application sends `lifespan.startup.complete`.
+OxiServer is fully compliant with the ASGI Lifespan protocol across **all three engines** (`--cpp`, `--julia`, and `--python`, verified by `tests/test_conformance.py`). When a Python application is loaded, OxiServer sends a `lifespan.startup` event and **blocks the socket from accepting traffic** until the application sends `lifespan.startup.complete`, and dispatches `lifespan.shutdown` on `SIGINT`/`SIGTERM`.
 
 If the app fails to start (e.g., a database connection fails), the server exits cleanly with code `1`. This ensures that your server never accepts requests before it is fully ready.
 

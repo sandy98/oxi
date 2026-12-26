@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.5.3] - 2026-12-26 — Julia Engine Architecture Documentation
+
+### Changed
+- **Expanded Julia engine & polyglot architecture docs (`docs/architecture.md`)**: Documented the Julia engine's full parity architecture (per-PID `OXI_JULIA_SOCK` + `SCM_RIGHTS` FD handoff, RFC 7233 `Range` 206 / `HEAD` static serving, CGI/PHP, graceful `SIGTERM` → `SIGINT` → ASGI `lifespan.shutdown`, `oxibuild --julia` AOT sysimage & `oxi_sysimage.meta.json` fallback, and `reuseport=true` multi-worker support), alongside updated C++, Python, and 3-engine ASGI Lifespan sections.
+
+---
+
 ## [2.5.2] - 2026-12-26 — `makeapp` / `oxi-studio new` & Installable Mobile-First PWA Scaffolding
 
 ### Added
