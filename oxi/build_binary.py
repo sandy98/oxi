@@ -3,6 +3,7 @@
 
 import argparse
 import datetime
+import glob
 import json
 import os
 import platform
@@ -20,23 +21,71 @@ except ImportError:
     from _version import __version__ as OXI_VERSION
 
 
-def sysimage_filename() -> str:
+def _major_minor(version_str: str | None) -> str | None:
+    if not version_str:
+        return None
+    parts = version_str.strip().split(".")
+    if len(parts) < 2:
+        return None
+    return f"{parts[0]}.{parts[1]}"
+
+
+def default_sysimage_dir() -> str:
+    """Return the shared per-user cache directory for Oxi Julia AOT sysimages.
+
+    Stored outside ``site-packages`` (default: ``~/.cache/oxi/julia``) so a
+    single compiled sysimage is reused across all virtualenvs and survives
+    ``pip install --upgrade oxi``. Override with ``OXI_JULIA_SYSIMAGE_DIR``.
+    """
+    override = os.environ.get("OXI_JULIA_SYSIMAGE_DIR", "").strip()
+    if override:
+        return os.path.expanduser(override)
+    xdg_cache = os.environ.get("XDG_CACHE_HOME", "").strip() or os.path.join(os.path.expanduser("~"), ".cache")
+    return os.path.join(xdg_cache, "oxi", "julia")
+
+
+def sysimage_filename(
+    julia_version: str | None = None,
+    python_version: str | None = None,
+) -> str:
     """Return the platform-appropriate filename for the Oxi Julia sysimage."""
     system = platform.system()
-    if system == "Darwin":
-        return "oxi_sysimage.dylib"
-    if system == "Windows":
-        return "oxi_sysimage.dll"
-    return "oxi_sysimage.so"
+    ext = ".dylib" if system == "Darwin" else (".dll" if system == "Windows" else ".so")
+    jl_mm = _major_minor(julia_version)
+    py_mm = _major_minor(python_version)
+    if jl_mm and py_mm:
+        return f"oxi_sysimage_jl{jl_mm}_py{py_mm}{ext}"
+    return f"oxi_sysimage{ext}"
 
 
-def sysimage_paths(package_dir: str | None = None) -> tuple[str, str]:
-    """Return ``(sysimage_path, meta_path)`` inside the ``oxi`` package directory."""
-    pkg = package_dir or os.path.dirname(os.path.abspath(__file__))
+def sysimage_paths(
+    cache_dir: str | None = None,
+    *,
+    julia_version: str | None = None,
+    python_version: str | None = None,
+) -> tuple[str, str]:
+    """Return ``(sysimage_path, meta_path)`` in ``cache_dir`` (default: shared user cache)."""
+    base = cache_dir if cache_dir is not None else default_sysimage_dir()
+    fname = sysimage_filename(julia_version=julia_version, python_version=python_version)
+    stem = os.path.splitext(fname)[0]
     return (
-        os.path.join(pkg, sysimage_filename()),
-        os.path.join(pkg, "oxi_sysimage.meta.json"),
+        os.path.join(base, fname),
+        os.path.join(base, f"{stem}.meta.json"),
     )
+
+
+def _available_memory_mib() -> float | None:
+    """Return available system memory in MiB on Linux (from ``/proc/meminfo``), else ``None``."""
+    try:
+        with open("/proc/meminfo", encoding="utf-8") as fd:
+            for line in fd:
+                if line.startswith("MemAvailable:"):
+                    parts = line.split()
+                    if len(parts) >= 2:
+                        return int(parts[1]) / 1024.0
+    except OSError:
+        pass
+    return None
 
 
 def get_julia_version(julia_bin: str = "julia") -> str | None:
@@ -159,15 +208,21 @@ def build_cpp(package_dir: str) -> int:
         return 1
 
 
-def clean_julia_sysimage(package_dir: str) -> int:
-    """Remove the compiled Julia AOT sysimage and its metadata sidecar."""
-    so_path, meta_path = sysimage_paths(package_dir)
+def clean_julia_sysimage(package_dir: str, *, cache_dir: str | None = None) -> int:
+    """Remove compiled Julia AOT sysimages and metadata from shared cache and package dir."""
+    dirs_to_check = [cache_dir if cache_dir is not None else default_sysimage_dir()]
+    if package_dir and package_dir not in dirs_to_check:
+        dirs_to_check.append(package_dir)
+
     removed = False
-    for path in (so_path, so_path + ".tmp", meta_path):
-        if os.path.exists(path):
-            os.remove(path)
-            print(f"🧹 Removed {path}")
-            removed = True
+    for d in dirs_to_check:
+        if not os.path.isdir(d):
+            continue
+        for path in sorted(glob.glob(os.path.join(d, "oxi_sysimage*"))):
+            if os.path.isfile(path):
+                os.remove(path)
+                print(f"🧹 Removed {path}")
+                removed = True
     if not removed:
         print("ℹ️  No Julia sysimage found to clean.")
     else:
@@ -175,8 +230,13 @@ def clean_julia_sysimage(package_dir: str) -> int:
     return 0
 
 
-def build_julia_sysimage(package_dir: str, *, julia_bin: str | None = None) -> int:
-    """Compile an AOT Julia sysimage via ``PackageCompiler.create_sysimage``."""
+def build_julia_sysimage(
+    package_dir: str,
+    *,
+    julia_bin: str | None = None,
+    cache_dir: str | None = None,
+) -> int:
+    """Compile a shared AOT Julia sysimage via ``PackageCompiler.create_sysimage``."""
     resolved_julia = julia_bin or shutil.which("julia")
     if not resolved_julia:
         print(
@@ -191,19 +251,32 @@ def build_julia_sysimage(package_dir: str, *, julia_bin: str | None = None) -> i
         print(f"❌ Could not determine Julia version from '{resolved_julia} --version'.", file=sys.stderr)
         return 1
 
-    so_path, meta_path = sysimage_paths(package_dir)
+    py_exe = os.environ.get("OXI_PYTHON") or sys.executable
+    py_ver = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
+
+    target_cache = cache_dir if cache_dir is not None else default_sysimage_dir()
+    os.makedirs(target_cache, exist_ok=True)
+    so_path, meta_path = sysimage_paths(target_cache, julia_version=julia_ver, python_version=py_ver)
     tmp_so_path = so_path + ".tmp"
+
     precompile_script = os.path.join(package_dir, "julia_precompile.jl")
     if not os.path.isfile(precompile_script):
         print(f"❌ Missing precompile workload script: {precompile_script}", file=sys.stderr)
         return 1
 
-    py_exe = os.environ.get("OXI_PYTHON") or sys.executable
-    py_ver = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
+    avail_mib = _available_memory_mib()
+    if avail_mib is not None and avail_mib < 2560.0:
+        print(
+            f"⚠️  Low free RAM detected ({avail_mib / 1024:.2f} GiB available). "
+            "PackageCompiler typically needs ~2.5–3.5 GiB during LLVM codegen; "
+            "consider closing heavy apps (browsers/IDEs) if compilation is OOM-killed.",
+            file=sys.stderr,
+        )
 
     print(f"🔍 Found Julia {julia_ver} at {resolved_julia}")
     print(f"🐍 Pinning PythonCall to {py_exe} (Python {py_ver})")
-    print(f"🔨 Building AOT Julia sysimage at {so_path} (this typically takes 1–3 minutes)...")
+    print(f"📁 Shared sysimage cache: {target_cache}")
+    print(f"🔨 Building AOT Julia sysimage at {so_path} (this may take several minutes)...")
 
     env = os.environ.copy()
     env.setdefault("JULIA_CONDAPKG_BACKEND", "Null")
@@ -223,6 +296,7 @@ def build_julia_sysimage(package_dir: str, *, julia_bin: str | None = None) -> i
         "    [:JSON, :PythonCall];\n"
         f"    sysimage_path={json.dumps(tmp_so_path)},\n"
         f"    precompile_execution_file={json.dumps(precompile_script)},\n"
+        "    sysimage_build_args=`-O1`,\n"
         ")\n"
     )
 
@@ -250,9 +324,10 @@ def build_julia_sysimage(package_dir: str, *, julia_bin: str | None = None) -> i
         fd.write("\n")
 
     size_mb = os.path.getsize(so_path) / (1024 * 1024)
-    print(f"\n🚀 Success! Julia AOT sysimage ready at: {so_path} ({size_mb:.1f} MB)")
+    print(f"\n🚀 Success! Shared Julia AOT sysimage ready at: {so_path} ({size_mb:.1f} MB)")
     print(f"📝 Metadata written to: {meta_path}")
-    print("   'oxiserver --julia' and 'rundemo --julia' will now use it automatically (<1s startup)!")
+    print("   Every virtualenv on this machine using Julia "
+          f"{_major_minor(julia_ver)} + Python {_major_minor(py_ver)} will reuse it automatically!")
     return 0
 
 
@@ -278,7 +353,7 @@ def main(argv: list[str] | None = None) -> None:
         "--jl",
         dest="julia",
         action="store_true",
-        help="Target the Julia AOT sysimage (via PackageCompiler.create_sysimage)",
+        help="Target the shared Julia AOT sysimage (via PackageCompiler.create_sysimage)",
     )
     parser.add_argument(
         "--all",

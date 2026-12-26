@@ -45,7 +45,10 @@ class TestJuliaEngineParity(unittest.TestCase):
             so_path, meta_path = sysimage_paths(tmpdir)
 
             # 1. Absent sysimage -> (None, None)
-            self.assertEqual(resolve_julia_sysimage(tmpdir, julia_version="1.11.3", python_version="3.12.0"), (None, None))
+            self.assertEqual(
+                resolve_julia_sysimage(tmpdir, cache_dir=tmpdir, julia_version="1.11.3", python_version="3.12.0"),
+                (None, None),
+            )
 
             # 2. Present with matching metadata -> returns sysimage path
             with open(so_path, "wb") as fd:
@@ -53,18 +56,24 @@ class TestJuliaEngineParity(unittest.TestCase):
             with open(meta_path, "w", encoding="utf-8") as fd:
                 json.dump({"julia_version": "1.11.2", "python_version": "3.12.4"}, fd)
 
-            resolved, warn = resolve_julia_sysimage(tmpdir, julia_version="1.11.5", python_version="3.12.9")
+            resolved, warn = resolve_julia_sysimage(
+                tmpdir, cache_dir=tmpdir, julia_version="1.11.5", python_version="3.12.9"
+            )
             self.assertEqual(resolved, so_path)
             self.assertIsNone(warn)
 
             # 3. Julia minor version mismatch -> graceful fallback + warning
-            resolved, warn = resolve_julia_sysimage(tmpdir, julia_version="1.12.0", python_version="3.12.9")
+            resolved, warn = resolve_julia_sysimage(
+                tmpdir, cache_dir=tmpdir, julia_version="1.12.0", python_version="3.12.9"
+            )
             self.assertIsNone(resolved)
             self.assertIn("Julia 1.11.2", warn or "")
             self.assertIn("oxibuild --julia", warn or "")
 
             # 4. Python minor version mismatch -> graceful fallback + warning
-            resolved, warn = resolve_julia_sysimage(tmpdir, julia_version="1.11.5", python_version="3.14.0")
+            resolved, warn = resolve_julia_sysimage(
+                tmpdir, cache_dir=tmpdir, julia_version="1.11.5", python_version="3.14.0"
+            )
             self.assertIsNone(resolved)
             self.assertIn("Python 3.12.4", warn or "")
 
@@ -73,7 +82,9 @@ class TestJuliaEngineParity(unittest.TestCase):
             try:
                 os.environ["OXI_JULIA_NO_SYSIMAGE"] = "1"
                 self.assertEqual(
-                    resolve_julia_sysimage(tmpdir, julia_version="1.11.5", python_version="3.12.9"),
+                    resolve_julia_sysimage(
+                        tmpdir, cache_dir=tmpdir, julia_version="1.11.5", python_version="3.12.9"
+                    ),
                     (None, None),
                 )
             finally:
@@ -83,12 +94,13 @@ class TestJuliaEngineParity(unittest.TestCase):
                     os.environ["OXI_JULIA_NO_SYSIMAGE"] = prev
 
             # 6. clean_julia_sysimage removes both .so and .meta.json
-            self.assertEqual(clean_julia_sysimage(tmpdir), 0)
+            self.assertEqual(clean_julia_sysimage(tmpdir, cache_dir=tmpdir), 0)
             self.assertFalse(os.path.exists(so_path))
             self.assertFalse(os.path.exists(meta_path))
 
     def test_build_julia_sysimage_writes_so_and_metadata(self):
         with tempfile.TemporaryDirectory() as tmpdir:
+            cache_dir = os.path.join(tmpdir, "shared_cache")
             # Copy the real precompile workload script into tmpdir
             repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
             src_precompile = os.path.join(repo_root, "oxi", "julia_precompile.jl")
@@ -110,6 +122,7 @@ class TestJuliaEngineParity(unittest.TestCase):
                     "assert os.environ.get('JULIA_CONDAPKG_BACKEND') == 'Null'\n"
                     "assert os.environ.get('JULIA_PYTHONCALL_EXE')\n"
                     "code = sys.argv[-1]\n"
+                    "assert 'sysimage_build_args=`-O1`' in code, code\n"
                     "m = re.search(r'sysimage_path=\"([^\"]+)\"', code)\n"
                     "assert m, code\n"
                     "with open(m.group(1), 'wb') as out:\n"
@@ -117,17 +130,29 @@ class TestJuliaEngineParity(unittest.TestCase):
                 )
             os.chmod(fake_julia, 0o755)
 
-            rc = build_julia_sysimage(tmpdir, julia_bin=fake_julia)
+            rc = build_julia_sysimage(tmpdir, julia_bin=fake_julia, cache_dir=cache_dir)
             self.assertEqual(rc, 0)
 
-            so_path, meta_path = sysimage_paths(tmpdir)
+            py_ver = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
+            so_path, meta_path = sysimage_paths(cache_dir, julia_version="1.11.3", python_version=py_ver)
             self.assertTrue(os.path.isfile(so_path))
             self.assertTrue(os.path.isfile(meta_path))
+            self.assertIn("jl1.11_py", os.path.basename(so_path))
             with open(meta_path, encoding="utf-8") as fd:
                 meta = json.load(fd)
             self.assertEqual(meta["julia_version"], "1.11.3")
             self.assertTrue(meta["python_executable"])
             self.assertTrue(meta["oxi_version"])
+
+            # Verify another venv (different package_dir) resolves the shared sysimage automatically
+            resolved, warn = resolve_julia_sysimage(
+                os.path.join(tmpdir, "other_venv_pkg"),
+                cache_dir=cache_dir,
+                julia_version="1.11.3",
+                python_version=py_ver,
+            )
+            self.assertEqual(resolved, so_path)
+            self.assertIsNone(warn)
 
     def test_run_julia_direct_script_import(self):
         """Verify oxi/run_julia.py can be executed directly as a script (as rundemo --jl does)."""

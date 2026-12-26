@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.5.4] - 2026-12-26 — Shared Per-User Julia Sysimage Cache & Low-RAM Safeguards
+
+### Changed
+- **Shared Julia AOT sysimage cache (`oxi/build_binary.py`, `oxi/run_julia.py`)**: Moved compiled Julia sysimages from per-venv `site-packages/oxi/` to a shared per-user cache (`~/.cache/oxi/julia/oxi_sysimage_jl<M.m>_py<M.m>.{so|dylib|dll}` + `.meta.json`, overridable via `OXI_JULIA_SYSIMAGE_DIR`, with fallback to legacy package-local sysimages). A single `oxibuild --julia` build is now reused across every virtualenv on the machine and survives `pip install --upgrade oxi`.
+- **Lower peak LLVM memory & RAM pre-check (`oxi/build_binary.py`)**: Passed `sysimage_build_args=\`-O1\`` to `PackageCompiler.create_sysimage` to reduce peak RAM and compile time, and added a `/proc/meminfo` free-RAM check warning when `< 2.5 GiB` is available before compilation starts.
+- **Tests & Docs (`tests/test_julia_bridge.py`, `README.md`, `docs/quickstart.md`, `docs/architecture.md`)**: Added tests for shared-cache cross-venv sysimage resolution, versioned filenames, and `-O1` build args, and updated all documentation.
+
+---
+
 ## [2.5.3] - 2026-12-26 — Julia Engine Architecture Documentation
 
 ### Changed

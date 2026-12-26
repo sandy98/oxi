@@ -89,7 +89,7 @@ oxibuild --all
 oxibuild --julia clean  # or: oxibuild --jl --clean
 ```
 
-Once built, `oxiserver --julia` and `rundemo --julia` automatically detect the sysimage and launch with `--sysimage` for **< 1 second startup** while keeping `oxi/server.jl` dynamically editable. A companion `oxi_sysimage.meta.json` records the Julia and Python versions used at build time; if either minor version changes later, Oxi safely falls back to standard JIT and prompts you to re-run `oxibuild --julia` (you can also set `OXI_JULIA_NO_SYSIMAGE=1` to bypass it manually).
+Once built, the sysimage is stored in a **shared per-user cache** (`~/.cache/oxi/julia/oxi_sysimage_jl<M.m>_py<M.m>.so`, overridable via `OXI_JULIA_SYSIMAGE_DIR`), so **one build is automatically reused across all virtualenvs** on the machine and survives `pip install --upgrade oxi`. `oxiserver --julia` and `rundemo --julia` detect it automatically for **< 1 second startup** while keeping `oxi/server.jl` dynamically editable. A companion `.meta.json` sidecar records the Julia and Python versions used at build time; if either minor version changes later, Oxi safely falls back to standard JIT and prompts you to re-run `oxibuild --julia` (you can also set `OXI_JULIA_NO_SYSIMAGE=1` to bypass it manually).
 
 ## 5. Running the different server engines.
 

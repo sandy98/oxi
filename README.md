@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Current version: <strong>2.5.3</strong>
+  Current version: <strong>2.5.4</strong>
 </p>
 
 <p align="center">
@@ -106,7 +106,7 @@ oxibuild --all
 oxibuild clean
 oxibuild --julia clean  # or: oxibuild --jl --clean
 ```
-> **Sysimage safety**: `oxibuild --julia` writes an `oxi_sysimage.meta.json` sidecar recording the Julia and Python versions used at build time. If you later upgrade Julia or switch Python minor versions, `oxiserver --julia` automatically falls back to standard JIT with a helpful rebuild prompt (set `OXI_JULIA_NO_SYSIMAGE=1` to bypass manually).
+> **Shared cache & safety**: `oxibuild --julia` stores the compiled sysimage in `~/.cache/oxi/julia/oxi_sysimage_jl<M.m>_py<M.m>.so` (override with `OXI_JULIA_SYSIMAGE_DIR`) alongside a `.meta.json` sidecar — so **one build is shared across all virtualenvs** and survives `pip install --upgrade oxi`. If you upgrade Julia or switch Python minor versions, `oxiserver --julia` automatically falls back to standard JIT with a rebuild prompt (set `OXI_JULIA_NO_SYSIMAGE=1` to bypass manually).
 🚀 Upon install, you can get an immediate feel of what Oxi can do, both the server and the app part, by running:
 ```bash
 # Default port (8086)

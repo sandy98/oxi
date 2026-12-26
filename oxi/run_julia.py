@@ -9,12 +9,12 @@ import signal
 import sys
 
 try:
-    from .build_binary import get_julia_version, sysimage_paths
+    from .build_binary import default_sysimage_dir, get_julia_version, sysimage_paths
 except ImportError:
     _pkg_dir = os.path.dirname(os.path.abspath(__file__))
     if _pkg_dir not in sys.path:
         sys.path.insert(0, _pkg_dir)
-    from build_binary import get_julia_version, sysimage_paths
+    from build_binary import default_sysimage_dir, get_julia_version, sysimage_paths
 
 
 def _major_minor(version_str: str | None) -> tuple[str, str] | None:
@@ -26,28 +26,12 @@ def _major_minor(version_str: str | None) -> tuple[str, str] | None:
     return (parts[0], parts[1])
 
 
-def resolve_julia_sysimage(
-    package_dir: str | None = None,
-    *,
-    julia_bin: str = "julia",
-    julia_version: str | None = None,
-    python_version: str | None = None,
+def _validate_sysimage_meta(
+    so_path: str,
+    meta_path: str,
+    live_jl_str: str | None,
+    live_py_str: str,
 ) -> tuple[str | None, str | None]:
-    """Locate a compatible AOT Julia sysimage next to ``oxi/server.jl``.
-
-    Returns ``(sysimage_path, warning_message)``. When no sysimage is present or
-    ``OXI_JULIA_NO_SYSIMAGE=1`` is set, returns ``(None, None)``. When a
-    sysimage exists but its ``oxi_sysimage.meta.json`` records an incompatible
-    Julia or Python minor version, returns ``(None, warning_message)`` so the
-    caller can gracefully fall back to standard JIT startup.
-    """
-    if os.environ.get("OXI_JULIA_NO_SYSIMAGE", "").strip().lower() in ("1", "true", "yes"):
-        return None, None
-
-    so_path, meta_path = sysimage_paths(package_dir)
-    if not os.path.isfile(so_path):
-        return None, None
-
     if os.path.isfile(meta_path):
         try:
             with open(meta_path, encoding="utf-8") as fd:
@@ -56,7 +40,6 @@ def resolve_julia_sysimage(
             meta = {}
 
         built_jl = _major_minor(meta.get("julia_version"))
-        live_jl_str = julia_version if julia_version is not None else get_julia_version(julia_bin)
         live_jl = _major_minor(live_jl_str)
         if built_jl and live_jl and built_jl != live_jl:
             return (
@@ -66,11 +49,6 @@ def resolve_julia_sysimage(
             )
 
         built_py = _major_minor(meta.get("python_version"))
-        live_py_str = (
-            python_version
-            if python_version is not None
-            else f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
-        )
         live_py = _major_minor(live_py_str)
         if built_py and live_py and built_py != live_py:
             return (
@@ -80,6 +58,61 @@ def resolve_julia_sysimage(
             )
 
     return so_path, None
+
+
+def resolve_julia_sysimage(
+    package_dir: str | None = None,
+    *,
+    julia_bin: str = "julia",
+    julia_version: str | None = None,
+    python_version: str | None = None,
+    cache_dir: str | None = None,
+) -> tuple[str | None, str | None]:
+    """Locate a compatible AOT Julia sysimage (shared user cache or package dir).
+
+    Search order:
+    1. Versioned sysimage in shared cache (``~/.cache/oxi/julia/oxi_sysimage_jl<M.m>_py<M.m>.so``).
+    2. Unversioned sysimage in shared cache (``~/.cache/oxi/julia/oxi_sysimage.so``).
+    3. Legacy package-local sysimage next to ``oxi/server.jl``.
+
+    Returns ``(sysimage_path, warning_message)``. When no sysimage is present or
+    ``OXI_JULIA_NO_SYSIMAGE=1`` is set, returns ``(None, None)``.
+    """
+    if os.environ.get("OXI_JULIA_NO_SYSIMAGE", "").strip().lower() in ("1", "true", "yes"):
+        return None, None
+
+    live_jl_str = julia_version if julia_version is not None else get_julia_version(julia_bin)
+    live_py_str = (
+        python_version
+        if python_version is not None
+        else f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
+    )
+
+    shared_dir = cache_dir if cache_dir is not None else default_sysimage_dir()
+    pkg_dir = package_dir or os.path.dirname(os.path.abspath(__file__))
+
+    candidates: list[tuple[str, str]] = [
+        sysimage_paths(shared_dir, julia_version=live_jl_str, python_version=live_py_str),
+        sysimage_paths(shared_dir),
+    ]
+    if pkg_dir != shared_dir:
+        candidates.append(sysimage_paths(pkg_dir))
+
+    last_warning: str | None = None
+    seen: set[str] = set()
+    for so_path, meta_path in candidates:
+        if so_path in seen:
+            continue
+        seen.add(so_path)
+        if not os.path.isfile(so_path):
+            continue
+        resolved, warning = _validate_sysimage_meta(so_path, meta_path, live_jl_str, live_py_str)
+        if resolved:
+            return resolved, None
+        if warning:
+            last_warning = warning
+
+    return None, last_warning
 
 
 def build_julia_command(
