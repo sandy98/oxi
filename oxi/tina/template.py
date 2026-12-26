@@ -17,13 +17,13 @@ try:
     from .utils import SmartDict, aopen
 except ImportError:
     try:
-        from tina import __version__ as tina_version
-        from tina.tinaserver import TinaHandler
-        from tina.utils import SmartDict, aopen
+        from tina import __version__ as tina_version  # type: ignore[import-not-found]
+        from tina.tinaserver import TinaHandler  # type: ignore[import-not-found]
+        from tina.utils import SmartDict, aopen  # type: ignore[import-not-found]
     except ImportError:
-        from __init__ import __version__ as tina_version  # type: ignore
-        from tinaserver import TinaHandler  # type: ignore
-        from utils import SmartDict, aopen  # type: ignore
+        from __init__ import __version__ as tina_version  # type: ignore[import-not-found]
+        from tinaserver import TinaHandler  # type: ignore[import-not-found]
+        from utils import SmartDict, aopen  # type: ignore[import-not-found]
        
 #############################################################################################################################
 
@@ -148,7 +148,7 @@ class MenuSep(MenuItem):
 
 
 class DropdownMenu(Menu):
-    def __init__(self, label="Dropdown", items: list[MenuItem] = None):
+    def __init__(self, label="Dropdown", items: list[MenuItem] | None = None):
         self.label = label
         self.items: list[MenuItem] = items or []
 
@@ -182,7 +182,7 @@ class DropdownMenu(Menu):
 
 class MenuBar:
 
-    def __init__(self, items: list[Menu] = None, mB=Menu.mainBack, mBS=Menu.mainBackSelected, iB=Menu.itemBack, iBS=Menu.itemBackSelected):
+    def __init__(self, items: list[Menu] | None = None, mB=Menu.mainBack, mBS=Menu.mainBackSelected, iB=Menu.itemBack, iBS=Menu.itemBackSelected):
         self.items = items or []
         self.mB = mB
         self.mBS = mBS
@@ -209,7 +209,7 @@ class MenuBar:
 
 class NavBar(MenuBar):
 
-    def __init__(self, head: str = None, items: list[Menu] = None):
+    def __init__(self, head: str | None = None, items: list[Menu] | None = None):
         super().__init__(items)
         self.head = head or ''
 
@@ -220,7 +220,7 @@ class NavBar(MenuBar):
     
 
 class Head:
-    def __init__(self, title: str, links: list[str] = None, styles: list[str] = None, scripts: list[str] = None):
+    def __init__(self, title: str, links: list[str] | None = None, styles: list[str] | None = None, scripts: list[str] | None = None):
         self.title = title
         self.links = links or []
         self.styles = styles or []
@@ -264,7 +264,7 @@ class Head:
 
 
 class Body:
-    def __init__(self, navbar: NavBar = None, font_family: str = "sans-serif"):
+    def __init__(self, navbar: NavBar | None = None, font_family: str = "sans-serif"):
         self.navbar = navbar
         self.font_family = font_family
 
@@ -1140,7 +1140,7 @@ def swiss_army_knife(records, **kwargs):
             options.nameColumn = list(options.keyz)[0]
 
     formatted_template = swiss_army_knife_template.format(**options)
-    rendered = render_template(formatted_template, records=records, **options)
+    rendered = render_template(formatted_template, records=records, **options) or ""
     try: 
         prepared_rendered = rendered.strip('\n ').encode('utf-8').decode('utf-8')
         if not options.get('full'):
@@ -1157,8 +1157,8 @@ def swiss_army_knife(records, **kwargs):
 
 def test1():
     import asyncio
-    from tinaserver import run_dev_server
-    from tinapp import TinApp
+    from .tinaserver import run_dev_server  # type: ignore[attr-defined]
+    from .tinapp import TinApp
 
     head = Head("Tina Demo App")
     head.add_item('script', '<script>console.clear(); console.info("Tina Demo App loaded.");</script>')
@@ -1245,9 +1245,9 @@ def test1():
         {% endfor %}
         '''
 
-        retval += render_template(template, items=MenuColors.items(), rf=reversefilter)            
+        retval += render_template(template, items=MenuColors.items(), rf=reversefilter) or ""  # type: ignore[name-defined]
         retval += '</div>'
-        rendered = render_template(str(htmlApp), contents=retval)
+        rendered = render_template(str(htmlApp), contents=retval) or ""
         TemplateLight.template_filters = template_filters_bak.copy()
         return rendered
     

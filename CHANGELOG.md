@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.7.1] - 2026-12-26 — Pylance Type-Annotation Cleanup in `oxi/tina/template.py`
+
+### Fixed
+- **Pylance type annotations in `oxi/tina/template.py`**: Updated optional parameter annotations (`X = None` → `X | None = None`) on `DropdownMenu`, `MenuBar`, `NavBar`, `Head`, and `Body`, narrowed `render_template(...)` return values in `swiss_army_knife()` and `test1()`, and annotated fallback imports cleanly.
+
+---
+
 ## [2.7.0] - 2026-12-26 — `TemplateLight` Inheritance (`{#extends}`, `{#block}`, `{#endblock}`, `{#super}`)
 
 ### Added
