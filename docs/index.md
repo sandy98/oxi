@@ -55,5 +55,6 @@ api
 :maxdepth: 2
 :caption: Project History
 
+credits
 changelog
 ```

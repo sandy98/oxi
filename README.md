@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Current version: <strong>2.7.2</strong>
+  Current version: <strong>2.7.3</strong>
 </p>
 
 <p align="center">
@@ -470,6 +470,13 @@ __config__ = {
 * **☑** **Prometheus Metrics Endpoint** (`oxi.metrics`: zero-dependency `Counter`, `Gauge`, `Histogram`, `MetricsMiddleware` & `mount_metrics`)
 * **☑** **Unified Access & Error Logging** (`logs/access.log` & `logs/error.log` across C++, Julia, and Python engines, auto-archived on exit as `access.<YYYY-MM-DD_HH-MM-SS>.log` & `error.<YYYY-MM-DD_HH-MM-SS>.log`)
 * **☑** **Production Middlewares** (`oxi.middleware`: zero-dependency `CORSMiddleware`, `GZipMiddleware`, `SecurityHeadersMiddleware`, `RateLimitMiddleware`)
+
+## 🙏 Credits & Acknowledgements
+
+- **[Eduardo Vieyra](https://github.com/eduardovra)** — TinA (Oxi's predecessor) was born out of the idea of creating a pure-Python, standard-library-only ASGI server, heavily influenced by his remarkable two-part series:
+  - [Writing a Python Web Server From Scratch — Part 1: HTTP](https://eduardovra.github.io/writing-a-python-web-server-from-scratch-part-1-http/)
+  - [Writing a Python Web Server From Scratch — Part 2: WebSocket](https://eduardovra.github.io/writing-a-python-web-server-from-scratch-part-2-websocket/)
+- **[Ned Batchelder](https://nedbatchelder.com/)** — Oxi's built-in, zero-dependency `TemplateLight` engine was inspired by his classic *Templite* architecture in [A Template Engine (*500 Lines or Less*)](https://aosabook.org/en/500L/a-template-engine.html).
 
 ## License
 

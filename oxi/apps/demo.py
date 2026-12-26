@@ -618,6 +618,30 @@ async def about_oxi():
         </div>
 
         <div class="oxi-card">
+            <h2>Credits &amp; Acknowledgements</h2>
+            <p>
+                <strong>TinA</strong> (Oxi's predecessor) was born out of the idea of creating a pure-Python,
+                standard-library-only ASGI server. In turn, this idea was heavily influenced by the wonderful concepts
+                and remarkable implementation exposed by
+                <a href="https://github.com/eduardovra" target="_blank" rel="noopener">Eduardo Vieyra</a> in this series:
+            </p>
+            <ul>
+                <li>
+                    <a href="https://eduardovra.github.io/writing-a-python-web-server-from-scratch-part-1-http/" target="_blank" rel="noopener">Writing a Python Web Server From Scratch &mdash; Part 1: HTTP</a>
+                </li>
+                <li>
+                    <a href="https://eduardovra.github.io/writing-a-python-web-server-from-scratch-part-2-websocket/" target="_blank" rel="noopener">Writing a Python Web Server From Scratch &mdash; Part 2: WebSocket</a>
+                </li>
+            </ul>
+            <p>
+                Oxi's zero-dependency <code>TemplateLight</code> engine was also inspired by
+                <a href="https://nedbatchelder.com/" target="_blank" rel="noopener">Ned Batchelder</a>'s
+                <em>Templite</em> design in
+                <a href="https://aosabook.org/en/500L/a-template-engine.html" target="_blank" rel="noopener">A Template Engine (<em>500 Lines or Less</em>)</a>.
+            </p>
+        </div>
+
+        <div class="oxi-card">
             <h2>Lineage &amp; Tribute</h2>
             <p>
                 Oxi builds on the lessons of its predecessors — <strong>Bicchiere</strong> (2022, single-file WSGI +

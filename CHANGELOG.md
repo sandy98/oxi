@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.7.3] - 2026-12-26 — Credits & Acknowledgements (Docs & Demo App)
+
+### Added
+- **Credits & Acknowledgements (`docs/credits.md`, `docs/index.md`, `README.md`, `oxi/apps/demo.py`)**: Added a dedicated Credits page to the Sphinx documentation (under *Project History*), a Credits section to `README.md`, and a Credits & Acknowledgements card to the Demo App's `/about` page recognizing **Eduardo Vieyra** (*Writing a Python Web Server From Scratch — HTTP & WebSocket*) and **Ned Batchelder** (*A Template Engine / Templite* in *500 Lines or Less*).
+
+---
+
 ## [2.7.2] - 2026-12-26 — Zero Pylance Diagnostics Across `oxi/tina/` & Version Re-Export
 
 ### Fixed
