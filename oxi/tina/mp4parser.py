@@ -3,13 +3,17 @@
 
 # test with: static/Media/Videos/Cele/Cele_patinando_cerca_de_Venecia.mp4
 
-import os, mmap, io
+import os, sys, mmap, io
 from mimetypes import guess_type
+from typing import Any
 import argparse #, copy
 try:
-    from tina import __version__ as tina_version
-except:
-    from __init__ import __version__ as tina_version
+    from . import __version__ as tina_version
+except ImportError:
+    try:
+        from tina import __version__ as tina_version  # type: ignore[import-not-found]
+    except ImportError:
+        from __init__ import __version__ as tina_version  # type: ignore[import-not-found]
        
 class Smmap:
     def __init__(self, fileno, offset:int = 0, limit:int =  0):
@@ -102,23 +106,20 @@ class Smmap:
             pass
 
 
-class Mp4:
-    """Stub for Atom"""
-
 class Atom:
-    def __init__(self, offset: int, size: int, name: str, level: int = 0, ordinal: int = -1, container=None):
+    def __init__(self, offset: int, size: int, name: str, level: int = 0, ordinal: int = -1, container: Any = None):
         self.offset = offset
         self.size = size
         self.name = name
         self.ordinal = ordinal
         self.level = level
         # self.contents = contents
-        self.container = container
+        self.container: Any = container
         self.children: list = []
-        self._mm = None
+        self._mm: Any = None
 
     @property
-    def contents(self):
+    def contents(self) -> Any:
         if self._mm:
             return self._mm
         if not self.container:
@@ -149,7 +150,9 @@ class Atom:
         pass
 
     def load_children(self):
-            container: Mp4 = self.container
+            container: Any = self.container
+            if container is None:
+                return
             ordinal = 0
             offset = self.offset + 8
             fp = mmap.mmap(container.fp.fileno(), container.filesize, flags=mmap.MAP_PRIVATE)
@@ -166,7 +169,7 @@ class Atom:
                     #     yield res
                     child.load_children()
                 elif child.name in ["stco", "co64"]:
-                    self.container.relocation_targets.append(child)
+                    container.relocation_targets.append(child)
                 self.children.append(child)
                 ordinal += 1
                 offset += child.size
@@ -191,11 +194,11 @@ class Mp4:
         self.loop = None
         self.atoms: list[Atom] = []
         self.relocation_targets: list[Atom] = []
-        self.ftyp: Atom = None
-        self.moov: Atom = None
-        self.free: Atom = None
-        self.mdat: Atom = None
-        self._patched_moov: bytearray = None
+        self.ftyp: Any = None
+        self.moov: Any = None
+        self.free: Any = None
+        self.mdat: Any = None
+        self._patched_moov: Any = None
         self.fp = open(self.filename, 'rb')
         self.atoms = self._collectatoms()
 
@@ -266,8 +269,8 @@ Size: {self.filesize:,}
         self._patched_moov = mmap.mmap(-1, self.moov.size)
         self._patched_moov.write(self.moov.contents.read())
         for atom in self.relocation_targets:
-            os.sys.stderr.write(f'{atom.name} located at ' + str(atom.offset) + '\n')
-            os.sys.stderr.flush()
+            sys.stderr.write(f'{atom.name} located at ' + str(atom.offset) + '\n')
+            sys.stderr.flush()
             offset_pos_begin = atom.offset - self.moov.offset
             offset_pos = offset_pos_begin
             entry_count = int.from_bytes(self._patched_moov[offset_pos+12:offset_pos+16], byteorder='big')
@@ -296,7 +299,7 @@ Size: {self.filesize:,}
             setattr(self, atom.name, atom)
         return atom
     
-    def _get_chunks(self, limit: int, stream = None, chunksize:int = None):
+    def _get_chunks(self, limit: int, stream = None, chunksize: int | None = None):
         if stream is None:
             stream = self.fp
         chunk_size = chunksize or mmap.PAGESIZE
@@ -356,7 +359,7 @@ Size: {self.filesize:,}
                 return True
         return False
     
-    def stream(self, begin: int=0, end: int=None):
+    def stream(self, begin: int = 0, end: int | None = None):
         for atm in self.faststart:
             atm.contents.seek(0)
             if atm.name not in ['mdat', 'moov']:
@@ -391,31 +394,30 @@ Size: {self.filesize:,}
             ender['offset'] = atom.size - 1
         if not beginner:
             atom = self.faststart[0]
-            ender['name'] = atom.name
-            ender['ordinal'] = atom.ordinal
-            ender['offset'] = 0
-        fragment = None
+            beginner['name'] = atom.name
+            beginner['ordinal'] = atom.ordinal
+            beginner['offset'] = 0
+        begin_ord = int(beginner.get('ordinal', 0))
+        end_ord = int(ender.get('ordinal', 0))
+        begin_off = int(beginner.get('offset', 0))
+        end_off = int(ender.get('offset', 0))
         for atom in self.faststart:
-            if atom.ordinal < beginner.get('ordinal'):
+            if atom.ordinal < begin_ord:
                 continue
-            if atom.ordinal > ender.get('ordinal'):
+            if atom.ordinal > end_ord:
                 return
-            if atom.ordinal == beginner.get('ordinal'):
-                frag_begin = beginner.get('offset')
-                if atom.ordinal == ender.get('ordinal'):
-                    length = ender.get('offset') - frag_begin
-                    # fragment = atom.contents[beginner.get('offset'):ender.get('offset')]
+            if atom.ordinal == begin_ord:
+                frag_begin = begin_off
+                if atom.ordinal == end_ord:
+                    length = end_off - frag_begin
                 else:
                     length = atom.size - frag_begin
-                    # fragment = atom.contents[beginner.get('offset'):]
-            elif atom.ordinal == ender.get('ordinal'):
+            elif atom.ordinal == end_ord:
                 frag_begin = 0
-                length = ender.get('offset')
-                # fragment = atom.contents[:ender.get('offset')]
+                length = end_off
             else:
                 frag_begin = 0
                 length = atom.size
-                # fragment = atom.contents[:]
             atom.contents.seek(frag_begin)
             gen = self._get_chunks(length, atom.contents)
             for chunk in gen:

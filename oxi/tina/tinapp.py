@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 #-*- coding: utf_8 -*-
 
-# pyright: reportMissingImports=false
-# pyright: reportGeneralTypeIssues=false
-# pyright: reportAttributeAccessIssue=false
-# pyright: reportFunctionMemberAccess=false
-# pyright: reportReturnType=false
-# pyright: reportArgumentType=false
-# pyright: reportOptionalIterable=false
-# pyright: reportOptionalMemberAccess=false
-# pyright: reportPossiblyUnboundVariable=false
-# pyright: reportAssignmentType=false
+## pyright: reportMissingImports=false
+## pyright: reportGeneralTypeIssues=false
+## pyright: reportAttributeAccessIssue=false
+## pyright: reportFunctionMemberAccess=false
+## pyright: reportReturnType=false
+## pyright: reportArgumentType=false
+## pyright: reportOptionalIterable=false
+## pyright: reportOptionalMemberAccess=false
+## pyright: reportPossiblyUnboundVariable=false
+## pyright: reportAssignmentType=false
 
 
-import sqlite3, asyncio, re, inspect, json, os, time, random, contextlib, io, logging, html, hmac
+import sqlite3, asyncio, re, inspect, json, os, sys, time, random, contextlib, io, logging, html, hmac
 import multiprocessing, threading
 import argparse, secrets
 from functools import reduce, wraps
@@ -34,20 +34,21 @@ try:
     from .context import current_session
 except ImportError:
     try:
-        from tina import __version__ as tina_version
-        from tina.utils import SmartDict, FormElement
-        from tina.tinaserver import static_app, demo_app, TinaHandler, run_dev_server, to_bytes, strftime_template, tina_port
-        from tina.websocket import WebSocket, WSDisconnection, CONNECTING, CONNECTED, DISCONNECTED, RESPONSE
-        from tina.context import current_session
+        from tina import __version__ as tina_version  # type: ignore[import-not-found]
+        from tina.utils import SmartDict, FormElement  # type: ignore[import-not-found]
+        from tina.tinaserver import static_app, demo_app, TinaHandler, run_dev_server, to_bytes, strftime_template, tina_port  # type: ignore[import-not-found]
+        from tina.websocket import WebSocket, WSDisconnection, CONNECTING, CONNECTED, DISCONNECTED, RESPONSE  # type: ignore[import-not-found]
+        from tina.context import current_session  # type: ignore[import-not-found]
     except Exception:
         try:
-            from __init__ import __version__ as tina_version
-            from utils import SmartDict, FormElement # type: ignore
-            from tinaserver import static_app, demo_app, TinaHandler, run_dev_server, to_bytes, strftime_template, tina_port
-            from websocket import WebSocket, WSDisconnection, CONNECTING, CONNECTED, DISCONNECTED, RESPONSE
-            from context import current_session
+            from __init__ import __version__ as tina_version  # type: ignore[import-not-found]
+            from utils import SmartDict, FormElement  # type: ignore[import-not-found]
+            from tinaserver import static_app, demo_app, TinaHandler, run_dev_server, to_bytes, strftime_template, tina_port  # type: ignore[import-not-found]
+            from websocket import WebSocket, WSDisconnection, CONNECTING, CONNECTED, DISCONNECTED, RESPONSE  # type: ignore[import-not-found]
+            from context import current_session  # type: ignore[import-not-found]
         except Exception as exc:
             logger.warning("Error importing local tina modules: %s", exc)
+            raise
 
 ######################################################################################
 
@@ -1464,7 +1465,7 @@ class TinApp():
         return await static_app(self.scope, self.receive, self.send, True) # type: ignore
     
     @classmethod
-    def scaffold(cls, filename: str=None, menu_items: list[tuple[str, str]]=[]): # type: ignore
+    def scaffold(cls, filename: str | None = None, menu_items: list[tuple[str, str]] | None = None):
         """Generate a starter TinApp Python source file with navigation and sample routes.
 
         Args:
@@ -1494,6 +1495,7 @@ class TinApp():
         ]
 
         handlers_lines = []
+        menu_items = list(menu_items) if menu_items else []
         if len(menu_items):
             menu_items.reverse()
             for index, menu_item in enumerate(menu_items):
@@ -1542,7 +1544,7 @@ class TinApp():
 
 
 
-        fp = open(filename, 'w') if filename else os.sys.stdout
+        fp = open(filename, 'w') if filename else sys.stdout
         text = '\n'.join(lines)
         fp.write(text)
         if filename:
@@ -1635,7 +1637,7 @@ class TinApp():
         except Exception as exc:
             logger.debug("Exception sending error-response body: %s", exc)
 
-    async def not_found(self, scope: SmartDict, _: Any = None, send: Callable = None): # type: ignore
+    async def not_found(self, scope: dict, _: Any = None, send: Callable | None = None):
         """Send a ``404 Not Found`` HTML error response for the requested path.
 
         Args:
@@ -1646,7 +1648,7 @@ class TinApp():
         path = (self.scope or scope or {}).get("path", "/")
         return await self.error(404, f"{path} not found.")
 
-    async def internal_error(self, scope: SmartDict, _: Any = None, send: Callable = None): # type: ignore
+    async def internal_error(self, scope: dict, _: Any = None, send: Callable | None = None):
         """Send a ``500 Internal Server Error`` HTML error response.
 
         Args:
@@ -2969,7 +2971,7 @@ def main():
         return
     
     try:
-        import uvloop
+        import uvloop  # type: ignore[import-not-found]
         print(f"UVloop imported successfully.")
         # asyncio.set_event_loop_policy(uvloop.EventLoopPolicy())
         uvloop.install()

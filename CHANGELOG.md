@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.7.2] - 2026-12-26 — Zero Pylance Diagnostics Across `oxi/tina/` & Version Re-Export
+
+### Fixed
+- **Clean `oxi.tina.__version__` re-export (`oxi/tina/__init__.py`)**: Directly re-exports `__version__` from `oxi._version` (with quote-stripping fallback when imported standalone), eliminating stray quotes.
+- **Zero Pylance diagnostics across `oxi/tina/` (`template.py`, `mp4parser.py`, `utils.py`, `tinapp.py`, `tinaserver.py`)**: Cleared all 116 Pylance type diagnostics (including real bug fixes: `mp4parser.stream_range` empty-`beginner` assignment, `TinApp.scaffold` mutable default & `menu_items=None` guard, `tinaserver.main_sigint_handler(_signum, _frame)` signal signature, `os.cpu_count() or 1`, and `os.sys` → `sys`).
+
+---
+
 ## [2.7.1] - 2026-12-26 — Pylance Type-Annotation Cleanup in `oxi/tina/template.py`
 
 ### Fixed

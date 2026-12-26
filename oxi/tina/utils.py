@@ -50,7 +50,7 @@ class FormElement:
                  input_class:str="small"):
         self.description = description
         self.elemtype = "C"
-        if elemtype in self.options.keys():
+        if elemtype in FormElement.options:
             self.elemtype = elemtype
         else:
             raise ValueError("Element type must be one of 'C, N, D, L, O'")
@@ -84,7 +84,7 @@ class FormElement:
             if not self.options:
                 return f'<select class="{self.input_class}" style="font-size: 1.3em;" name="{self.description}">\n\t<option selected disabled value="">Debe proveer una opción.</option>\n</select>'
             else:
-                options = re.split(r"\s*,\s*", self.options)
+                options = re.split(r"\s*,\s*", str(self.options))
                 optionstring = "\n".join([f'''\t<option {' selected ' if o == self.value else ' '} value="{o}">{o.title()}</option>''' for o in options])
                 return f'''<select class="{self.input_class}"  id="{instance_name}" name="{instance_name}" style="font-size: 1.2em; padding: 5px; padding-left: 10px; padding-right: 10px;">\n{optionstring}\n</select>'''
 
@@ -111,7 +111,7 @@ class SmartDict(dict):
             assert data.user == data["user"] == "alice"
     """
 
-    def __init__(self, d: dict = None, **kw):
+    def __init__(self, d: dict | None = None, **kw):
         """Initialize a ``SmartDict`` from an optional mapping and keyword arguments.
 
         Args:

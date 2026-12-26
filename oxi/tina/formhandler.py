@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf_8 -*-
 
-# pyright: reportMissingImports=false
+## pyright: reportMissingImports=false
 
 import os, sys, asyncio #, time
 # from time import strftime

@@ -3,6 +3,7 @@
 import asyncio, enum, hashlib, html as _html, inspect, json, logging, os, random, re, threading
 from collections import OrderedDict
 from io import StringIO
+from typing import Any
 from urllib.parse import quote as _url_quote
 import xml.etree.ElementTree as ET
 from xml.dom import minidom
@@ -643,16 +644,17 @@ class TemplateLight:
         """Raise a syntax error using ``msg``, and showing ``thing``."""
         raise TemplateSyntaxError("%s: %r" % (msg, thing))
 
-    def _do_dots(self, value, *dots):
+    def _do_dots(self, value: Any, *dots: Any) -> Any:
         """Evaluate dotted expressions at runtime."""
         for dot in dots:
             try:
                 value = getattr(value, dot)
             except AttributeError:
-                if isinstance(value, (list, tuple)):
-                    if isinstance(dot, str) and dot.isnumeric():
-                        dot = int(dot)
-                value = value[dot]
+                if isinstance(value, (list, tuple)) and isinstance(dot, str) and dot.isnumeric():
+                    value = value[int(dot)]
+                else:
+                    target: Any = value
+                    value = target[dot]
             if callable(value):
                 value = value()
         return value
@@ -734,7 +736,7 @@ def get_template_dir(template_dir: str | None = None) -> str:
     """Return the absolute path to the active templates directory."""
     if template_dir is not None:
         return os.path.abspath(template_dir)
-    templates_root = TinaHandler.config.get('template-dir', 'templates')
+    templates_root = (TinaHandler.config or {}).get('template-dir', 'templates')
     return os.path.abspath(os.path.join(os.getcwd(), templates_root))
 
 
@@ -1216,7 +1218,7 @@ def test1():
         retval += "<p>&nbsp;</p><p>&nbsp;</p>"
         retval += '<div>'
 
-        reversefilter = True if b'reverse' in app.scope.get('query_string') else False
+        reversefilter = True if b'reverse' in (app.scope or {}).get('query_string', b'') else False
 
         template = '''
         {% for k, v in items %}

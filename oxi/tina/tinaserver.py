@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 #-*- coding: utf-8 -*-
 
-# pyright: reportMissingImports=false
-# pyright: reportGeneralTypeIssues=false
-# pyright: reportAttributeAccessIssue=false
-# pyright: reportFunctionMemberAccess=false
-# pyright: reportReturnType=false
-# pyright: reportArgumentType=false
-# pyright: reportOptionalIterable=false
-# pyright: reportOptionalMemberAccess=false
-# pyright: reportPossiblyUnboundVariable=false
-# pyright: reportAssignmentType=false
+## pyright: reportMissingImports=false
+## pyright: reportGeneralTypeIssues=false
+## pyright: reportAttributeAccessIssue=false
+## pyright: reportFunctionMemberAccess=false
+## pyright: reportReturnType=false
+## pyright: reportArgumentType=false
+## pyright: reportOptionalIterable=false
+## pyright: reportOptionalMemberAccess=false
+## pyright: reportPossiblyUnboundVariable=false
+## pyright: reportAssignmentType=false
 
 
 import os, sys, signal, asyncio, io, time, json, socket, re, errno, gzip, inspect, logging #, contextlib
@@ -27,20 +27,26 @@ from functools import reduce
 import multiprocessing, threading
 
 try:
-    from tina.utils import SmartDict
-    from tina import __version__ as tina_version
-except:
-    from utils import SmartDict
-    from __init__ import __version__ as tina_version
-
-try:       
-    from mp4parser import Mp4
-except:
+    from .utils import SmartDict
+    from . import __version__ as tina_version
+except ImportError:
     try:
-        from tina.mp4parser import Mp4
-    except:
-        with open("log/error.log", "r+") as fd:
-            fd.write("Warning: Mp4 class could not be imported.\n")
+        from tina.utils import SmartDict  # type: ignore[import-not-found]
+        from tina import __version__ as tina_version  # type: ignore[import-not-found]
+    except ImportError:
+        from utils import SmartDict  # type: ignore[import-not-found]
+        from __init__ import __version__ as tina_version  # type: ignore[import-not-found]
+
+try:
+    from .mp4parser import Mp4
+except ImportError:
+    try:
+        from tina.mp4parser import Mp4  # type: ignore[import-not-found]
+    except ImportError:
+        try:
+            from mp4parser import Mp4  # type: ignore[import-not-found]
+        except ImportError:
+            Mp4 = None  # type: ignore[assignment,misc]
 
 # os.chdir(os.path.split(__file__)[0])
 
@@ -48,7 +54,7 @@ try:
     if __name__ == '__main__':
         import subprocess
         subprocess.run("clear")
-    import uvloop # pyright: ignore[reportMissingImports]
+    import uvloop ## pyright: ignore[reportMissingImports]
     if __name__ == '__main__':
         # print(f"UVloop imported successfully.")
     # asyncio.set_event_loop_policy(uvloop.EventLoopPolicy())
@@ -82,7 +88,7 @@ async def set_visitors(n: int) -> None:
         except:
             pass
 
-def to_bytes(text, encoding='utf-8'): 
+def to_bytes(text: Any, encoding: str = 'utf-8') -> Any:
     if type(text) == bytes:
         return text
     elif type(text) == int or type(text) == float:
@@ -205,9 +211,13 @@ async def handle_echo_stand_alone(reader: asyncio.StreamReader, writer: asyncio.
 class TinaHandler():
     """Receives requests, parses them and handles them to the application to be responded."""
 
-    config = {}
+    config: dict[str, Any] = {}
 
     headers_sent = False
+    multiprocess: bool = False
+    multithread: bool = True
+    num_processes: int | None = None
+    num_threads: int | None = None
 
     def __init__(self, app: Callable|None = None, cfg_file: str|None = None, *, 
                  multiprocess=False, multithread=True, num_processes= None, num_threads= None):
@@ -547,13 +557,13 @@ class TinaHandler():
         return await static_app(scope, receive, send)
   
     @classmethod
-    def load_config(cls, file_name: str = None)-> None: # type: ignore
+    def load_config(cls, file_name: str | None = None) -> None:
         filename = file_name if file_name else "server_config.json"
         if os.path.exists(filename):
             with open(filename, 'r') as json_fd:
-                cls.config = json.load(json_fd).get('serverinfo')
+                cls.config = json.load(json_fd).get('serverinfo') or {}
         else:
-            cls.config = default_config.get('serverinfo')
+            cls.config = default_config.get('serverinfo') or {}
         
     @classmethod
     def save_config(cls, file_name: str|None = None)-> None:
@@ -678,7 +688,10 @@ class TinaHandler():
             scope = {b'headers': [(b'content-type', scope.encode('utf-8'))]}
 
         try:
-            content_type, boundary = await TinaHandler.get_content_type(scope)
+            ct_res = await TinaHandler.get_content_type(scope)
+            if not ct_res:
+                return []
+            content_type, boundary = ct_res
             # print(f"Content-Type: {content_type} - Boundary: {boundary}")
             if content_type not in enctypes:
                 form_logger.debug("%s is not a valid form encoding", content_type)
@@ -688,12 +701,12 @@ class TinaHandler():
             elif content_type == b'application/json':
                 charset = b'utf-8'
                 if b'charset' in content_type:
-                    index = content_type.index('charset') # pyright: ignore[reportArgumentType] 
+                    index = content_type.index('charset') ## pyright: ignore[reportArgumentType] 
                     _, charset = content_type[index:].split(b"=") 
                 response = [query_dict, json.loads(body.decode(charset.decode()))]
             else:
                 response = [query_dict]
-                start_boundary = b"--" + boundary  # pyright: ignore[reportOperatorIssue]
+                start_boundary = b"--" + boundary  ## pyright: ignore[reportOperatorIssue]
                 # end_boundary = b"--" + boundary + b"--"
             
                 body = body[:-4]
@@ -718,7 +731,7 @@ class TinaHandler():
             # print(f"Returning response form: {repr(response)}")    
             return response
         except Exception as exc:
-            _, _, tb = os.sys.exc_info()
+            _, _, tb = sys.exc_info()
             form_logger.warning(
                 "Exception '%s' occurred while processing form at line %s.",
                 exc,
@@ -778,7 +791,7 @@ class TinaHandler():
                     "wsgi.url_scheme": scope.get("scheme", "http"),
                     "wsgi.input": io.BytesIO(),
                     # "wsgi.errors": io.BytesIO(),
-                    "wsgi.errors": os.sys.stderr,
+                    "wsgi.errors": sys.stderr,
                     "wsgi.multithread": False,
                     "wsgi.multiprocess": False,
                     "wsgi.run_once": False,
@@ -841,7 +854,7 @@ class TinaHandler():
                 if TinaHandler.headers_sent:
                     raise Exception("Headers already sent")
                 status_code = int(status.split(" ")[0]) if type(status) in [str, bytes] else status
-                wsgi_callable.status_code = status_code
+                setattr(wsgi_callable, "status_code", status_code)
                 writer.write(f"HTTP/1.1 {status_code} {HTTPStatus(status_code).phrase}\r\n".encode('utf-8'))
                 time.sleep(0.05)
                 for k, v in headers:
@@ -873,7 +886,7 @@ class TinaHandler():
             remote_ip = scope.get('client', ['unknown','unknown'])[0]
             remote_host = scope.get('remote_host', 'Unknow host')
             pth = scope.get('path', "/")
-            status = wsgi_callable.status_code
+            status = getattr(wsgi_callable, "status_code", 200)
             # print(f"\nWSGI: (PID {os.getpid()}) {method} {pth} request from {remote_ip}({remote_host}) {time.strftime('%Y-%m-%d %H:%M:%S')} - {status}")
             d = {
                 'type': 'http.response.body',
@@ -973,7 +986,7 @@ class TinaHandler():
                     "wsgi.url_scheme": retval.get("scheme", "http"),
                     "wsgi.input": io.BytesIO(),
                     # "wsgi.errors": io.BytesIO(),
-                    "wsgi.errors": os.sys.stderr,
+                    "wsgi.errors": sys.stderr,
                     "wsgi.multithread": cls.multithread,
                     "wsgi.multiprocess": cls.multiprocess,
                     "wsgi.run_once": False,
@@ -1012,7 +1025,7 @@ class TinaHandler():
         return retval
 
     @staticmethod
-    async def get_scope_headers(reader: asyncio.StreamReader)-> dict:
+    async def get_scope_headers(reader: asyncio.StreamReader) -> tuple[list, SmartDict]:
         headers = []
         dict_headers = SmartDict({})
 
@@ -1029,12 +1042,12 @@ class TinaHandler():
         return headers, dict_headers        
     
     @staticmethod
-    async def get_response_headers(scope: dict, event: dict)-> dict:
+    async def get_response_headers(scope: dict, event: dict) -> list[bytes]:
         http_version = scope.get("http_version")
-        status = HTTPStatus(int(event.get("status")) or 404)
+        status = HTTPStatus(int(event.get("status") or 404))
         status_line = f"HTTP/{http_version} {status.value} {status.phrase}\r\n"
 
-        headers = [to_bytes(status_line)]
+        headers: list[bytes] = [to_bytes(status_line)]
         for header_line in event.get("headers", []):
             # print(f"Header line: {header_line}")
             headers.append(b": ".join(map(to_bytes, header_line)))
@@ -1139,7 +1152,7 @@ class TinaHandler():
     @staticmethod
     # def get_request_header(scope: dict, key) -> str | bytes | None:
     def get_request_header(scope: dict, key):
-        for [k, v] in scope.get('headers'):
+        for [k, v] in (scope.get('headers') or []):
             if to_bytes(k.lower()) == to_bytes(key.lower()):
                 return v
         return None
@@ -1156,8 +1169,8 @@ class TinaHandler():
             m = re.search(regex, payload_copy[start:])
             if m:
                 start += m.span()[1]
-                url = m.groupdict().get('url')
-                if url.startswith('http') or url.startswith('data'):
+                url = m.groupdict().get('url') or ''
+                if not url or url.startswith('http') or url.startswith('data'):
                     continue
                 replacement = f"/{key}" if url.startswith("/") else f"/{key}/"
                 orig = m.group()
@@ -1165,7 +1178,7 @@ class TinaHandler():
         # print('REWRITES: #\n', rewrites, '\n#\n')
         for orig, rewrite in rewrites:
             payload = payload.replace(orig, rewrite)
-        return to_bytes(payload)
+        return bytes(to_bytes(payload))
 
     @property
     def version(self):
@@ -1181,7 +1194,7 @@ class TinaHandler():
     def app(self, newApp: Callable)-> None:
         self._app = newApp
         if hasattr(self._app, 'handler'):
-            self._app.handler = self
+            setattr(self._app, 'handler', self)
 
     @app.deleter
     def app(self)-> None:
@@ -1196,7 +1209,7 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
     remote_host = scope.get('remote-host')
     # remote_ip = scope.get('x-real-ip')
     remote_ip = scope.get('client', ['unknown','unknown'])[0]
-    method = scope.get('method').upper()
+    method = str(scope.get('method') or 'GET').upper()
     pth = scope.get('path', '/')
     if pth.endswith("/") and len(pth) > 1:
         pth = pth[:-1]
@@ -1245,14 +1258,17 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
         newpth = "/".join(l)
         # print(newpth)
         fullpath = "/".join((where, newpth))
-        if len(scope.get('query_string')):
-            fullpath += "?" + scope.get("query_string").decode('latin-1')
+        qs_bytes = scope.get('query_string') or b''
+        if len(qs_bytes):
+            fullpath += "?" + qs_bytes.decode('latin-1')
         parsed = urlparse(fullpath)
         query_string = f"?{parsed.query}" if len(parsed.query) else ''
         request_path = parsed.path + query_string 
-        request_line = f"{scope.get('method').upper()} {request_path} {scope.get('scheme').upper()}/{scope.get('http_version')}\r\n"
+        req_method = str(scope.get('method') or 'GET')
+        req_scheme = str(scope.get('scheme') or 'http')
+        request_line = f"{req_method.upper()} {request_path} {req_scheme.upper()}/{scope.get('http_version')}\r\n"
         headers = ""
-        for k, v in scope.get('headers'):
+        for k, v in (scope.get('headers') or []):
             header = f"{k.decode()}: {v.decode()}\r\n"
             # print(header)
             headers += header
@@ -1260,12 +1276,13 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
         request = request_line + headers + "\r\n"
 
         request_body = b''
-        if scope.get("method").lower() not in [b'get', b'head', b'options']:
-            if len(scope.get('request_body')):
-                request_body  = scope.get('request_body', b'') + b'\r\n'
+        if req_method.lower() not in ('get', 'head', 'options'):
+            cached_body = scope.get('request_body') or b''
+            if len(cached_body):
+                request_body = cached_body + b'\r\n'
             else:
                 msg = await receive()
-                request_body = msg.get('body') + b"\r\n"
+                request_body = (msg.get('body') or b'') + b"\r\n"
 
         addrparts = parsed.netloc.split(":")
         addr, port = addrparts[0], "80" 
@@ -1399,6 +1416,8 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
                 b, e = 0, 0
             return b, e
         
+        if Mp4 is None:
+            return await send_error(500, "MP4 parser unavailable")
         mp4 = Mp4(filepath)
         status_code = 200
         received, begin, end = 0, 0, mp4.filesize
@@ -1498,7 +1517,7 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
             })
 
             if len(chunks):
-                chunk_size = TinaHandler.config.get("chunk-size")
+                chunk_size = int(TinaHandler.config.get("chunk-size") or 65536)
                 for index, chunk in enumerate(chunks):
                     # print(f"Sending chunk number {index + 1} ({chunk[0]}-{chunk[1]}) of {len(chunks)}")
                     # print(".", end="")
@@ -1762,23 +1781,19 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
 
 
 
-    if TinaHandler.config.get('redirects') and pth[1:] in TinaHandler.config.get('redirects').keys():
-        d = TinaHandler.config.get('redirects')
-        where = d.get(pth[1:])
-        # print(f"(PID {os.getpid()}) \nRedirect {method} {pth} request from {remote_ip}({remote_host}) {time.strftime('%Y-%m-%d %H:%M:%S')} - 302")
+    redirects_cfg = TinaHandler.config.get('redirects') or {}
+    if redirects_cfg and pth[1:] in redirects_cfg:
+        where = redirects_cfg.get(pth[1:])
         return await send_redirection(where)
 
-#    if pth[1:] in TinaHandler.config.get('proxy_pass').keys():
-    for key in TinaHandler.config.get('proxy_pass').keys():
+    proxy_pass_cfg = TinaHandler.config.get('proxy_pass') or {}
+    for key in proxy_pass_cfg.keys():
         if pth[1:].startswith(key):
-            d = TinaHandler.config.get('proxy_pass')
-            # where = d.get(pth[1:])
-            where = d.get(key)
+            where = proxy_pass_cfg.get(key)
             retcode = await send_proxy_pass(key, where)
-            # print(f"\n(PID {os.getpid()}) Proxy pass {method} {pth} request from {remote_ip}({remote_host}) {time.strftime('%Y-%m-%d %H:%M:%S')} - {retcode}")
             return 
     
-    if pth in easter_eggs.keys() and scope.get('method').lower().strip() == 'get':
+    if pth in easter_eggs.keys() and str(scope.get('method') or 'GET').lower().strip() == 'get':
         body = TinaHandler.get_default_style() + '<div>'
         body += easter_eggs[pth].replace("\n", "<br/>") + "</div><p>&nbsp;</p>\r\n"
         body_len = len(body)
@@ -1801,19 +1816,15 @@ async def static_app(scope: dict, receive: Callable, send: Callable, absolute_pa
     if pth == '/tinademo':
         try:
             return await demo_app(scope, receive, send)
-        except Exception as exc:
-            _, _, trace_back = os.sys.exc_info()
-            lineno = trace_back.tb_lineno
-            # print(f"Exception occurred while trying to load demo app at line {lineno}: '{exc}'\nTraceback: {repr(trace_back)}")
+        except Exception:
+            pass
 
     if pth == '/uploader':
         try:
-            from formhandler import formhandler
+            from .formhandler import formhandler
             return await formhandler(scope, receive, send)
-        except Exception as exc:
-            _, _, trace_back = os.sys.exc_info()
-            lineno = trace_back.tb_lineno
-            # print(f"Exception occurred while trying to load formhandler at line {lineno}: '{exc}'\nTraceback: {repr(trace_back)}")
+        except Exception:
+            pass
 
 
     fullpath = f"{os.path.abspath(static_dir)}{pth}"
@@ -1877,7 +1888,7 @@ async def demo_app(scope, receive: Callable, send: Callable)-> None:
     for to_exclude in ['_reader', '_writer', '_sock', '_server.dict_headers']:
         if scope.get(to_exclude):
             del scope[to_exclude]
-    method = scope.get('method').lower() if scope.get('method') else 'get'
+    method = str(scope.get('method') or 'get').lower()
     request = await receive()
     req_body = request.get('body') if method not in ['get', 'head', 'options'] else b''
     info = f"""(PID {os.getpid()} - {proc_name}/{thread_name} of {thread_count - 1}) {method.upper()} {scope.get('path')} requested by {scope.get('x-real-ip')}
@@ -1903,7 +1914,7 @@ async def demo_app(scope, receive: Callable, send: Callable)-> None:
         if k not in ['headers', '_wsgi_environ']:
             body += f"<p><span class='tspan'>{k}</span> = {scope.get(k)}</p>\n"
     body +="<hr/><h3>Request Headers</h3>\n"
-    headers = scope.get('headers')
+    headers = scope.get('headers') or []
     for [k, v] in headers:
         body += f"<p><span class='tspan'>{k.decode('utf-8')}</span> = {v.decode('utf-8')}</p>\n"
     body +="<hr/><h3>WSGI Environment</h3>\n"
@@ -1934,9 +1945,9 @@ async def demo_app(scope, receive: Callable, send: Callable)-> None:
 
 ######################################################################################
 
-def main_sigint_handler():
+def main_sigint_handler(_signum: int = 0, _frame: Any = None):
     # print(f"\nServer process {os.getpid()} exiting...\nBye, bye!\n")
-    os.sys.exit(0)
+    sys.exit(0)
 
 ######################################################################################
 
@@ -1949,7 +1960,7 @@ def loop_sigint_handler(loop, signl):
             pass
         finally:
             # print(f"\nServer process {os.getpid()} exiting...\nBye, bye!\n")
-            os.sys.exit(0)
+            sys.exit(0)
 
 ######################################################################################
 
@@ -1963,7 +1974,7 @@ def loop_sigusr_handler(loop, signl):
         finally:
             # print(f"\nReceived USR1 signal.\nRestarting...\n")
             time.sleep(0.5)
-            os.execv(os.sys.executable, ['python3'] + os.sys.argv)
+            os.execv(sys.executable, ['python3'] + sys.argv)
 
 ######################################################################################
 
@@ -2010,7 +2021,7 @@ async def runner(server):
 
 ######################################################################################
 
-async def run_dev_server(app: Callable = None, host: str = '', port: int = tina_port):
+async def run_dev_server(app: Callable | None = None, host: str = '', port: int = tina_port):
     loop = asyncio.get_running_loop()
     try:
         loop.add_signal_handler(signal.SIGINT, loop_sigint_handler, loop, signal.SIGINT)
@@ -2034,9 +2045,9 @@ TinA {server.__class__.__name__} v. {tina_version} (PID {os.getpid()}) serving H
 
 ######################################################################################
 
-async def run_server(app: Callable = None, host: str = '', port: int = tina_port, *, 
-                     limit= 65536, multiprocess:bool = False, num_processes:int = None,
-                     multithread:bool = True, num_threads:int = None):
+async def run_server(app: Callable | None = None, host: str = '', port: int = tina_port, *,
+                     limit=65536, multiprocess: bool = False, num_processes: int | None = None,
+                     multithread: bool = True, num_threads: int | None = None):
 
     loop = asyncio.get_running_loop()
 
@@ -2052,7 +2063,7 @@ async def run_server(app: Callable = None, host: str = '', port: int = tina_port
         # print(f"Exception ocurred while trying to set loop signal handler: {exc}")
         pass
 
-    num_processes = os.cpu_count() if not num_processes else num_processes
+    num_processes = (os.cpu_count() or 1) if not num_processes else num_processes
     num_threads = num_processes * 4 if not num_threads else num_threads
     if not multiprocess:
         num_processes = 1
@@ -2100,14 +2111,14 @@ default_port = tina_port
 ######################################################################################
 
 def start_running():
-    host = (len(os.sys.argv) > 1 and os.sys.argv[1]) or default_host
-    port = (len(os.sys.argv) > 2 and os.sys.argv[2]) or default_port
+    host = (len(sys.argv) > 1 and sys.argv[1]) or default_host
+    port = (len(sys.argv) > 2 and sys.argv[2]) or default_port
     port = int(port)
     App = None
-    if len(os.sys.argv) > 3:
-         if os.sys.argv[3].lower() == 'echo':
+    if len(sys.argv) > 3:
+         if sys.argv[3].lower() == 'echo':
             App = handle_echo
-         elif os.sys.argv[3].lower() == 'tinademo':
+         elif sys.argv[3].lower() == 'tinademo':
             App = TinaHandler.demo_app
          else:
             App = None
@@ -2124,7 +2135,7 @@ def main():
     except KeyboardInterrupt:
         # print()
         # print("Tina server shutting down.\nBye for now...")
-        os.sys.exit(0)
+        sys.exit(0)
     except Exception as exc:
         # print(f"ERROR: {exc} Trying to restore...")
         main()
