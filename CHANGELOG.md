@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.5.0] - 2026-12-25 — Julia AOT Sysimage Builder (`oxibuild --julia` / `--jl`)
+
+### Added
+- **Julia AOT sysimage compilation (`oxi/build_binary.py`, `oxi/julia_precompile.jl`)**: Extended `oxibuild` with `--julia` / `--jl`, `--cpp`, `--all`, and `--clean` flags. `oxibuild --julia` installs `JSON`, `PythonCall`, and `PackageCompiler` (if missing), compiles a custom sysimage (`oxi/oxi_sysimage.{so|dylib|dll}`) using the `oxi/julia_precompile.jl` workload (atomically replacing via `.tmp`), and writes an `oxi/oxi_sysimage.meta.json` sidecar recording Julia version, Python executable/version, Oxi version, and timestamp — dropping Julia cold-start latency from ~6–10s to <1s while keeping `oxi/server.jl` dynamically editable.
+- **Automatic sysimage detection & safe version fallback (`oxi/run_julia.py`)**: `oxiserver --julia` and `rundemo --julia` automatically detect `oxi_sysimage.*` and launch Julia with `--sysimage`. If `oxi_sysimage.meta.json` indicates a Julia or Python minor version mismatch (or `OXI_JULIA_NO_SYSIMAGE=1` is set), Oxi safely falls back to standard JIT with a clear rebuild prompt.
+- **Tests, packaging & docs (`tests/test_julia_bridge.py`, `MANIFEST.in`, `.gitignore`, `README.md`, `docs/quickstart.md`, `docs/studio.md`)**: Added unit tests for sysimage command building, metadata version validation/fallback, cleanup, and AOT build orchestration; ensured `oxi/julia_precompile.jl` is packaged while `oxi_sysimage.*` is gitignored and excluded from PyPI distributions.
+
+---
+
 ## [2.4.3] - 2026-12-25 — Packaging Polish & Slimmer PyPI Wheel
 
 ### Changed

@@ -58,22 +58,36 @@ Run your new project using Oxi server:
 oxiserver app:app
 ```
 
-## 4. Compile the C++ Engine (Optional)
+## 4. Compile the C++ Engine & Julia AOT Sysimage (Optional)
 
-OxiServer ships with a fully functional Python server out of the box. However, if you want maximum performance (up to 1.45 GB/sec for static files, and embedded Python for dynamic routes), you can compile the bundled C++ engine.
+OxiServer ships with a fully functional Python server out of the box. However, if you want maximum performance (up to 1.45 GB/sec for static files, and embedded Python for dynamic routes), you can compile the bundled C++23 engine:
+
 ```bash
-oxibuild
+oxibuild                # or: oxibuild --cpp
 ```
 
-The `oxibuild` command will automatically detect your C++ compiler. If you have a C++23 compatible compiler (like GCC 14+ or Clang 16+), it will compile the server binary in seconds.
-
-(Note: On Ubuntu 22.04, you may need to install GCC 14. The oxibuild script will provide exact instructions if your compiler is too old).
-
-Once compiled, `oxiserver` will automatically detect and use the C++ engine:
+The `oxibuild` command automatically detects your C++ compiler (GCC 13+/14+ or Clang 16+) and compiles the native server binary in seconds. Once compiled, `oxiserver` automatically detects and uses the C++ engine:
 
 ```bash
 oxiserver app:app
 ```
+
+### Ahead-of-Time Julia Sysimage (`oxibuild --julia` / `--jl`)
+
+When using the Julia engine (`--julia` / `--jl`), first-boot JIT compilation normally takes ~6–10 seconds. You can eliminate that warmup by building a custom Julia AOT sysimage (`oxi_sysimage.so` / `.dylib` / `.dll`) with `PackageCompiler.jl`:
+
+```bash
+# Build the Julia AOT sysimage (precompiles JSON, PythonCall, Sockets, HTTP hot paths)
+oxibuild --julia        # or: oxibuild --jl
+
+# Or build both C++ and Julia engines together
+oxibuild --all
+
+# Reclaim disk space anytime by removing the sysimage
+oxibuild --julia clean  # or: oxibuild --jl --clean
+```
+
+Once built, `oxiserver --julia` and `rundemo --julia` automatically detect the sysimage and launch with `--sysimage` for **< 1 second startup** while keeping `oxi/server.jl` dynamically editable. A companion `oxi_sysimage.meta.json` records the Julia and Python versions used at build time; if either minor version changes later, Oxi safely falls back to standard JIT and prompts you to re-run `oxibuild --julia` (you can also set `OXI_JULIA_NO_SYSIMAGE=1` to bypass it manually).
 
 ## 5. Running the different server engines.
 

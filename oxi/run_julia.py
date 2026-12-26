@@ -2,18 +2,96 @@
 """Launcher for the OxiServer Julia ASGI/WSGI engine (``oxi/server.jl``)."""
 
 import asyncio
+import json
 import os
 import shutil
 import signal
 import sys
 
+from .build_binary import get_julia_version, sysimage_paths
 
-def build_julia_command(argv: list[str] | None = None, *, julia_bin: str = "julia") -> list[str]:
-    """Build the ``julia oxi/server.jl ...`` command forwarding all CLI flags."""
+
+def _major_minor(version_str: str | None) -> tuple[str, str] | None:
+    if not version_str:
+        return None
+    parts = version_str.strip().split(".")
+    if len(parts) < 2:
+        return None
+    return (parts[0], parts[1])
+
+
+def resolve_julia_sysimage(
+    package_dir: str | None = None,
+    *,
+    julia_bin: str = "julia",
+    julia_version: str | None = None,
+    python_version: str | None = None,
+) -> tuple[str | None, str | None]:
+    """Locate a compatible AOT Julia sysimage next to ``oxi/server.jl``.
+
+    Returns ``(sysimage_path, warning_message)``. When no sysimage is present or
+    ``OXI_JULIA_NO_SYSIMAGE=1`` is set, returns ``(None, None)``. When a
+    sysimage exists but its ``oxi_sysimage.meta.json`` records an incompatible
+    Julia or Python minor version, returns ``(None, warning_message)`` so the
+    caller can gracefully fall back to standard JIT startup.
+    """
+    if os.environ.get("OXI_JULIA_NO_SYSIMAGE", "").strip().lower() in ("1", "true", "yes"):
+        return None, None
+
+    so_path, meta_path = sysimage_paths(package_dir)
+    if not os.path.isfile(so_path):
+        return None, None
+
+    if os.path.isfile(meta_path):
+        try:
+            with open(meta_path, encoding="utf-8") as fd:
+                meta = json.load(fd)
+        except (OSError, ValueError):
+            meta = {}
+
+        built_jl = _major_minor(meta.get("julia_version"))
+        live_jl_str = julia_version if julia_version is not None else get_julia_version(julia_bin)
+        live_jl = _major_minor(live_jl_str)
+        if built_jl and live_jl and built_jl != live_jl:
+            return (
+                None,
+                f"Julia sysimage was built for Julia {meta.get('julia_version')}, "
+                f"but active Julia is {live_jl_str}. Falling back to JIT; run 'oxibuild --julia' to rebuild.",
+            )
+
+        built_py = _major_minor(meta.get("python_version"))
+        live_py_str = (
+            python_version
+            if python_version is not None
+            else f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
+        )
+        live_py = _major_minor(live_py_str)
+        if built_py and live_py and built_py != live_py:
+            return (
+                None,
+                f"Julia sysimage was built for Python {meta.get('python_version')}, "
+                f"but active Python is {live_py_str}. Falling back to JIT; run 'oxibuild --julia' to rebuild.",
+            )
+
+    return so_path, None
+
+
+def build_julia_command(
+    argv: list[str] | None = None,
+    *,
+    julia_bin: str = "julia",
+    sysimage_path: str | None = None,
+) -> list[str]:
+    """Build the ``julia [--sysimage ...] oxi/server.jl ...`` command forwarding all CLI flags."""
     serverfile = os.path.join(os.path.dirname(os.path.abspath(__file__)), "server.jl")
     raw_args = list(sys.argv[1:] if argv is None else argv)
     clean_args = [a for a in raw_args if a not in ("--julia", "--jl")]
-    return [julia_bin, serverfile, *clean_args]
+    cmd = [julia_bin]
+    if sysimage_path:
+        cmd.extend(["--sysimage", sysimage_path])
+    cmd.append(serverfile)
+    cmd.extend(clean_args)
+    return cmd
 
 
 async def main(argv: list[str] | None = None) -> int:
@@ -26,15 +104,27 @@ async def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
-    cmd = build_julia_command(argv, julia_bin=julia_bin)
+    sysimage_path, sysimage_warning = resolve_julia_sysimage(julia_bin=julia_bin)
+    if sysimage_warning:
+        print(f"\033[33m[OxiServer Julia]\033[0m ⚠️  {sysimage_warning}", file=sys.stderr)
+
+    cmd = build_julia_command(argv, julia_bin=julia_bin, sysimage_path=sysimage_path)
     env = os.environ.copy()
     env.setdefault("OXI_PYTHON", sys.executable)
+    if sysimage_path:
+        env.setdefault("JULIA_CONDAPKG_BACKEND", "Null")
+        env.setdefault("JULIA_PYTHONCALL_EXE", env["OXI_PYTHON"])
 
-    if not any(flag in cmd[2:] for flag in ("--help", "-v", "--version")):
-        print(
-            f"🚀 Launching Julia server: {' '.join(cmd)} (JIT warmup may take a few seconds...)",
-            flush=True,
-        )
+    is_info_cli = any(flag in cmd for flag in ("--help", "-v", "--version"))
+    if not is_info_cli:
+        if sysimage_path:
+            print(f"🚀 Launching Julia server (AOT sysimage): {' '.join(cmd)}", flush=True)
+        else:
+            print(
+                f"🚀 Launching Julia server: {' '.join(cmd)} "
+                "(JIT warmup may take a few seconds; run 'oxibuild --julia' for <1s startup)",
+                flush=True,
+            )
 
     process = await asyncio.create_subprocess_exec(*cmd, env=env)
     loop = asyncio.get_running_loop()
@@ -42,7 +132,7 @@ async def main(argv: list[str] | None = None) -> int:
     def _forward_signal(sig: int) -> None:
         if process.returncode is None:
             try:
-                # Julia's Base.exit_on_sigint(true) handles SIGINT cleanly (running
+                # Julia's Base.exit_on_sigint(false) handles SIGINT cleanly (running
                 # run_server's finally block to shut down the Python ASGI worker);
                 # translate SIGTERM to SIGINT so graceful lifespan.shutdown runs.
                 target_sig = signal.SIGINT if sig == signal.SIGTERM else sig

@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Current version: <strong>2.4.3</strong>
+  Current version: <strong>2.5.0</strong>
 </p>
 
 <p align="center">
@@ -90,15 +90,23 @@ pip install oxi
 pip install "oxi[uvloop]"
 ```
 
-🚀 Enabling the C++ Engine (Optional)
-To achieve maximum throughput (over 1.4 GB/sec for static assets), you need to compile the bundled C++ engine. If you have a C++23-compatible compiler installed, this takes just a few seconds:
+🚀 Enabling the C++ Engine & Julia AOT Sysimage (Optional)
+To achieve maximum throughput (over 1.4 GB/sec for static assets), you can compile the bundled C++23 engine in seconds — and if you use the Julia engine, you can precompile an AOT Julia sysimage (`oxi_sysimage.so`) via `PackageCompiler.jl` to cut Julia startup from ~6–10s down to **< 1 second**:
 ```bash
-# Compile the C++ binary
-oxibuild
+# Compile the C++23/OpenSSL binary (default)
+oxibuild                # or: oxibuild --cpp
 
-# If you need to remove the binary (e.g., to uninstall cleanly)
+# Compile the Julia AOT sysimage (auto-detected by oxiserver --julia / rundemo --julia)
+oxibuild --julia        # or: oxibuild --jl
+
+# Build both native engines at once
+oxibuild --all
+
+# Clean compiled artifacts (restores C++ stub / removes Julia sysimage)
 oxibuild clean
+oxibuild --julia clean  # or: oxibuild --jl --clean
 ```
+> **Sysimage safety**: `oxibuild --julia` writes an `oxi_sysimage.meta.json` sidecar recording the Julia and Python versions used at build time. If you later upgrade Julia or switch Python minor versions, `oxiserver --julia` automatically falls back to standard JIT with a helpful rebuild prompt (set `OXI_JULIA_NO_SYSIMAGE=1` to bypass manually).
 🚀 Upon install, you can get an immediate feel of what Oxi can do, both the server and the app part, by running:
 ```bash
 # Default port (8086)

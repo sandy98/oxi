@@ -41,5 +41,6 @@ oxi/__pycache__/
 setup.sh
 config.json
 oxi/server
+oxi/oxi_sysimage.*
 server
 

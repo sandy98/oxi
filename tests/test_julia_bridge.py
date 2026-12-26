@@ -12,7 +12,12 @@ import tempfile
 import time
 import unittest
 
-from oxi.run_julia import build_julia_command
+from oxi.build_binary import (
+    build_julia_sysimage,
+    clean_julia_sysimage,
+    sysimage_paths,
+)
+from oxi.run_julia import build_julia_command, resolve_julia_sysimage
 
 
 class TestJuliaEngineParity(unittest.TestCase):
@@ -24,6 +29,105 @@ class TestJuliaEngineParity(unittest.TestCase):
         self.assertEqual(cmd[0], "/usr/bin/julia")
         self.assertTrue(cmd[1].endswith(os.path.join("oxi", "server.jl")))
         self.assertEqual(cmd[2:], ["-h", "127.0.0.1", "-p", "9090", "--ws", "oxi", "myapp:app"])
+
+    def test_build_julia_command_with_sysimage(self):
+        cmd = build_julia_command(
+            ["--jl", "-p", "8080", "myapp:app"],
+            julia_bin="/usr/bin/julia",
+            sysimage_path="/opt/oxi/oxi_sysimage.so",
+        )
+        self.assertEqual(cmd[:3], ["/usr/bin/julia", "--sysimage", "/opt/oxi/oxi_sysimage.so"])
+        self.assertTrue(cmd[3].endswith(os.path.join("oxi", "server.jl")))
+        self.assertEqual(cmd[4:], ["-p", "8080", "myapp:app"])
+
+    def test_resolve_julia_sysimage_validation_and_fallback(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            so_path, meta_path = sysimage_paths(tmpdir)
+
+            # 1. Absent sysimage -> (None, None)
+            self.assertEqual(resolve_julia_sysimage(tmpdir, julia_version="1.11.3", python_version="3.12.0"), (None, None))
+
+            # 2. Present with matching metadata -> returns sysimage path
+            with open(so_path, "wb") as fd:
+                fd.write(b"\x7fELF" + b"\x00" * 64)
+            with open(meta_path, "w", encoding="utf-8") as fd:
+                json.dump({"julia_version": "1.11.2", "python_version": "3.12.4"}, fd)
+
+            resolved, warn = resolve_julia_sysimage(tmpdir, julia_version="1.11.5", python_version="3.12.9")
+            self.assertEqual(resolved, so_path)
+            self.assertIsNone(warn)
+
+            # 3. Julia minor version mismatch -> graceful fallback + warning
+            resolved, warn = resolve_julia_sysimage(tmpdir, julia_version="1.12.0", python_version="3.12.9")
+            self.assertIsNone(resolved)
+            self.assertIn("Julia 1.11.2", warn or "")
+            self.assertIn("oxibuild --julia", warn or "")
+
+            # 4. Python minor version mismatch -> graceful fallback + warning
+            resolved, warn = resolve_julia_sysimage(tmpdir, julia_version="1.11.5", python_version="3.14.0")
+            self.assertIsNone(resolved)
+            self.assertIn("Python 3.12.4", warn or "")
+
+            # 5. OXI_JULIA_NO_SYSIMAGE=1 disables sysimage cleanly
+            prev = os.environ.get("OXI_JULIA_NO_SYSIMAGE")
+            try:
+                os.environ["OXI_JULIA_NO_SYSIMAGE"] = "1"
+                self.assertEqual(
+                    resolve_julia_sysimage(tmpdir, julia_version="1.11.5", python_version="3.12.9"),
+                    (None, None),
+                )
+            finally:
+                if prev is None:
+                    os.environ.pop("OXI_JULIA_NO_SYSIMAGE", None)
+                else:
+                    os.environ["OXI_JULIA_NO_SYSIMAGE"] = prev
+
+            # 6. clean_julia_sysimage removes both .so and .meta.json
+            self.assertEqual(clean_julia_sysimage(tmpdir), 0)
+            self.assertFalse(os.path.exists(so_path))
+            self.assertFalse(os.path.exists(meta_path))
+
+    def test_build_julia_sysimage_writes_so_and_metadata(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # Copy the real precompile workload script into tmpdir
+            repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            src_precompile = os.path.join(repo_root, "oxi", "julia_precompile.jl")
+            self.assertTrue(os.path.isfile(src_precompile))
+            with open(src_precompile, encoding="utf-8") as src, open(
+                os.path.join(tmpdir, "julia_precompile.jl"), "w", encoding="utf-8"
+            ) as dst:
+                dst.write(src.read())
+
+            # Create a fake executable 'julia' that simulates --version and PackageCompiler.create_sysimage
+            fake_julia = os.path.join(tmpdir, "fake_julia.py")
+            with open(fake_julia, "w", encoding="utf-8") as fd:
+                fd.write(
+                    f"#!{sys.executable}\n"
+                    "import os, re, sys\n"
+                    "if '--version' in sys.argv:\n"
+                    "    print('julia version 1.11.3')\n"
+                    "    sys.exit(0)\n"
+                    "assert os.environ.get('JULIA_CONDAPKG_BACKEND') == 'Null'\n"
+                    "assert os.environ.get('JULIA_PYTHONCALL_EXE')\n"
+                    "code = sys.argv[-1]\n"
+                    "m = re.search(r'sysimage_path=\"([^\"]+)\"', code)\n"
+                    "assert m, code\n"
+                    "with open(m.group(1), 'wb') as out:\n"
+                    "    out.write(b'FAKE_SYSIMAGE_BYTES')\n"
+                )
+            os.chmod(fake_julia, 0o755)
+
+            rc = build_julia_sysimage(tmpdir, julia_bin=fake_julia)
+            self.assertEqual(rc, 0)
+
+            so_path, meta_path = sysimage_paths(tmpdir)
+            self.assertTrue(os.path.isfile(so_path))
+            self.assertTrue(os.path.isfile(meta_path))
+            with open(meta_path, encoding="utf-8") as fd:
+                meta = json.load(fd)
+            self.assertEqual(meta["julia_version"], "1.11.3")
+            self.assertTrue(meta["python_executable"])
+            self.assertTrue(meta["oxi_version"])
 
     def test_server_jl_parity_markers(self):
         repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

@@ -31,7 +31,7 @@ oxi-studio models oxi.apps.demo --json # Emit JSON schema array
 | `scaffolding` | `oxi.scaffolding:main` | Generate a mobile-first OxiApp project skeleton |
 | `visualoxi` | `oxi.visualform:main` | Launch VisualOxi drag-and-drop form designer |
 | `oxiserver` | `oxi.__main__:main` | Run OxiServer (C++, Julia, or Python engine) |
-| `oxibuild` | `oxi.build_binary:main` | Build the native C++ OxiServer binary locally |
+| `oxibuild` | `oxi.build_binary:main` | Build/clean the native C++ binary (`--cpp`) and/or Julia AOT sysimage (`--julia`/`--jl`/`--all`) |
 | `mp4parser` | `oxi.tina.mp4parser:main` | Inspect MP4 atoms / streaming metadata |
 
 ---

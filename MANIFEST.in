@@ -6,6 +6,7 @@ include oxi/server.stub
 include oxi/server
 include oxi/Makefile
 include oxi/server.jl
+include oxi/julia_precompile.jl
 recursive-include oxi/src *
 recursive-include oxi/apps/static *
 recursive-include oxi/apps/templates *
@@ -20,6 +21,7 @@ global-exclude *.sqlite
 global-exclude *.sqlite-wal
 global-exclude *.sqlite-shm
 global-exclude *.db
+global-exclude oxi_sysimage.*
 
 # Exclude non-portable compiled CGI binary and internal scratch/test folders
 exclude oxi/apps/static/cgi-bin/hello
