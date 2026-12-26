@@ -10,18 +10,41 @@ recursive-include oxi/src *
 recursive-include oxi/apps/static *
 recursive-include oxi/apps/templates *
 
-# STRIP HEAVY MEDIA FILES (Copyright & Weight reasons)
+# STRIP HEAVY MEDIA, BACKUP & NON-PORTABLE FILES
 global-exclude *.mp4
 global-exclude *.mp3
 global-exclude *.pdf
-# global-exclude *.webm
 global-exclude *.webp
-# global-exclude *.avi
-# global-exclude *.zip
-# global-exclude sessions *
+global-exclude *.bak
+global-exclude *.sqlite
+global-exclude *.sqlite-wal
+global-exclude *.sqlite-shm
+global-exclude *.db
 
-# Force re-include the critical build files
-include pyproject.toml
-include README.md
-include CHANGELOG.md
-include LICENSE
+# Exclude non-portable compiled CGI binary and internal scratch/test folders
+exclude oxi/apps/static/cgi-bin/hello
+prune oxi/tina/test
+prune oxi/tina/testing
+prune oxi/tina/code_examples_from_ai
+
+# Exclude unused/legacy demo images from the PyPI distribution (kept in git)
+exclude oxi/apps/static/img/oxi_ai.png
+exclude oxi/apps/static/img/roger_monumento.png
+exclude oxi/apps/static/img/super-traitors-min.png
+exclude oxi/apps/static/img/roger.jpeg
+exclude oxi/apps/static/img/oxi.png
+exclude oxi/apps/static/img/oxi_1.png
+exclude oxi/apps/static/img/oxi_1_rounded.jpg
+exclude oxi/apps/static/img/oxi_2.png
+exclude oxi/apps/static/img/oxi_3.png
+exclude oxi/apps/static/img/oxi_4.png
+exclude oxi/apps/static/img/oxi_5.png
+exclude oxi/apps/static/img/oxi_6.png
+exclude oxi/apps/static/img/oxi_7.png
+exclude oxi/apps/static/img/board.png
+exclude oxi/apps/static/img/php.png
+exclude oxi/apps/static/img/img_other/various/capa.jpg
+exclude oxi/apps/static/img/img_other/various/chicos.jpeg
+exclude oxi/apps/static/img/img_other/various/diabolica_posicion.png
+exclude oxi/apps/static/img/img_other/various/tina_banner.png
+exclude oxi/apps/static/img/img_other/various/tina_icon.png

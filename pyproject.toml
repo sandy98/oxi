@@ -46,3 +46,8 @@ readme = {file = ["README.md"], content-type = "text/markdown"}
 
 [tool.setuptools.packages.find]
 include = ["oxi*"]
+exclude = [
+    "oxi.tina.test*",
+    "oxi.tina.testing*",
+    "oxi.tina.code_examples_from_ai*",
+]

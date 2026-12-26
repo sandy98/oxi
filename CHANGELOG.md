@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.4.3] - 2026-12-25 — Packaging Polish & Slimmer PyPI Wheel
+
+### Changed
+- **Slimmer PyPI wheel & sdist (`MANIFEST.in`, `pyproject.toml`, `.gitignore`, `todo.md`)**: Excluded unused/legacy demo images (preserved in git), the non-portable compiled `oxi/apps/static/cgi-bin/hello` ELF binary, `*.bak`/`*.sqlite*`/`*.db`, and internal `oxi/tina/{test,testing,code_examples_from_ai}` scratch folders from packaged distributions, and added `data/` and `*.sqlite*` to `.gitignore`.
+
+### Removed
+- **Scratch static files**: Deleted `oxi/apps/static/payload.bin` and `oxi/apps/static/index.html.bak`.
+
+---
+
 ## [2.4.2] - 2026-12-25 — Julia Graceful Shutdown (`Base.exit_on_sigint(false)`)
 
 ### Fixed

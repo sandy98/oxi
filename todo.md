@@ -42,4 +42,4 @@ Oxi has crossed the threshold from a personal framework into a cohesive, full-st
 
 ## 4. Packaging Polish
 
-- [ ] **Trim / Split Demo Media Assets**: The `py3-none-any` wheel is currently ~5.5 MB largely due to bundled media in `oxi/apps/static/`. Consider trimming or optionalizing large demo media files so `pip install oxi` is even lighter and faster.
+- [x] **Trim / Split Demo Media Assets**: Excluded unused/legacy demo images, the non-portable `cgi-bin/hello` ELF binary, and internal `oxi/tina/{test,testing,code_examples_from_ai}` scratch folders from the PyPI wheel & sdist via `MANIFEST.in` and `pyproject.toml`, deleted `payload.bin` & `index.html.bak`, and added `data/` and `*.sqlite*` to `.gitignore` — cutting the `py3-none-any` wheel from ~6.5 MB down to ~1.6 MB (~75% smaller).

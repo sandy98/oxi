@@ -22,7 +22,12 @@ virtual-env/
 .virtual-env/
 oxi/sessions/
 sessions/
+data/
 logs/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
 *.pyc
 *.pyo
 *.pyd
