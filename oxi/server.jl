@@ -1635,12 +1635,12 @@ function run_server(app::Union{AbstractString, Nothing}; port::Int=8086, host::A
             catch exc
                 log_msg("⚠️ Warning: Failed to stop/close Python loop: $exc", fp=stderr)
             end
-            log_msg("[$(get_styled_date())] ℹ Servidor ASGI detenido por señal de interrupción (CTRL-C).", fp=stdout)
+            log_msg("[$(get_styled_date())] ℹ ASGI Server stopped by interrupt signal (CTRL-C).", fp=stdout)
         end
     finally
-        # TU PROPUESTA: Centralización absoluta del apagado amable en el finally
+        # Centralized graceful shutdown in the finally block
         if servidor_iniciado_con_exito
-            log_msg("\n[$(get_styled_date())] ℹ Servidor ASGI cerrándose amablemente... ¡Hasta luego!", fp=stdout)
+            log_msg("\n[$(get_styled_date())] ℹ ASGI Server shutting down gracefully... Goodbye!", fp=stdout)
         end
 
         # Garantizar la liberación inmediata del puerto del sistema operativo

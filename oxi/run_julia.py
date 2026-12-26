@@ -8,7 +8,13 @@ import shutil
 import signal
 import sys
 
-from .build_binary import get_julia_version, sysimage_paths
+try:
+    from .build_binary import get_julia_version, sysimage_paths
+except ImportError:
+    _pkg_dir = os.path.dirname(os.path.abspath(__file__))
+    if _pkg_dir not in sys.path:
+        sys.path.insert(0, _pkg_dir)
+    from build_binary import get_julia_version, sysimage_paths
 
 
 def _major_minor(version_str: str | None) -> tuple[str, str] | None:

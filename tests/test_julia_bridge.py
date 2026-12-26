@@ -129,6 +129,21 @@ class TestJuliaEngineParity(unittest.TestCase):
             self.assertTrue(meta["python_executable"])
             self.assertTrue(meta["oxi_version"])
 
+    def test_run_julia_direct_script_import(self):
+        """Verify oxi/run_julia.py can be executed directly as a script (as rundemo --jl does)."""
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        script = os.path.join(repo_root, "oxi", "run_julia.py")
+        proc = subprocess.run(
+            [sys.executable, script, "--help"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        # No ImportError even if julia is not installed in this environment
+        self.assertNotIn("ImportError", proc.stderr)
+        self.assertNotIn("Traceback", proc.stderr)
+
     def test_server_jl_parity_markers(self):
         repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         jl_path = os.path.join(repo_root, "oxi", "server.jl")

@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.5.1] - 2026-12-26 — Direct-Script Julia Launcher Fix & English Shutdown Logs
+
+### Fixed
+- **Direct-script execution of `oxi/run_julia.py` and `oxi/build_binary.py`**: Added relative/top-level import fallback so `rundemo --jl` (which executes `oxi/run_julia.py` directly) no longer raises `ImportError: attempted relative import with no known parent package`, plus a direct-script regression test in `tests/test_julia_bridge.py`.
+- **English shutdown logs in `oxi/server.jl`**: Translated the Julia engine's `CTRL-C` and graceful shutdown messages to English for consistency across all three engines.
+
+---
+
 ## [2.5.0] - 2026-12-25 — Julia AOT Sysimage Builder (`oxibuild --julia` / `--jl`)
 
 ### Added

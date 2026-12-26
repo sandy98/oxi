@@ -11,7 +11,13 @@ import shutil
 import subprocess
 import sys
 
-from ._version import __version__ as OXI_VERSION
+try:
+    from ._version import __version__ as OXI_VERSION
+except ImportError:
+    _pkg_dir = os.path.dirname(os.path.abspath(__file__))
+    if _pkg_dir not in sys.path:
+        sys.path.insert(0, _pkg_dir)
+    from _version import __version__ as OXI_VERSION
 
 
 def sysimage_filename() -> str:
