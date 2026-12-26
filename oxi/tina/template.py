@@ -769,6 +769,113 @@ async def load_template_async(template_filename: str, template_dir: str | None =
     return await asyncio.to_thread(_load_template_sync, template_filename, template_dir)
 
 
+_INCLUDE_RE = re.compile(r"\{#\s*include\b([^#}]*)#?\}")
+_EXTENDS_RE = re.compile(r"\{#\s*extends\s+([^\s#}]+)\s*#?\}")
+_BLOCK_TAG_RE = re.compile(r"\{#\s*(block|endblock)\b([^#}]*)#?\}")
+_SUPER_RE = re.compile(r"\{#\s*super\s*#?\}|\{\{\s*super\(\s*\)\s*\}\}")
+_BLOCK_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _expand_includes(
+    tpl_str: str,
+    *,
+    template_dir: str | None = None,
+    seen: frozenset[str] = frozenset(),
+    deps: list[str] | None = None,
+) -> str:
+    """Expand ``{#include filename #}`` directives recursively with traversal & cycle guards."""
+    def _replace(match: re.Match[str]) -> str:
+        arg = match.group(1).strip()
+        if not arg:
+            raise TemplateSyntaxError("Include directive must refer to a file")
+        inc_file = re.split(r"\s+", arg)[0].strip("\"'")
+        if not inc_file:
+            raise TemplateSyntaxError("Include directive must refer to a file")
+        fullpath = get_template_fullpath(inc_file, template_dir=template_dir)
+        if fullpath in seen:
+            raise TemplateSyntaxError(f"Circular template include detected: {inc_file!r}")
+        if os.path.exists(fullpath) and os.path.isfile(fullpath):
+            if deps is not None:
+                deps.append(fullpath)
+            with open(fullpath, "r", encoding="utf-8") as fp:
+                new_tpl_str = fp.read()
+            return _expand_includes(
+                new_tpl_str,
+                template_dir=template_dir,
+                seen=seen | {fullpath},
+                deps=deps,
+            )
+        return match.group(0)
+
+    return _INCLUDE_RE.sub(_replace, tpl_str)
+
+
+def _parse_block_tree(tpl_str: str) -> list[tuple]:
+    """Parse ``{#block name #} ... {#endblock #}`` tags into a balanced AST."""
+    root: list[tuple] = []
+    stack: list[tuple[str, list[tuple]]] = []  # [(block_name, children_list), ...]
+    pos = 0
+
+    for match in _BLOCK_TAG_RE.finditer(tpl_str):
+        start, end = match.span()
+        target = stack[-1][1] if stack else root
+        if start > pos:
+            target.append(("text", tpl_str[pos:start]))
+
+        kind = match.group(1)
+        arg = match.group(2).strip()
+        if kind == "block":
+            if not arg or not _BLOCK_NAME_RE.match(arg):
+                raise TemplateSyntaxError(f"Invalid block name in directive: {match.group(0)!r}")
+            children: list[tuple] = []
+            target.append(("block", arg, children))
+            stack.append((arg, children))
+        else:  # endblock
+            if not stack:
+                raise TemplateSyntaxError(f"Unexpected endblock without matching block: {match.group(0)!r}")
+            open_name, _ = stack.pop()
+            if arg and arg != open_name:
+                raise TemplateSyntaxError(
+                    f"Mismatched endblock name {arg!r} for open block {open_name!r}"
+                )
+        pos = end
+
+    if stack:
+        open_name = stack[-1][0]
+        raise TemplateSyntaxError(f"Unclosed block tag: {open_name!r}")
+
+    if pos < len(tpl_str):
+        root.append(("text", tpl_str[pos:]))
+    return root
+
+
+def _render_block_nodes(nodes: list[tuple], overrides: dict[str, str] | None = None) -> str:
+    """Render parsed block AST, applying ``overrides`` and resolving ``{#super #}`` / ``{{ super() }}``."""
+    out: list[str] = []
+    for node in nodes:
+        if node[0] == "text":
+            out.append(node[1])
+        else:
+            _, name, children = node
+            default_body = _render_block_nodes(children, overrides)
+            if overrides is not None and name in overrides:
+                resolved = _SUPER_RE.sub(lambda _m, d=default_body: d, overrides[name])
+                out.append(resolved)
+            else:
+                out.append(default_body)
+    return "".join(out)
+
+
+def _extract_raw_blocks(nodes: list[tuple], out: dict[str, str]) -> None:
+    """Collect block definitions from a child template's parsed block AST."""
+    for node in nodes:
+        if node[0] == "block":
+            _, name, children = node
+            # Preserve nested block content cleanly while recording top-level & nested overrides
+            out[name] = _render_block_nodes(children, None)
+            _extract_raw_blocks(children, out)
+
+
 def preprocess_template(
     tpl_str=TemplateLight.test_tpl,
     *,
@@ -776,35 +883,73 @@ def preprocess_template(
     _seen: frozenset[str] | None = None,
     _deps: list[str] | None = None,
 ) -> str:
-    """Expand ``{#include filename #}`` directives recursively with traversal & cycle guards."""
+    """Expand ``{#include ... #}``, ``{#extends ... #}``, and ``{#block ... #}`` directives.
+
+    Supports single- and multi-level template inheritance (``{#extends "layout.html" #}``),
+    named/nested blocks (``{#block contents #} ... {#endblock #}``), ``{#super #}`` /
+    ``{{ super() }}``, path-traversal protection, circular include/inheritance guards,
+    and full dependency tracking for mtime-validated template caching.
+    """
     seen = _seen or frozenset()
-    ftpl = StringIO(tpl_str)
-    lines = ftpl.readlines()
-    ftpl.close()
-    for index, line in enumerate(lines):
-        stripline = line.strip()
-        if stripline.startswith('{#include') and stripline.endswith("#}"):
-            parts = re.split(r"\s+", stripline)
-            if len(parts) < 2 or not parts[1] or parts[1] == "#}":
-                raise TemplateSyntaxError("Include directive must refer to a file")
-            inc_file = parts[1].strip("\"'")
-            if not inc_file:
-                raise TemplateSyntaxError("Include directive must refer to a file")
-            fullpath = get_template_fullpath(inc_file, template_dir=template_dir)
-            if fullpath in seen:
-                raise TemplateSyntaxError(f"Circular template include detected: {inc_file!r}")
-            if os.path.exists(fullpath) and os.path.isfile(fullpath):
-                if _deps is not None:
-                    _deps.append(fullpath)
-                with open(fullpath, "r", encoding="utf-8") as fp:
-                    new_tpl_str = fp.read()
-                lines[index] = preprocess_template(
-                    new_tpl_str,
-                    template_dir=template_dir,
-                    _seen=seen | {fullpath},
-                    _deps=_deps,
-                )
-    return "".join(lines)
+    expanded = _expand_includes(tpl_str, template_dir=template_dir, seen=seen, deps=_deps)
+
+    # Walk the {#extends ... #} chain from child -> parent -> ... -> root base
+    chain: list[str] = []
+    current = expanded
+    cur_seen = seen
+
+    while True:
+        ext_matches = list(_EXTENDS_RE.finditer(current))
+        if len(ext_matches) > 1:
+            raise TemplateSyntaxError("Multiple {#extends ... #} directives in the same template")
+        if not ext_matches:
+            chain.append(current)
+            break
+
+        ext_match = ext_matches[0]
+        parent_file = ext_match.group(1).strip("\"'")
+        if not parent_file:
+            raise TemplateSyntaxError("Extends directive must refer to a file")
+
+        parent_path = get_template_fullpath(parent_file, template_dir=template_dir)
+        if parent_path in cur_seen:
+            raise TemplateSyntaxError(f"Circular template inheritance detected: {parent_file!r}")
+        if not (os.path.exists(parent_path) and os.path.isfile(parent_path)):
+            raise TemplateSyntaxError(f"Parent template not found: {parent_file!r}")
+
+        if _deps is not None:
+            _deps.append(parent_path)
+
+        # Strip the {#extends ... #} tag from this child level before recording it
+        child_without_extends = current[:ext_match.start()] + current[ext_match.end():]
+        chain.append(child_without_extends)
+
+        with open(parent_path, "r", encoding="utf-8") as fp:
+            parent_raw = fp.read()
+        cur_seen = cur_seen | {parent_path}
+        current = _expand_includes(parent_raw, template_dir=template_dir, seen=cur_seen, deps=_deps)
+
+    # Standalone template (no {#extends ... #}): strip any {#block}/{#endblock} wrappers
+    if len(chain) == 1:
+        base_nodes = _parse_block_tree(chain[0])
+        return _render_block_nodes(base_nodes, None)
+
+    # Inheritance chain: chain[-1] is the root base, chain[0] is the leaf child.
+    # Merge blocks top-down (base -> ... -> leaf) so {#super #} / {{ super() }}
+    # resolves accurately at every level.
+    base_nodes = _parse_block_tree(chain[-1])
+    accumulated: dict[str, str] = {}
+    _extract_raw_blocks(base_nodes, accumulated)
+
+    for descendant_src in reversed(chain[:-1]):
+        desc_nodes = _parse_block_tree(descendant_src)
+        desc_blocks: dict[str, str] = {}
+        _extract_raw_blocks(desc_nodes, desc_blocks)
+        for name, body in desc_blocks.items():
+            parent_body = accumulated.get(name, "")
+            accumulated[name] = _SUPER_RE.sub(lambda _m, p=parent_body: p, body)
+
+    return _render_block_nodes(base_nodes, accumulated)
 
 
 def compile_template(

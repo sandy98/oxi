@@ -193,6 +193,94 @@ async def run_tests():
     assert "Alpha" in sak and "Beta" in sak and "selected" in sak
     print("[PASS] 7. swiss_army_knife() backwards compatibility")
 
+    # 8. TemplateLight inheritance: {#extends #}, {#block #}/{#endblock #}, {#super #}, multi-level & cache
+    with tempfile.TemporaryDirectory() as idir:
+        with open(os.path.join(idir, "prefix_layout.html"), "w", encoding="utf-8") as fp:
+            fp.write("<header>{{ app_name }}</header>")
+        with open(os.path.join(idir, "postfix_layout.html"), "w", encoding="utf-8") as fp:
+            fp.write("<footer>v1</footer>")
+        with open(os.path.join(idir, "layout.html"), "w", encoding="utf-8") as fp:
+            fp.write(
+                "<title>{#block title #}Default Title{#endblock #}</title>"
+                "{#include prefix_layout.html #}"
+                "<main>{#block contents #}Empty{#endblock contents #}</main>"
+                "{#include postfix_layout.html #}"
+            )
+        with open(os.path.join(idir, "page.html"), "w", encoding="utf-8") as fp:
+            fp.write(
+                '{#extends "layout.html" #}\n'
+                "{#block contents #}<h1>Hello {{ user }}</h1>{#endblock #}"
+            )
+        # Shorthand closing delimiter without trailing # also works
+        with open(os.path.join(idir, "shorthand.html"), "w", encoding="utf-8") as fp:
+            fp.write(
+                '{#extends "layout.html"}\n'
+                "{#block title}Short Title{#endblock}\n"
+                "{#block contents}<p>{{ user }}</p>{#endblock}"
+            )
+        # 3-level inheritance with {#super #} and {{ super() }}
+        with open(os.path.join(idir, "mid.html"), "w", encoding="utf-8") as fp:
+            fp.write(
+                '{#extends "layout.html" #}\n'
+                "{#block title #}{#super #} | Mid{#endblock #}\n"
+                "{#block contents #}MID({#super #}){#endblock #}"
+            )
+        with open(os.path.join(idir, "leaf.html"), "w", encoding="utf-8") as fp:
+            fp.write(
+                '{#extends "mid.html" #}\n'
+                "{#block title #}{{ super() }} | Leaf{#endblock #}\n"
+                "{#block contents #}LEAF({{ super() }}){#endblock #}"
+            )
+
+        t_app = OxiApp("InheritApp", session_backend="memory", template_dir=idir)
+        out = await t_app.render("page.html", app_name="Cadrapp", user="Ernesto")
+        assert out == "<title>Default Title</title><header>Cadrapp</header><main><h1>Hello Ernesto</h1></main><footer>v1</footer>", out
+
+        out_short = await t_app.render("shorthand.html", app_name="Cadrapp", user="Ada")
+        assert out_short == "<title>Short Title</title><header>Cadrapp</header><main><p>Ada</p></main><footer>v1</footer>", out_short
+
+        out_leaf = await t_app.render("leaf.html", app_name="Cadrapp")
+        assert "<title>Default Title | Mid | Leaf</title>" in out_leaf, out_leaf
+        assert "<main>LEAF(MID(Empty))</main>" in out_leaf, out_leaf
+
+        # Mtime cache invalidation when an included partial inside layout.html changes
+        post_path = os.path.join(idir, "postfix_layout.html")
+        with open(post_path, "w", encoding="utf-8") as fp:
+            fp.write("<footer>v2</footer>")
+        st = os.stat(post_path)
+        os.utime(post_path, (st.st_atime + 2, st.st_mtime + 2))
+        out_reloaded = await t_app.render("page.html", app_name="Cadrapp", user="Ernesto")
+        assert "<footer>v2</footer>" in out_reloaded, out_reloaded
+
+        # Traversal, cycle & syntax error guards
+        for bad_name, bad_src in [
+            ("escape.html", '{#extends "../secret.html" #}'),
+            ("missing.html", '{#extends "nope.html" #}'),
+            ("unclosed.html", "{#block body #}hi"),
+            ("extra_end.html", "hi{#endblock #}"),
+            ("mismatch.html", "{#block a #}x{#endblock b #}"),
+            ("double_ext.html", '{#extends "layout.html" #}{#extends "layout.html" #}'),
+        ]:
+            with open(os.path.join(idir, bad_name), "w", encoding="utf-8") as fp:
+                fp.write(bad_src)
+            try:
+                compile_template(bad_name, template_dir=idir, use_cache=False)
+                raise AssertionError(f"Expected TemplateSyntaxError for {bad_name}")
+            except TemplateSyntaxError:
+                pass
+
+        with open(os.path.join(idir, "cyc_a.html"), "w", encoding="utf-8") as fp:
+            fp.write('{#extends "cyc_b.html" #}')
+        with open(os.path.join(idir, "cyc_b.html"), "w", encoding="utf-8") as fp:
+            fp.write('{#extends "cyc_a.html" #}')
+        try:
+            compile_template("cyc_a.html", template_dir=idir, use_cache=False)
+            raise AssertionError("Expected circular inheritance TemplateSyntaxError")
+        except TemplateSyntaxError as exc:
+            assert "Circular" in str(exc)
+
+    print("[PASS] 8. TemplateLight {#extends}/{#block}/{#endblock}/{#super} inheritance, mtime cache & guards")
+
     print("\nALL TEMPLATE & BACKEND TESTS PASSED!")
 
 

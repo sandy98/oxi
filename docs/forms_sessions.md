@@ -389,7 +389,7 @@ Out of the box (`template_backend="tina"`), `OxiApp` uses `TinaTemplateBackend` 
 
 - Variable interpolation (`{{ var }}`) and dotted/index lookup (`{{ user.name }}`)
 - Conditionals (`{% if %} ... {% elif %} ... {% else %} ... {% endif %}`) and loops (`{% for k, v in items %} ... {% endfor %}`)
-- Traversal-safe, cycle-checked file includes (`{#include partial.html #}`) and comments (`{# ... #}`)
+- Traversal-safe, cycle-checked file includes (`{#include partial.html #}`), template inheritance (`{#extends "layout.html" #}`), named/nested blocks (`{#block contents #} ... {#endblock #}`), parent block composition (`{#super #}` / `{{ super() }}`), and comments (`{# ... #}`)
 - Built-in pipe filters (`title`, `capitalize`, `upper`, `lower`, `toJson`, `escape`/`e`, `safe`, `trim`, `length`, `urlencode`) — with or without spaces around `|`
 - Mtime-validated LRU compilation caching (auto-reloads when templates or included partials change on disk)
 - Optional HTML auto-escaping (`template_options={"autoescape": True}`) with `|safe` / `Markup`
@@ -415,7 +415,7 @@ Direct standalone helpers (`from oxi.tina.template import render_template, load_
 
 | Backend | Extra Dependency | Features |
 |---|---|---|
-| `"tina"` / `"oxi"` / `"light"` *(default)* | None | Zero-dependency `TemplateLight`, mtime-cached compilation, safe `{#include #}`, optional `autoescape=True`. |
+| `"tina"` / `"oxi"` / `"light"` *(default)* | None | Zero-dependency `TemplateLight`, mtime-cached compilation, safe `{#include #}`, `{#extends #}` / `{#block #}` inheritance + `{#super #}`, optional `autoescape=True`. |
 | `"jinja2"` / `"jinja"` | `pip install jinja2` | Full Jinja2 (`{% extends %}`, macros, `select_autoescape`, optional `enable_async=True`). |
 | `"mako"` | `pip install mako` | `mako.lookup.TemplateLookup` with Python blocks and template inheritance. |
 | `"module:attr"` or instance | — | Any custom `TemplateBackend` subclass, instance, or factory. |

@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.7.0] - 2026-12-26 — `TemplateLight` Inheritance (`{#extends}`, `{#block}`, `{#endblock}`, `{#super}`)
+
+### Added
+- **Zero-dependency template inheritance in `TemplateLight` (`oxi/tina/template.py`)**: Added Jinja-style `{#extends "layout.html" #}`, `{#block name #} ... {#endblock #}` (plus optional closing `{#endblock name #}` and shorthand `{#extends "layout.html"}` / `{#block name}` / `{#endblock}`), and `{#super #}` / `{{ super() }}` parent block composition. Supports multi-level inheritance chains, nested blocks, combined `{#include ... #}` + `{#extends ... #}` layouts, automatic mtime cache invalidation across parent & included files, path-traversal protection, and circular inheritance detection.
+- **Tests & Docs (`tests/test_templates.py`, `docs/forms_sessions.md`)**: Added full coverage for single- and 3-level inheritance, `{#super #}` / `{{ super() }}`, layout+include mtime cache reload, and traversal/cycle/syntax error guards.
+
+---
+
 ## [2.6.1] - 2026-12-26 — Remove Stale `global_loop` Shutdown Warning in Julia
 
 ### Fixed
