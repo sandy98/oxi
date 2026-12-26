@@ -53,6 +53,14 @@ This section contains the automatically generated API documentation for the Oxi 
    :show-inheritance:
 ```
 
+## Internationalization (i18n)
+
+```{eval-rst}
+.. automodule:: oxi.i18n
+   :members: I18n, I18nBackend, DictI18nBackend, JSONI18nBackend, GettextI18nBackend, TranslationAccessor, normalize_locale, parse_accept_language, negotiate_locale, resolve_i18n
+   :show-inheritance:
+```
+
 ## Data Models & Database Backends
 
 ```{eval-rst}

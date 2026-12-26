@@ -4,10 +4,10 @@ import os
 import secrets
 import sys
 from http import HTTPStatus
-from typing import Callable, Any
+from typing import Callable, Any, Mapping
 from pathlib import Path
 from inspect import iscoroutinefunction
-from urllib.parse import unquote_plus
+from urllib.parse import parse_qs, unquote_plus
 
 logger = logging.getLogger("oxi.app")
 logger.addHandler(logging.NullHandler())
@@ -24,6 +24,7 @@ try:
     from .config import __config__ as CONFIG
     from ._version import __version__
     from .auth_backends import AuthBackend, JWTAuthBackend, create_jwt, verify_jwt, resolve_auth_backend
+    from .i18n import I18n, I18nBackend, normalize_locale, resolve_i18n
     from .session_backends import SessionBackend, resolve_session_backend
     from .template_backends import TemplateBackend, resolve_template_backend
     from .tina.context import current_session
@@ -37,6 +38,7 @@ except ImportError:
     from config import __config__ as CONFIG
     from _version import __version__
     from auth_backends import AuthBackend, JWTAuthBackend, create_jwt, verify_jwt, resolve_auth_backend
+    from i18n import I18n, I18nBackend, normalize_locale, resolve_i18n
     from session_backends import SessionBackend, resolve_session_backend
     from template_backends import TemplateBackend, resolve_template_backend
     from tina.context import current_session
@@ -91,6 +93,9 @@ class OxiApp(TinApp):
         auth_backend: str | AuthBackend | list | tuple | None = None,
         auth_secret: str | bytes | None = None,
         auth_options: dict[str, Any] | None = None,
+        i18n: str | os.PathLike[str] | Mapping[str, Mapping[str, Any]] | I18n | I18nBackend | None = None,
+        default_locale: str | None = None,
+        i18n_options: dict[str, Any] | None = None,
         **kw,
     ):
         """Initialize an ``OxiApp`` instance.
@@ -160,6 +165,14 @@ class OxiApp(TinApp):
             auth_backend,
             auth_secret=auth_secret,
             auth_options=auth_options,
+        )
+        self._default_locale: str = normalize_locale(
+            default_locale or os.environ.get("OXI_DEFAULT_LOCALE") or CONFIG.get("default_locale", "en")
+        ) or "en"
+        self.i18n: I18n | None = self._build_i18n(
+            i18n,
+            default_locale=self._default_locale,
+            i18n_options=i18n_options,
         )
         super(OxiApp, self).__init__(*args, **kw)
         self.session_ttl = int(
@@ -281,8 +294,183 @@ class OxiApp(TinApp):
         """Register a global variable or helper on :attr:`template_backend`."""
         self.template_backend.add_global(name, value)
 
+    def _build_i18n(
+        self,
+        spec: str | os.PathLike[str] | Mapping[str, Mapping[str, Any]] | I18n | I18nBackend | None,
+        *,
+        default_locale: str | None = None,
+        i18n_options: dict[str, Any] | None = None,
+    ) -> I18n | None:
+        resolved_spec = spec
+        if resolved_spec is None:
+            resolved_spec = os.environ.get("OXI_LOCALES_DIR") or CONFIG.get("locales_dir")
+        if resolved_spec is None:
+            return None
+        loc = normalize_locale(default_locale or self._default_locale) or "en"
+        return resolve_i18n(resolved_spec, default_locale=loc, options=i18n_options)
+
+    def set_i18n(
+        self,
+        spec: str | os.PathLike[str] | Mapping[str, Mapping[str, Any]] | I18n | I18nBackend | None,
+        *,
+        default_locale: str | None = None,
+        i18n_options: dict[str, Any] | None = None,
+    ) -> I18n | None:
+        """Configure or replace the active :class:`~oxi.i18n.I18n` manager at runtime."""
+        if default_locale is not None:
+            self._default_locale = normalize_locale(default_locale) or "en"
+        self.i18n = self._build_i18n(
+            spec,
+            default_locale=self._default_locale,
+            i18n_options=i18n_options,
+        )
+        return self.i18n
+
+    @property
+    def locale(self) -> str:
+        """Active locale for the current request (query -> session -> cookie -> Accept-Language -> default)."""
+        mgr = self.i18n
+        default_loc = mgr.default_locale if mgr is not None else self._default_locale
+        ctx = current_session.get()
+        if ctx is None:
+            return default_loc
+        cached = ctx.get("_locale")
+        if cached:
+            return str(cached)
+
+        resolved: str | None = None
+        scope = ctx.get("scope") or {}
+
+        if mgr is not None:
+            # 1. Explicit query parameter override (e.g. ?lang=es)
+            if mgr.query_param:
+                qs_raw = scope.get("query_string", b"")
+                qs_str = qs_raw.decode("latin-1", errors="ignore") if isinstance(qs_raw, (bytes, bytearray)) else str(qs_raw or "")
+                if qs_str:
+                    vals = parse_qs(qs_str, keep_blank_values=False).get(mgr.query_param)
+                    if vals:
+                        resolved = mgr.match_locale(vals[0])
+
+            # 2. Session preference
+            if resolved is None:
+                sess_data = ctx.get("session_data")
+                if sess_data and mgr.session_key in sess_data:
+                    resolved = mgr.match_locale(sess_data.get(mgr.session_key))
+
+            # 3. Cookie preference
+            if resolved is None and mgr.cookie_name:
+                cookies = self._parse_cookie_header(scope)
+                raw_cookie = cookies.get(mgr.cookie_name)
+                if raw_cookie:
+                    resolved = mgr.match_locale(unquote_plus(raw_cookie))
+
+            # 4. Accept-Language header negotiation
+            if resolved is None:
+                accept_lang = None
+                for k, v in scope.get("headers") or ():
+                    key_b = k.lower() if isinstance(k, (bytes, bytearray)) else str(k).lower().encode("latin-1")
+                    if key_b == b"accept-language":
+                        accept_lang = v
+                        break
+                resolved = mgr.negotiate(accept_lang)
+
+        final_loc = resolved or default_loc
+        ctx["_locale"] = final_loc
+        return final_loc
+
+    def set_locale(
+        self,
+        locale: str,
+        *,
+        persist_cookie: bool = True,
+        max_age: int = 60 * 60 * 24 * 365,
+    ) -> str:
+        """Set the active locale for the current request and persist it to session & cookie."""
+        mgr = self.i18n
+        matched = mgr.match_locale(locale) if mgr is not None else None
+        final_loc = matched or normalize_locale(locale) or (mgr.default_locale if mgr is not None else self._default_locale)
+        ctx = current_session.get()
+        if ctx is not None:
+            ctx["_locale"] = final_loc
+            session_key = mgr.session_key if mgr is not None else "lang"
+            sess_data = ctx.get("session_data")
+            if sess_data is not None:
+                sess_data[session_key] = final_loc
+            if persist_cookie:
+                cookie_name = mgr.cookie_name if mgr is not None else "oxi_lang"
+                scope = ctx.get("scope") or {}
+                self.set_cookie(
+                    cookie_name,
+                    final_loc,
+                    max_age=max_age,
+                    path="/",
+                    httponly=False,
+                    secure=self._is_secure_request(scope),
+                    samesite="Lax",
+                )
+        return final_loc
+
+    def t(
+        self,
+        key: str,
+        *,
+        locale: str | None = None,
+        default: str | None = None,
+        **params: Any,
+    ) -> str:
+        """Translate ``key`` using :attr:`i18n` for the active (or explicit) locale."""
+        if self.i18n is None:
+            text = default if default is not None else key
+            if params:
+                try:
+                    return text.format(**params)
+                except Exception:
+                    return text
+            return text
+        loc = locale if locale is not None else self.locale
+        return self.i18n.t(key, locale=loc, default=default, **params)
+
+    def tn(
+        self,
+        key: str,
+        count: int | float,
+        *,
+        locale: str | None = None,
+        default: str | None = None,
+        **params: Any,
+    ) -> str:
+        """Translate a pluralized ``key`` for ``count`` using :attr:`i18n`."""
+        if self.i18n is None:
+            text = default if default is not None else key
+            try:
+                return text.format(count=count, **params)
+            except Exception:
+                return text
+        loc = locale if locale is not None else self.locale
+        return self.i18n.tn(key, count, locale=loc, default=default, **params)
+
+    def _(self, key: str, **params: Any) -> str:
+        """Shorthand alias for :meth:`t`."""
+        return self.t(key, **params)
+
+    def _inject_i18n_context(self, context: dict[str, Any]) -> dict[str, Any]:
+        if self.i18n is None:
+            return context
+        loc = context.get("locale") or self.locale
+        accessor = self.i18n.accessor(loc)
+        merged = dict(context)
+        merged.setdefault("t", accessor)
+        merged.setdefault("_", accessor)
+        merged.setdefault("tn", lambda key, count, **kw: self.i18n.tn(key, count, locale=loc, **kw) if self.i18n else key)
+        merged.setdefault("locale", loc)
+        merged.setdefault("locales", self.i18n.available_locales)
+        return merged
+
     async def render(self, template_name: str, **context: Any) -> str:
         """Asynchronously render a template file via :attr:`template_backend`.
+
+        When :attr:`i18n` is configured, ``t``, ``_``, ``tn``, ``locale``, and
+        ``locales`` are automatically injected into the template context.
 
         Args:
             template_name (str): Template filename relative to ``template_dir``.
@@ -291,19 +479,19 @@ class OxiApp(TinApp):
         Returns:
             str: Rendered output string.
         """
-        return await self.template_backend.arender(template_name, **context)
+        return await self.template_backend.arender(template_name, **self._inject_i18n_context(context))
 
     async def render_string(self, source: str, **context: Any) -> str:
         """Asynchronously render a template string via :attr:`template_backend`."""
-        return await self.template_backend.arender_string(source, **context)
+        return await self.template_backend.arender_string(source, **self._inject_i18n_context(context))
 
     def render_sync(self, template_name: str, **context: Any) -> str:
         """Synchronously render a template file via :attr:`template_backend`."""
-        return self.template_backend.render(template_name, **context)
+        return self.template_backend.render(template_name, **self._inject_i18n_context(context))
 
     def render_string_sync(self, source: str, **context: Any) -> str:
         """Synchronously render a template string via :attr:`template_backend`."""
-        return self.template_backend.render_string(source, **context)
+        return self.template_backend.render_string(source, **self._inject_i18n_context(context))
 
     def _build_auth_backend(
         self,

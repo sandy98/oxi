@@ -10,6 +10,7 @@ include oxi/julia_precompile.jl
 recursive-include oxi/src *
 recursive-include oxi/apps/static *
 recursive-include oxi/apps/templates *
+recursive-include oxi/apps/locales *
 
 # STRIP HEAVY MEDIA, BACKUP & NON-PORTABLE FILES
 global-exclude *.mp4

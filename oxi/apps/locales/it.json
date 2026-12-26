@@ -1,0 +1,42 @@
+{
+  "lang_name": "Italiano",
+  "hero": {
+    "welcome": "Benvenuto in Oxi",
+    "subtitle_prefix": "Questo è",
+    "subtitle_body": "— un motore web poliglotta ASGI/WSGI e framework Python pronto all'uso senza vincoli.",
+    "badge": "C++ · Julia · Python"
+  },
+  "cards": {
+    "realtime_title": "Tempo Reale (WS e SSE)",
+    "realtime_desc": "WebSocket RFC 6455 nativi con supporto binario e streaming Server-Sent Events.",
+    "chatroom": "Chatroom",
+    "sse_clock": "Orologio SSE",
+    "auth_title": "Auth, Sessioni e CSRF",
+    "auth_desc": "Sessioni modulari, code flash FIFO, password scrypt con salt, ruoli, CSRF e JWT HS256.",
+    "auth_test": "Test Auth",
+    "visitor_counter": "Contatore Visite",
+    "polyglot_title": "Poliglotta e Interoperabile",
+    "polyglot_desc": "Monta Flask, FastAPI, ASGI, WSGI, file statici e script CGI/PHP fianco a fianco.",
+    "about_oxi": "Informazioni su Oxi",
+    "docs": "Documentazione"
+  },
+  "about": {
+    "title": "Informazioni su Oxi",
+    "philosophy_title": "Pronto all'Uso, Zero Vincoli",
+    "snapshot_title": "Istantanea Runtime",
+    "oxi_version": "Versione Oxi",
+    "python_runtime": "Runtime Python",
+    "active_backends": "Backend Attivi",
+    "registered_routes": "Rotte Registrate",
+    "active_locale": "Lingua Attiva",
+    "credits_title": "Crediti e Ringraziamenti",
+    "lineage_title": "Storia e Dedica",
+    "read_docs": "Documentazione",
+    "github_repo": "Repository GitHub",
+    "pypi_pkg": "Pacchetto PyPI",
+    "home": "Home"
+  },
+  "switcher": {
+    "label": "Lingua"
+  }
+}

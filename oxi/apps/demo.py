@@ -54,8 +54,21 @@ except ImportError:
     from apps.simple_asgi import app as simple_asgi_app
     from apps.fast_app import app as fast_app
 
-app = OxiApp("Oxi Demo App", template_dir=str(parentpath / "templates"))
+app = OxiApp(
+    "Oxi Demo App",
+    template_dir=str(parentpath / "templates"),
+    i18n=str(parentpath / "locales"),
+    default_locale="en",
+)
 app.next = static_app
+
+@app.get("/lang/<code:str>")
+async def switch_language(code: str):
+    app.set_locale(code)
+    next_url = str(app.form.get("next", "/") or "/")
+    if not next_url.startswith("/") or next_url.startswith("//"):
+        next_url = "/"
+    await app.redirect(next_url)
 
 @app.get("/")
 async def demo_root():
@@ -562,24 +575,37 @@ async def about_oxi():
     sess_name = getattr(app.session_backend, "name", "sqlite")
     tpl_name = getattr(app.template_backend, "name", "tina")
     auth_name = getattr(app.auth_backend, "name", "session")
+    i18n_name = getattr(app.i18n, "name", "none") if app.i18n else "none"
+    cur_loc = app.locale
+    lang_links = []
+    for code, label in (("en", "EN"), ("es", "ES"), ("it", "IT")):
+        active_cls = "oxi-btn" if cur_loc == code else "oxi-btn oxi-btn-alt"
+        lang_links.append(
+            f'<a class="{active_cls}" style="padding:0.25rem 0.65rem;font-size:0.82rem;" '
+            f'href="/lang/{code}?next=/about">{label}</a>'
+        )
+    lang_bar = " ".join(lang_links)
     return f"""<!DOCTYPE html>
-<html lang="en">
+<html lang="{html.escape(cur_loc)}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>About Oxi v.{html.escape(str(app.version))}</title>
+    <title>{html.escape(app.t("about.title"))} v.{html.escape(str(app.version))}</title>
     <link rel="stylesheet" href="/css/index.css">
 </head>
 <body>
     <main class="oxi-container">
         <section class="oxi-hero">
             <img src="/img/oxi_logo.png" alt="Oxi Logo" class="oxi-logo">
-            <h1>About Oxi</h1>
+            <h1>{html.escape(app.t("about.title"))}</h1>
             <span class="oxi-badge">Version {html.escape(str(app.version))} &bull; Python {html.escape(py_ver)}</span>
+            <div class="oxi-actions" style="justify-content:center;margin-top:0.75rem;">
+                {lang_bar}
+            </div>
         </section>
 
         <div class="oxi-card">
-            <h2>Batteries Included, Zero Lock-In</h2>
+            <h2>{html.escape(app.t("about.philosophy_title"))}</h2>
             <p>
                 <strong>Oxi</strong> combines a polyglot ASGI/WSGI server (<code>OxiServer</code> — available as a
                 high-throughput <strong>C++</strong> engine, a <strong>Julia</strong> engine, and a pure
@@ -588,7 +614,7 @@ async def about_oxi():
             <p>
                 Every core capability ships ready to use with zero external dependencies — native RFC 6455 WebSockets,
                 Server-Sent Events, SQLite WAL sessions, FIFO flash queues, multipart/JSON form &amp; file uploads,
-                <code>TemplateLight</code> templating, salted <code>scrypt</code> auth &amp; HS256 JWT, static serving,
+                <code>TemplateLight</code> templating, built-in <code>i18n</code>, salted <code>scrypt</code> auth &amp; HS256 JWT, static serving,
                 and CGI/PHP — while remaining completely pluggable (<code>jinja2</code>, <code>mako</code>,
                 <code>redis</code>, <code>wsproto</code>, <code>websockets</code>, or your own custom backends) and
                 interoperable with any ASGI or WSGI app.
@@ -596,29 +622,33 @@ async def about_oxi():
         </div>
 
         <div class="oxi-card">
-            <h2>Live Runtime Snapshot</h2>
+            <h2>{html.escape(app.t("about.snapshot_title"))}</h2>
             <div class="oxi-specs">
                 <div class="oxi-spec-item">
-                    <span class="oxi-spec-label">Oxi Version</span>
+                    <span class="oxi-spec-label">{html.escape(app.t("about.oxi_version"))}</span>
                     <span class="oxi-spec-value">{html.escape(str(app.version))}</span>
                 </div>
                 <div class="oxi-spec-item">
-                    <span class="oxi-spec-label">Python Runtime</span>
+                    <span class="oxi-spec-label">{html.escape(app.t("about.python_runtime"))}</span>
                     <span class="oxi-spec-value">{html.escape(py_ver)}</span>
                 </div>
                 <div class="oxi-spec-item">
-                    <span class="oxi-spec-label">Active Backends</span>
-                    <span class="oxi-spec-value">session={html.escape(sess_name)}, template={html.escape(tpl_name)}, auth={html.escape(auth_name)}</span>
+                    <span class="oxi-spec-label">{html.escape(app.t("about.active_backends"))}</span>
+                    <span class="oxi-spec-value">session={html.escape(sess_name)}, template={html.escape(tpl_name)}, auth={html.escape(auth_name)}, i18n={html.escape(i18n_name)}</span>
                 </div>
                 <div class="oxi-spec-item">
-                    <span class="oxi-spec-label">Registered Routes</span>
+                    <span class="oxi-spec-label">{html.escape(app.t("about.registered_routes"))}</span>
                     <span class="oxi-spec-value">{http_count} HTTP &bull; {ws_count} WebSocket &bull; {sse_count} SSE</span>
+                </div>
+                <div class="oxi-spec-item">
+                    <span class="oxi-spec-label">{html.escape(app.t("about.active_locale"))}</span>
+                    <span class="oxi-spec-value">{html.escape(cur_loc)} ({html.escape(app.t("lang_name"))})</span>
                 </div>
             </div>
         </div>
 
         <div class="oxi-card">
-            <h2>Credits &amp; Acknowledgements</h2>
+            <h2>{html.escape(app.t("about.credits_title"))}</h2>
             <p>
                 <strong>TinA</strong> (Oxi's predecessor) was born out of the idea of creating a pure-Python,
                 standard-library-only ASGI server. In turn, this idea was heavily influenced by the wonderful concepts
@@ -642,7 +672,7 @@ async def about_oxi():
         </div>
 
         <div class="oxi-card">
-            <h2>Lineage &amp; Tribute</h2>
+            <h2>{html.escape(app.t("about.lineage_title"))}</h2>
             <p>
                 Oxi builds on the lessons of its predecessors — <strong>Bicchiere</strong> (2022, single-file WSGI +
                 WebSockets) and <strong>TinA</strong> (ASGI + SSE + TemplateLight) — distilled into a fast,
@@ -650,10 +680,10 @@ async def about_oxi():
                 companion whose name lives on in every request this server handles.
             </p>
             <div class="oxi-actions">
-                <a class="oxi-btn" href="https://oxi.readthedocs.io" target="_blank" rel="noopener">Read the Docs</a>
-                <a class="oxi-btn oxi-btn-accent" href="https://github.com/sandy98/oxi" target="_blank" rel="noopener">GitHub Repo</a>
-                <a class="oxi-btn oxi-btn-accent" href="https://pypi.org/project/oxi/" target="_blank" rel="noopener">PyPI Package</a>
-                <a class="oxi-btn oxi-btn-alt" href="/">Home</a>
+                <a class="oxi-btn" href="https://oxi.readthedocs.io" target="_blank" rel="noopener">{html.escape(app.t("about.read_docs"))}</a>
+                <a class="oxi-btn oxi-btn-accent" href="https://github.com/sandy98/oxi" target="_blank" rel="noopener">{html.escape(app.t("about.github_repo"))}</a>
+                <a class="oxi-btn oxi-btn-accent" href="https://pypi.org/project/oxi/" target="_blank" rel="noopener">{html.escape(app.t("about.pypi_pkg"))}</a>
+                <a class="oxi-btn oxi-btn-alt" href="/">{html.escape(app.t("about.home"))}</a>
             </div>
         </div>
     </main>

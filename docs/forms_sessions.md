@@ -431,3 +431,68 @@ app = OxiApp(
     template_options={"enable_async": True},
 )
 ```
+
+
+---
+
+## Internationalization (i18n)
+
+Oxi ships a **zero-dependency, pluggable i18n layer** (`oxi.i18n`) that works out of the box with plain JSON catalogs (`locales/en.json`, `locales/es.json`, `locales/it.json`), in-memory dicts, or standard-library GNU `gettext` (`.mo`) files.
+
+### Quick Setup
+
+```python
+from oxi import OxiApp
+
+app = OxiApp(
+    "My App",
+    template_dir="templates",
+    i18n="locales",        # directory containing en.json, es.json, it.json
+    default_locale="en",
+)
+
+@app.get("/lang/<code:str>")
+async def switch_lang(code: str):
+    app.set_locale(code)   # persists in session + 'oxi_lang' cookie
+    await app.redirect("/")
+
+@app.get("/")
+async def home():
+    # Use in Python:
+    title = app.t("hero.welcome", name="Oxi")
+    items = app.tn("items", 3)   # plural lookup (zero / one / other)
+    # Or in templates — t, _, tn, locale, locales are auto-injected:
+    return await app.render("index.html", title=title, items=items)
+```
+
+### Locale Resolution Precedence
+
+On every request, `app.locale` resolves automatically in order:
+
+1. **Query parameter** (`?lang=es`, configurable via `query_param`, or `None` to disable)
+2. **Session** (`app.session["lang"]`)
+3. **Cookie** (`oxi_lang`)
+4. **HTTP `Accept-Language` header** with `q`-weight sorting and region fallback (`es-AR` → `es` → `default_locale`)
+5. **`default_locale`** (defaults to `"en"`)
+
+### Using Translations in `TemplateLight` & Jinja2
+
+`app.render(...)` and `app.render_string(...)` automatically inject `t`, `_`, `tn`, `locale`, and `locales`:
+
+```html
+<html lang="{{ locale }}">
+  <h1>{{ t.hero.welcome }}</h1>          <!-- Dot notation (TemplateLight & Jinja2) -->
+  <p>{{ "hero.subtitle"|t }}</p>         <!-- Pipe filter (TemplateLight & Jinja2) -->
+</html>
+```
+
+In Python or Jinja2, `t` is also directly callable with `{placeholder}` formatting: `t("greet", name="Alice")`.
+
+### Pluggable Backends
+
+- **`JSONI18nBackend`** *(default for path strings)* — loads `<locale>.json` with automatic mtime reload.
+- **`DictI18nBackend`** *(default for `dict` catalogs)* — zero-disk in-memory catalogs.
+- **`GettextI18nBackend`** — loads standard GNU `gettext` `.mo` catalogs (`locales/<lang>/LC_MESSAGES/messages.mo`).
+- **Custom** — implement the `I18nBackend` protocol (`available_locales`, `get_message`, `get_plural`, `reload`) and pass `i18n=MyBackend()`.
+
+See the live **EN · ES · IT** switcher in the Demo App (`rundemo`) on `/` and `/about`.

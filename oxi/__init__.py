@@ -7,8 +7,19 @@ if __name__ == "__main__" and not __package__:
 
 from ._version import __version__
 from .config import __config__
-from . import config, server, static, oxiapp, utils, tina, apps, session_backends, template_backends, auth_backends, model, admin, visualform, studio, tls, http2, proxy, scgi, fcgi, metrics, middleware
+from . import config, server, static, oxiapp, utils, tina, apps, session_backends, template_backends, auth_backends, i18n, model, admin, visualform, studio, tls, http2, proxy, scgi, fcgi, metrics, middleware
 from .oxiapp import OxiApp
+from .i18n import (
+    I18n,
+    I18nBackend,
+    DictI18nBackend,
+    JSONI18nBackend,
+    GettextI18nBackend,
+    TranslationAccessor,
+    normalize_locale,
+    parse_accept_language,
+    negotiate_locale,
+)
 from .model import OxiDB, OxiModel, Field, ValidationError
 from .admin import OxiAdmin, ModelAdminConfig, mount_admin
 from .visualform import mount_visualform, create_visualform_app
@@ -45,6 +56,16 @@ __all__ = [
     "__version__",
     "__config__",
     "OxiApp",
+    "i18n",
+    "I18n",
+    "I18nBackend",
+    "DictI18nBackend",
+    "JSONI18nBackend",
+    "GettextI18nBackend",
+    "TranslationAccessor",
+    "normalize_locale",
+    "parse_accept_language",
+    "negotiate_locale",
     "OxiDB",
     "OxiModel",
     "Field",

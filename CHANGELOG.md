@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.8.0] - 2026-12-26 — Zero-Dependency Internationalization (`oxi.i18n`) & Demo App EN/ES/IT Switcher
+
+### Added
+- **Zero-dependency i18n engine (`oxi/i18n.py`)**: Added pluggable `I18nBackend` protocol with `JSONI18nBackend` (auto-reload on file mtime), `DictI18nBackend`, and stdlib `GettextI18nBackend` (`.mo`), RFC 9110 `Accept-Language` negotiation (`parse_accept_language`, `negotiate_locale` with `q`-weights & region fallback), nested keys, safe `{placeholder}` interpolation, `tn()` pluralization (`zero` / `one` / `other`), and `TranslationAccessor` supporting dot notation (`{{ t.hero.welcome }}`), pipe filter (`{{ "hero.welcome"|t }}`), and callable (`t("greet", name=...)`) idioms.
+- **`OxiApp` & config integration (`oxi/oxiapp.py`, `oxi/config.py`, `oxi/__init__.py`)**: Added opt-in `OxiApp(..., i18n=..., default_locale="en")`, request-scoped `app.locale` (`?lang=` → session → `oxi_lang` cookie → `Accept-Language` → `default_locale`), `app.set_locale()`, `app.t()`, `app.tn()`, `app._()`, and automatic injection of `t`, `_`, `tn`, `locale`, and `locales` into `app.render()` / `app.render_string()`.
+- **Demo App EN / ES / IT switcher (`oxi/apps/demo.py`, `oxi/apps/templates/index.html`, `oxi/apps/locales/{en,es,it}.json`, `MANIFEST.in`)**: Added live `EN | ES | IT` language switcher pills on `/` and `/about` backed by `/lang/<code:str>` with cookie/session persistence.
+- **Tests & Docs (`tests/test_i18n.py`, `docs/forms_sessions.md`, `docs/api.md`, `README.md`)**: Added 8 unit/ASGI integration tests and full documentation for `oxi.i18n`.
+
+---
+
 ## [2.7.3] - 2026-12-26 — Credits & Acknowledgements (Docs & Demo App)
 
 ### Added

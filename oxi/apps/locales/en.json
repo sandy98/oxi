@@ -1,0 +1,42 @@
+{
+  "lang_name": "English",
+  "hero": {
+    "welcome": "Welcome to Oxi",
+    "subtitle_prefix": "This is",
+    "subtitle_body": "— a polyglot ASGI/WSGI web engine & batteries-included Python framework with zero lock-in.",
+    "badge": "C++ · Julia · Python"
+  },
+  "cards": {
+    "realtime_title": "Real-Time (WS & SSE)",
+    "realtime_desc": "Native RFC 6455 WebSockets with binary/large-frame support and Server-Sent Events streaming.",
+    "chatroom": "Chatroom",
+    "sse_clock": "SSE Clock",
+    "auth_title": "Auth, Sessions & CSRF",
+    "auth_desc": "Pluggable sessions, FIFO flash queues, salted scrypt passwords, roles, CSRF, and HS256 JWT.",
+    "auth_test": "Auth Test",
+    "visitor_counter": "Visitor Counter",
+    "polyglot_title": "Polyglot & Interop",
+    "polyglot_desc": "Mount Flask, FastAPI, ASGI, WSGI, static files, and CGI/PHP scripts side by side.",
+    "about_oxi": "About Oxi",
+    "docs": "Docs"
+  },
+  "about": {
+    "title": "About Oxi",
+    "philosophy_title": "Batteries Included, Zero Lock-In",
+    "snapshot_title": "Live Runtime Snapshot",
+    "oxi_version": "Oxi Version",
+    "python_runtime": "Python Runtime",
+    "active_backends": "Active Backends",
+    "registered_routes": "Registered Routes",
+    "active_locale": "Active Locale",
+    "credits_title": "Credits & Acknowledgements",
+    "lineage_title": "Lineage & Tribute",
+    "read_docs": "Read the Docs",
+    "github_repo": "GitHub Repo",
+    "pypi_pkg": "PyPI Package",
+    "home": "Home"
+  },
+  "switcher": {
+    "label": "Language"
+  }
+}
