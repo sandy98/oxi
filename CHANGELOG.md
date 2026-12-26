@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.4.1] - 2026-12-25 — Julia Conformance Parity & ASGI Bridge Fixes
+
+### Added
+- **HTTP `Range` (`206 Partial Content`) & `HEAD` support in Julia static file handler (`oxi/server.jl`)**: `handle_send_file` now parses RFC 7233 `Range: bytes=start-end` headers (emitting `206 Partial Content`, `Accept-Ranges: bytes`, `Content-Range`, or `416 Range Not Satisfiable`) and skips the response body on `HEAD` requests, matching `--cpp` and `--python`.
+
+### Fixed
+- **Julia ASGI IPC empty-body serialization (`oxi/server.jl`)**: Replaced `dict_request[:body] = pybytes(codeunits(""))` with `""` before `JSON.json(dict_request)` so `GET`/`HEAD` requests no longer serialize a `PythonCall.Py` object that caused the Python worker's `base64.b64decode` to fail and close the socket with `b''`.
+- **Julia `sys.path` CWD lookup (`oxi/server.jl`)**: Inserted `pwd()` at index `0` of Python's `sys.path` so `pyimport` reliably resolves app modules in the current working directory.
+- **Julia graceful `SIGTERM` -> ASGI `lifespan.shutdown` (`oxi/run_julia.py`, `oxi/server.jl`)**: Translated `SIGTERM` to `SIGINT` when forwarding to Julia so `run_server`'s `finally` block sends `SIGTERM` to `py_worker_proc` and waits up to 3s for ASGI `lifespan.shutdown` to finish.
+- **Unix `SCM_RIGHTS` FD adoption (`oxi/server.py`)**: Updated `ancillary2sock()` to adopt the received file descriptor directly via `socket.socket(..., fileno=raw_fd)` with `setblocking(False)` instead of `socket.fromfd()`, preventing per-request FD leaks.
+- **Conformance harness diagnostics (`tests/test_conformance.py`)**: Extended Julia readiness timeout to 25s and included captured `stdout`/`stderr`/`logs/error.log` on readiness failure.
+
+---
+
 ## [2.4.0] - 2026-12-25 — Shared Multi-Engine Conformance Suite
 
 ### Added

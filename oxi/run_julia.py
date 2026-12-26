@@ -42,7 +42,11 @@ async def main(argv: list[str] | None = None) -> int:
     def _forward_signal(sig: int) -> None:
         if process.returncode is None:
             try:
-                process.send_signal(sig)
+                # Julia's Base.exit_on_sigint(true) handles SIGINT cleanly (running
+                # run_server's finally block to shut down the Python ASGI worker);
+                # translate SIGTERM to SIGINT so graceful lifespan.shutdown runs.
+                target_sig = signal.SIGINT if sig == signal.SIGTERM else sig
+                process.send_signal(target_sig)
             except ProcessLookupError:
                 pass
 

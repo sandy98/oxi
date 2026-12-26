@@ -59,6 +59,10 @@ pyexecutor = ""
 #     sys.path.insert(0, options_virtual_env_path)
 # end
 
+cwdpath = pwd()
+if !(cwdpath in sys.path)
+    sys.path.insert(0, cwdpath)
+end
 if !(parentpath in sys.path)
     sys.path.insert(0, parentpath)
 end
@@ -456,7 +460,7 @@ function handle_app(request, client_socket, client_ip, request_line)
             log_msg("Disaster while loading request body: $exc")
         end
     else
-        dict_request[:body] = pybytes(codeunits(""))
+        dict_request[:body] = ""
     end
 
     try
@@ -887,7 +891,7 @@ end
 b2-1-1) Serves a static file using efficient streaming in chunks (Level 33).
 Maintains low memory footprint regardless of file size by utilizing CONFIG["chunk_size"].
 """
-function handle_send_file(client_socket, web_path::AbstractString, client_ip::AbstractString, request_line::AbstractString)
+function handle_send_file(client_socket, web_path::AbstractString, client_ip::AbstractString, request_line::AbstractString, request=nothing)
     local_file_path = joinpath(pwd(), CONFIG["static_dir"], lstrip(web_path, '/'))
     
     try
@@ -895,28 +899,91 @@ function handle_send_file(client_socket, web_path::AbstractString, client_ip::Ab
         total_file_size = filesize(local_file_path)
         mime_type = get_mime_type(local_file_path)
         charset = startswith(mime_type, "text/") ? "; charset=utf-8" : ""
-        
+        is_head = !isnothing(request) && uppercase(string(request.method)) == "HEAD"
+
+        # Inspect optional HTTP Range header (RFC 7233 single byte range)
+        range_header = ""
+        if !isnothing(request)
+            for (k, v) in request.headers
+                if lowercase(k) == "range"
+                    range_header = strip(string(v))
+                    break
+                end
+            end
+        end
+
+        if !isempty(range_header) && startswith(lowercase(range_header), "bytes=") && total_file_size > 0
+            range_spec = strip(split(range_header, "=", limit=2)[2])
+            parts = split(range_spec, "-", limit=2)
+            start_byte = isempty(strip(parts[1])) ? 0 : parse(Int, strip(parts[1]))
+            end_byte = (length(parts) >= 2 && !isempty(strip(parts[2]))) ? parse(Int, strip(parts[2])) : (total_file_size - 1)
+            end_byte = min(end_byte, total_file_size - 1)
+
+            if start_byte < 0 || start_byte >= total_file_size || start_byte > end_byte
+                write(client_socket, "HTTP/1.1 416 Range Not Satisfiable\r\n")
+                write(client_socket, "Content-Range: bytes */$total_file_size\r\n")
+                write(client_socket, "Connection: close\r\n\r\n")
+                flush(client_socket)
+                log_msg("$MAGENTA$(lpad(client_ip, 15))$RESET - - [$(get_styled_date())] \"$request_line\" 416 0")
+                return
+            end
+
+            chunk_total = end_byte - start_byte + 1
+            write(client_socket, "HTTP/1.1 206 Partial Content\r\n")
+            write(client_socket, "Content-Type: $mime_type$charset\r\n")
+            write(client_socket, "Accept-Ranges: bytes\r\n")
+            write(client_socket, "Content-Range: bytes $start_byte-$end_byte/$total_file_size\r\n")
+            write(client_socket, "Content-Length: $chunk_total\r\n")
+            write(client_socket, "Connection: close\r\n")
+            write(client_socket, "\r\n")
+
+            if !is_head
+                open(local_file_path, "r") do physical_file
+                    seek(physical_file, start_byte)
+                    remaining = chunk_total
+                    configured_chunk_size = CONFIG["chunk_size"]
+                    memory_buffer = Vector{UInt8}(undef, configured_chunk_size)
+                    while remaining > 0 && !eof(physical_file)
+                        to_read = min(remaining, configured_chunk_size)
+                        bytes_read = readbytes!(physical_file, memory_buffer, to_read)
+                        if bytes_read == 0
+                            break
+                        end
+                        write(client_socket, view(memory_buffer, 1:bytes_read))
+                        remaining -= bytes_read
+                    end
+                end
+            end
+
+            flush(client_socket)
+            log_msg("$MAGENTA$(lpad(client_ip, 15))$RESET - - [$(get_styled_date())] \"$request_line\" 206 $chunk_total")
+            return
+        end
+
         # 1. Emit standard HTTP/1.1 response headers
         write(client_socket, "HTTP/1.1 200 OK\r\n")
         write(client_socket, "Content-Type: $mime_type$charset\r\n")
+        write(client_socket, "Accept-Ranges: bytes\r\n")
         write(client_socket, "Content-Length: $total_file_size\r\n")
         write(client_socket, "Connection: close\r\n")
         write(client_socket, "\r\n") # Critical boundary blank line separator
         
-        # 2. Open the asset file descriptor in an efficient read-stream block
-        open(local_file_path, "r") do physical_file
-            # Fetch the precise memory window boundary from config.json (8192 bytes)
-            configured_chunk_size = CONFIG["chunk_size"]
-            memory_buffer = Vector{UInt8}(undef, configured_chunk_size)
-            
-            # Streaming loop: pipe disk blocks straight into the network pipe
-            while !eof(physical_file)
-                bytes_read = readbytes!(physical_file, memory_buffer, configured_chunk_size)
-                # If we read a partial block (the EOF trail), slice the buffer safely
-                if bytes_read < configured_chunk_size
-                    write(client_socket, view(memory_buffer, 1:bytes_read))
-                else
-                    write(client_socket, memory_buffer)
+        if !is_head
+            # 2. Open the asset file descriptor in an efficient read-stream block
+            open(local_file_path, "r") do physical_file
+                # Fetch the precise memory window boundary from config.json (8192 bytes)
+                configured_chunk_size = CONFIG["chunk_size"]
+                memory_buffer = Vector{UInt8}(undef, configured_chunk_size)
+                
+                # Streaming loop: pipe disk blocks straight into the network pipe
+                while !eof(physical_file)
+                    bytes_read = readbytes!(physical_file, memory_buffer, configured_chunk_size)
+                    # If we read a partial block (the EOF trail), slice the buffer safely
+                    if bytes_read < configured_chunk_size
+                        write(client_socket, view(memory_buffer, 1:bytes_read))
+                    else
+                        write(client_socket, memory_buffer)
+                    end
                 end
             end
         end
@@ -1319,7 +1386,7 @@ function handle_conn(client_socket, python_app)
                         if is_cgi_app("/$(file)")
                             handle_cgi(client_socket, "/$(file)", client_ip, request_line, request)
                         else
-                            handle_send_file(client_socket, "/$(file)", client_ip, request_line)
+                            handle_send_file(client_socket, "/$(file)", client_ip, request_line, request)
                         end
                         return
                     end
@@ -1371,7 +1438,7 @@ function handle_conn(client_socket, python_app)
                 # ─────────────────────────────────────────────────────────────────
                 else
                     # b2-1-1) Not a CGI, it's a traditional static asset file
-                    handle_send_file(client_socket, request.path, client_ip, request_line)
+                    handle_send_file(client_socket, request.path, client_ip, request_line, request)
                 end
                 return
             end
@@ -1582,10 +1649,20 @@ function run_server(app::Union{AbstractString, Nothing}; port::Int=8086, host::A
         end
 
         # Cleanly terminate the spawned Python IPC worker if still running
+        # and wait briefly so ASGI lifespan.shutdown completes cleanly.
         if !isnothing(py_worker_proc)
             try
                 if process_running(py_worker_proc)
-                    kill(py_worker_proc)
+                    kill(py_worker_proc, Base.SIGTERM)
+                    for _ in 1:30
+                        if !process_running(py_worker_proc)
+                            break
+                        end
+                        sleep(0.1)
+                    end
+                    if process_running(py_worker_proc)
+                        kill(py_worker_proc, Base.SIGKILL)
+                    end
                 end
             catch
             end

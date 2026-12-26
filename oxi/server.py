@@ -352,7 +352,9 @@ def ancillary2sock(ancdata, family=socket.AF_INET, type=socket.SOCK_STREAM):
     for cmsg_level, cmsg_type, cmsg_data in ancdata:
         if cmsg_level == socket.SOL_SOCKET and cmsg_type == socket.SCM_RIGHTS:
             raw_fd = struct.unpack("i", cmsg_data)[0]
-            return socket.fromfd(raw_fd, family, type)
+            sock = socket.socket(family=family, type=type, fileno=raw_fd)
+            sock.setblocking(False)
+            return sock
     return None
 
 def get_styled_date():

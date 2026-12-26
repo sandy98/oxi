@@ -176,7 +176,26 @@ class _EngineConformanceMixin:
                 stderr=subprocess.PIPE,
             )
             try:
-                _wait_ready(port, timeout=15.0)
+                ready_timeout = 25.0 if self.engine_flag == "--julia" else 15.0
+                try:
+                    _wait_ready(port, timeout=ready_timeout)
+                except AssertionError as exc:
+                    proc.send_signal(signal.SIGTERM)
+                    try:
+                        out, err = proc.communicate(timeout=3.0)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        out, err = proc.communicate(timeout=2.0)
+                    err_log = ""
+                    err_log_path = os.path.join(tmpdir, "logs", "error.log")
+                    if os.path.isfile(err_log_path):
+                        with open(err_log_path, encoding="utf-8", errors="replace") as fd:
+                            err_log = fd.read()[-1500:]
+                    raise AssertionError(
+                        f"{exc}\n--- stdout ---\n{out.decode('utf-8', 'replace')[-1500:]}"
+                        f"\n--- stderr ---\n{err.decode('utf-8', 'replace')[-1500:]}"
+                        + (f"\n--- logs/error.log ---\n{err_log}" if err_log else "")
+                    ) from exc
 
                 # 1. GET with path param & query string
                 st, _, body = _raw_http(
