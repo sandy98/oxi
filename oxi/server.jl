@@ -1517,7 +1517,7 @@ end
 Inicializador global del servidor ASGI con logs y despedida unificada en el bloque finally.
 """
 function run_server(app::Union{AbstractString, Nothing}; port::Int=8086, host::AbstractString="0.0.0.0")
-    Base.exit_on_sigint(true)
+    Base.exit_on_sigint(false)
 
     if !isnothing(app)
         parts = split(string(app), ":")

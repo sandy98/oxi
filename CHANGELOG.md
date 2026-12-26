@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.4.2] - 2026-12-25 — Julia Graceful Shutdown (`Base.exit_on_sigint(false)`)
+
+### Fixed
+- **Julia ASGI `lifespan.shutdown` on `SIGINT`/`SIGTERM` (`oxi/server.jl`)**: Changed `Base.exit_on_sigint(true)` to `Base.exit_on_sigint(false)` in `run_server()` so `SIGINT` raises `InterruptException`, executes the `finally` block, sends `SIGTERM` to the Python IPC worker, and waits for ASGI `lifespan.shutdown` to complete cleanly. All 3 engines (`--cpp`, `--julia`, `--python`) now pass the full 9-point conformance suite (`tests/test_conformance.py`).
+
+---
+
 ## [2.4.1] - 2026-12-25 — Julia Conformance Parity & ASGI Bridge Fixes
 
 ### Added
