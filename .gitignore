@@ -44,4 +44,5 @@ config.json
 oxi/server
 oxi/oxi_sysimage.*
 server
+AGENTS.md
 
