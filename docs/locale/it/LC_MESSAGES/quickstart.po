@@ -1,0 +1,221 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) 2026, Domingo E. Savoretti
+# This file is distributed under the same license as the Oxi package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Oxi \n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-26 21:51-0300\n"
+"PO-Revision-Date: 2026-12-27 00:55+0000\n"
+"Last-Translator: Oxi Documentation Team\n"
+"Language-Team: Italian <it@li.org>\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: ../../quickstart.md:1
+msgid "Quickstart"
+msgstr "Guida rapida"
+
+#: ../../quickstart.md:3
+msgid "1. Installation"
+msgstr "1. Installazione"
+
+#: ../../quickstart.md:5
+msgid "OxiServer is distributed as a standard Python package. It is highly recommended to install it inside a virtual environment."
+msgstr "OxiServer è distribuito come pacchetto Python standard. È fortemente consigliato installarlo all'interno di un ambiente virtuale."
+
+#: ../../quickstart.md:16
+msgid "(Optional) For a performance boost on the pure Python engine, install uvloop:"
+msgstr "(Opzionale) Per ottenere prestazioni superiori sul motore in puro Python, installa uvloop:"
+
+#: ../../quickstart.md:22
+msgid "2. See it in action (The Demo)"
+msgstr "2. Vedilo in azione (La Demo)"
+
+#: ../../quickstart.md:24
+msgid "The fastest way to see what OxiServer can do is to run the built-in demo. This command creates an isolated temporary workspace, launches a fully functional application (with ASGI routing, CGI, and static files), and cleans up after you stop it."
+msgstr "Il modo più rapido per vedere cosa sa fare OxiServer è eseguire la demo integrata. Questo comando crea un'area di lavoro temporanea isolata, avvia un'applicazione completamente funzionante (con routing ASGI, CGI e file statici) e ripulisce tutto una volta arrestata."
+
+#: ../../quickstart.md:34
+msgid "Open your browser and navigate to `http://localhost:8086` (or the custom port you specified). Press Ctrl+C in your terminal to stop the server."
+msgstr "Apri il browser e visita `http://localhost:8086` (o la porta personalizzata che hai specificato). Premi Ctrl+C nel terminale per arrestare il server."
+
+#: ../../quickstart.md:36
+msgid "3. Create your own project."
+msgstr "3. Crea il tuo progetto."
+
+#: ../../quickstart.md:43
+msgid "`makeapp` generates a ready-to-run, **mobile-first, installable PWA** `OxiApp` skeleton complete with `static/css/styles.css`, `static/manifest.json`, `static/sw.js`, stock SVG/PNG icons, and `<oxi-password>`."
+msgstr "`makeapp` genera uno scheletro `OxiApp` pronto all'esecuzione, **mobile-first e PWA installabile**, completo di `static/css/styles.css`, `static/manifest.json`, `static/sw.js`, icone SVG/PNG predefinite e `<oxi-password>`."
+
+#: ../../quickstart.md:45
+msgid "The generated `app.py` is a standard ASGI application:"
+msgstr "Il file `app.py` generato è una normale applicazione ASGI:"
+
+#: ../../quickstart.md:57
+msgid "Run your new project using Oxi server:"
+msgstr "Avvia il tuo nuovo progetto usando OxiServer:"
+
+#: ../../quickstart.md:63
+msgid "4. Compile the C++ Engine & Julia AOT Sysimage (Optional)"
+msgstr "4. Compila il motore C++ e la sysimage AOT Julia (Opzionale)"
+
+#: ../../quickstart.md:65
+msgid "OxiServer ships with a fully functional Python server out of the box. However, if you want maximum performance (up to 1.45 GB/sec for static files, and embedded Python for dynamic routes), you can compile the bundled C++23 engine:"
+msgstr "OxiServer include fin da subito un server Python completamente funzionante. Tuttavia, se desideri le massime prestazioni (fino a 1,45 GB/sec per i file statici e Python incorporato per le rotte dinamiche), puoi compilare il motore C++23 incluso:"
+
+#: ../../quickstart.md:71
+msgid "The `oxibuild` command automatically detects your C++ compiler (GCC 13+/14+ or Clang 16+) and compiles the native server binary in seconds. Once compiled, `oxiserver` automatically detects and uses the C++ engine:"
+msgstr "Il comando `oxibuild` rileva automaticamente il compilatore C++ (GCC 13+/14+ o Clang 16+) e compila il binario nativo del server in pochi secondi. Una volta compilato, `oxiserver` rileva e utilizza automaticamente il motore C++:"
+
+#: ../../quickstart.md:77
+msgid "Ahead-of-Time Julia Sysimage (`oxibuild --julia` / `--jl`)"
+msgstr "Sysimage Julia Ahead-of-Time (`oxibuild --julia` / `--jl`)"
+
+#: ../../quickstart.md:79
+msgid "When using the Julia engine (`--julia` / `--jl`), first-boot JIT compilation normally takes ~6–10 seconds. You can eliminate that warmup by building a custom Julia AOT sysimage (`oxi_sysimage.so` / `.dylib` / `.dll`) with `PackageCompiler.jl`:"
+msgstr "Quando utilizzi il motore Julia (`--julia` / `--jl`), la compilazione JIT al primo avvio richiede normalmente circa 6–10 secondi. Puoi eliminare questo tempo di avvio compilando una sysimage AOT Julia personalizzata (`oxi_sysimage.so` / `.dylib` / `.dll`) con `PackageCompiler.jl`:"
+
+#: ../../quickstart.md:92
+msgid "Once built, the sysimage is stored in a **shared per-user cache** (`~/.cache/oxi/julia/oxi_sysimage_jl<M.m>_py<M.m>.so`, overridable via `OXI_JULIA_SYSIMAGE_DIR`), so **one build is automatically reused across all virtualenvs** on the machine and survives `pip install --upgrade oxi`. `oxiserver --julia` and `rundemo --julia` detect it automatically for **< 1 second startup** while keeping `oxi/server.jl` dynamically editable. A companion `.meta.json` sidecar records the Julia and Python versions used at build time; if either minor version changes later, Oxi safely falls back to standard JIT and prompts you to re-run `oxibuild --julia` (you can also set `OXI_JULIA_NO_SYSIMAGE=1` to bypass it manually)."
+msgstr "Una volta compilata, la sysimage viene salvata in una **cache condivisa per utente** (`~/.cache/oxi/julia/oxi_sysimage_jl<M.m>_py<M.m>.so`, personalizzabile tramite `OXI_JULIA_SYSIMAGE_DIR`), quindi **una singola compilazione viene riutilizzata automaticamente in tutti i virtualenv** sulla macchina e sopravvive a `pip install --upgrade oxi`. `oxiserver --julia` e `rundemo --julia` la rilevano automaticamente per un **avvio in < 1 secondo** mantenendo `oxi/server.jl` modificabile dinamicamente. Un file sidecar `.meta.json` registra le versioni di Julia e Python utilizzate durante la compilazione; se una delle versioni minori cambia successivamente, Oxi ripiega in sicurezza sulla compilazione JIT standard e ti invita a rieseguire `oxibuild --julia` (puoi anche impostare `OXI_JULIA_NO_SYSIMAGE=1` per aggirarla manualmente)."
+
+#: ../../quickstart.md:94
+msgid "5. Running the different server engines."
+msgstr "5. Esecuzione dei diversi motori server."
+
+#: ../../quickstart.md:96
+msgid "OxiServer is a polyglot engine. You can force the server to run on a specific engine using CLI flags:"
+msgstr "OxiServer è un motore poliglotta. Puoi forzare l'esecuzione del server su un motore specifico tramite i flag della CLI:"
+
+#: ../../quickstart.md:122
+msgid "6. Enabling Native TLS (HTTPS/WSS) & HTTP/2"
+msgstr "6. Abilitazione di TLS nativo (HTTPS/WSS) e HTTP/2"
+
+#: ../../quickstart.md:124
+msgid "OxiServer supports native TLS 1.2/1.3 with **ALPN `h2` / `http/1.1`** negotiation and a zero-dependency **RFC 9113 HTTP/2 + RFC 7541 HPACK** engine (supporting both `h2` over TLS and `h2c` cleartext prior knowledge) in both the **pure-Python engine** and the **C++ OpenSSL engine**."
+msgstr "OxiServer supporta TLS 1.2/1.3 nativo con negoziazione **ALPN `h2` / `http/1.1`** e un motore **RFC 9113 HTTP/2 + RFC 7541 HPACK** a zero dipendenze (che supporta sia `h2` su TLS sia `h2c` in chiaro con prior knowledge) sia nel **motore in puro Python** sia nel **motore C++ OpenSSL**."
+
+#: ../../quickstart.md:140
+msgid "TLS paths can also be supplied via `OXI_SSL_CERTFILE` / `OXI_SSL_KEYFILE` / `OXI_SSL_CA_CERTS` environment variables, `config.json` (`\"ssl_certfile\"`, `\"ssl_keyfile\"`, `\"ssl_ca_certs\"`), or programmatically:"
+msgstr "I percorsi TLS possono essere forniti anche tramite le variabili d'ambiente `OXI_SSL_CERTFILE` / `OXI_SSL_KEYFILE` / `OXI_SSL_CA_CERTS`, tramite `config.json` (`\"ssl_certfile\"`, `\"ssl_keyfile\"`, `\"ssl_ca_certs\"`) oppure da codice:"
+
+#: ../../quickstart.md:148
+msgid "When TLS is active, OxiServer automatically sets `scope[\"scheme\"] = \"https\"` (`\"wss\"` for WebSockets) and `wsgi.url_scheme = \"https\"`, so `OxiApp` automatically marks session cookies `Secure`."
+msgstr "Quando TLS è attivo, OxiServer imposta automaticamente `scope[\"scheme\"] = \"https\"` (`\"wss\"` per i WebSocket) e `wsgi.url_scheme = \"https\"`, così `OxiApp` contrassegna automaticamente i cookie di sessione come `Secure`."
+
+#: ../../quickstart.md:150
+msgid "7. Zero-Dependency Reverse Proxy (HTTP, SSE & WebSockets)"
+msgstr "7. Reverse Proxy a zero dipendenze (HTTP, SSE e WebSocket)"
+
+#: ../../quickstart.md:152
+msgid "Oxi ships with a zero-dependency ASGI 3.0 reverse proxy in `oxi.proxy` (`ReverseProxyApp`, `ProxyRouter`, and `mount_proxy`) that forwards HTTP/HTTPS requests, chunked/SSE streams, and bidirectional WebSockets."
+msgstr "Oxi include un reverse proxy ASGI 3.0 a zero dipendenze in `oxi.proxy` (`ReverseProxyApp`, `ProxyRouter` e `mount_proxy`) che inoltra richieste HTTP/HTTPS, flussi chunked/SSE e WebSocket bidirezionali."
+
+#: ../../quickstart.md:154
+msgid "Mounting an Upstream onto an `OxiApp`"
+msgstr "Montare un upstream su una `OxiApp`"
+
+#: ../../quickstart.md:169
+msgid "Run it with `oxiserver app:app --port 8000`:"
+msgstr "Avvialo con `oxiserver app:app --port 8000`:"
+
+#: ../../quickstart.md:171
+msgid "`GET /home` is handled locally by `OxiApp` and returns `\"Hello, World!\"`."
+msgstr "`GET /home` viene gestita localmente da `OxiApp` e restituisce `\"Hello, World!\"`."
+
+#: ../../quickstart.md:172
+msgid "`GET /tina` strips `/tina` (`strip_prefix=True` by default) and forwards `GET /` over HTTPS (with SNI and `Host: tina.servepics.com`) to `https://tina.servepics.com/`."
+msgstr "`GET /tina` rimuove `/tina` (`strip_prefix=True` per impostazione predefinita) e inoltra `GET /` su HTTPS (con SNI e `Host: tina.servepics.com`) a `https://tina.servepics.com/`."
+
+#: ../../quickstart.md:173
+msgid "`GET /tina/foo/bar?x=1` (as well as `POST`, `PUT`, `PATCH`, `DELETE`, SSE, and WebSockets) forwards `/foo/bar?x=1` with headers, body, and streaming intact, while stripping RFC 9110 hop-by-hop headers and injecting `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`, `X-Real-IP`, and `Via: 1.1 oxi`."
+msgstr "`GET /tina/foo/bar?x=1` (così come `POST`, `PUT`, `PATCH`, `DELETE`, SSE e WebSocket) inoltra `/foo/bar?x=1` mantenendo intatti header, corpo e streaming, rimuovendo al contempo gli header hop-by-hop RFC 9110 e iniettando `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`, `X-Real-IP` e `Via: 1.1 oxi`."
+
+#: ../../quickstart.md:175
+msgid "Standalone Multi-Upstream Router & Round-Robin Load Balancing"
+msgstr "Router multi-upstream standalone e bilanciamento del carico Round-Robin"
+
+#: ../../quickstart.md:189
+msgid "Practical Notes for Proxying External Websites"
+msgstr "Note pratiche per il proxying di siti web esterni"
+
+#: ../../quickstart.md:191
+msgid "**Root-relative assets & redirects**: Just like Nginx's `proxy_pass`, if an upstream website returns HTML with root-relative links (e.g. `<link href=\"/static/app.css\">` or `Location: /login`), the browser will request `/static/app.css` from your server's root rather than `/tina/static/app.css`. APIs and subpath-aware apps work directly under any prefix; to proxy an entire external site seamlessly with its root assets, either route `/` in `ProxyRouter` or set `app.next = ReverseProxyApp(\"https://tina.servepics.com\")` so local routes like `/home` are handled by `OxiApp` and everything else falls through to the upstream."
+msgstr "**Risorse e redirect relativi alla root**: Proprio come `proxy_pass` di Nginx, se un sito web upstream restituisce HTML con link relativi alla root (ad es. `<link href=\"/static/app.css\">` o `Location: /login`), il browser richiederà `/static/app.css` dalla root del tuo server anziché da `/tina/static/app.css`. Le API e le app consapevoli del sottopercorso funzionano direttamente sotto qualsiasi prefisso; per fare da proxy a un intero sito esterno in modo trasparente incluse le sue risorse nella root, instrada `/` in `ProxyRouter` oppure imposta `app.next = ReverseProxyApp(\"https://tina.servepics.com\")` in modo che le rotte locali come `/home` vengano gestite da `OxiApp` e tutto il resto ricada sull'upstream."
+
+#: ../../quickstart.md:192
+msgid "**Self-signed certificates & timeouts**: TLS certificate verification is enabled by default (`ssl_verify=True`). When proxying to an internal HTTPS upstream with a self-signed certificate, pass `ssl_verify=False` (and optionally adjust `timeout=15.0`)."
+msgstr "**Certificati autofirmati e timeout**: La verifica dei certificati TLS è abilitata per impostazione predefinita (`ssl_verify=True`). Quando fai da proxy verso un upstream HTTPS interno con certificato autofirmato, passa `ssl_verify=False` (e opzionalmente regola `timeout=15.0`)."
+
+#: ../../quickstart.md:194
+msgid "8. Native SCGI Gateway (TCP & Unix Sockets)"
+msgstr "8. Gateway SCGI nativo (TCP e socket Unix)"
+
+#: ../../quickstart.md:196
+msgid "Alongside out-of-the-box CGI/PHP support, Oxi provides a zero-dependency async SCGI 1.0 gateway in `oxi.scgi` (`SCGIApp` and `mount_scgi`) supporting both **TCP** (`\"127.0.0.1:4000\"`, `\"scgi://127.0.0.1:4000\"`) and **Unix domain sockets** (`\"unix:///run/app.sock\"` or `\"/run/app.sock\"`), plus round-robin worker pools:"
+msgstr "Accanto al supporto CGI/PHP pronto all'uso, Oxi fornisce un gateway asincrono SCGI 1.0 a zero dipendenze in `oxi.scgi` (`SCGIApp` e `mount_scgi`) che supporta sia **TCP** (`\"127.0.0.1:4000\"`, `\"scgi://127.0.0.1:4000\"`) sia **socket di dominio Unix** (`\"unix:///run/app.sock\"` o `\"/run/app.sock\"`), oltre a pool di worker in round-robin:"
+
+#: ../../quickstart.md:211
+msgid "`SCGIApp` encodes the request headers as a DJB netstring with `CONTENT_LENGTH` first and `SCGI=1` per the SCGI 1.0 specification, streams the response body over ASGI 3.0, and returns clean `502 Bad Gateway` / `504 Gateway Timeout` responses on backend errors."
+msgstr "`SCGIApp` codifica gli header della richiesta come netstring DJB con `CONTENT_LENGTH` per primo e `SCGI=1` secondo la specifica SCGI 1.0, trasmette in streaming il corpo della risposta su ASGI 3.0 e restituisce risposte pulite `502 Bad Gateway` / `504 Gateway Timeout` in caso di errori del backend."
+
+#: ../../quickstart.md:213
+msgid "9. Native FastCGI (FCGI 1.0) Client for PHP-FPM & FCGI Pools"
+msgstr "9. Client FastCGI (FCGI 1.0) nativo per PHP-FPM e pool FCGI"
+
+#: ../../quickstart.md:215
+msgid "Oxi also includes a zero-dependency async **FastCGI 1.0** client in `oxi.fcgi` (`FastCGIApp` and `mount_fcgi`) for persistent **PHP-FPM** daemons and external FastCGI application pools over **TCP** (`\"127.0.0.1:9000\"`, `\"fcgi://127.0.0.1:9000\"`) or **Unix domain sockets** (`\"unix:///run/php/php-fpm.sock\"`):"
+msgstr "Oxi include anche un client asincrono **FastCGI 1.0** a zero dipendenze in `oxi.fcgi` (`FastCGIApp` e `mount_fcgi`) per demoni **PHP-FPM** persistenti e pool applicativi FastCGI esterni su **TCP** (`\"127.0.0.1:9000\"`, `\"fcgi://127.0.0.1:9000\"`) o **socket di dominio Unix** (`\"unix:///run/php/php-fpm.sock\"`):"
+
+#: ../../quickstart.md:238
+msgid "`FastCGIApp` implements the binary FastCGI 1.0 record layer (`FCGI_BEGIN_REQUEST`, `FCGI_PARAMS` with 1/4-byte length encoding, `FCGI_STDIN`, streaming `FCGI_STDOUT`, `FCGI_STDERR` logging, and `FCGI_END_REQUEST`) with automatic 64 KiB record chunking and clean `502` / `504` handling."
+msgstr "`FastCGIApp` implementa il livello binario dei record FastCGI 1.0 (`FCGI_BEGIN_REQUEST`, `FCGI_PARAMS` con codifica della lunghezza a 1/4 byte, `FCGI_STDIN`, streaming `FCGI_STDOUT`, logging `FCGI_STDERR` e `FCGI_END_REQUEST`) con suddivisione automatica dei record a 64 KiB e gestione pulita di `502` / `504`."
+
+#: ../../quickstart.md:240
+msgid "10. Zero-Dependency Prometheus Metrics (`/metrics`)"
+msgstr "10. Metriche Prometheus a zero dipendenze (`/metrics`)"
+
+#: ../../quickstart.md:242
+msgid "Expose a Prometheus Text Exposition Format 0.0.4 `/metrics` endpoint (with request counts, status codes, latency histograms, response bytes, active HTTP/WebSocket connections, uptime, RSS memory, and custom counters/gauges/histograms) using `oxi.metrics`:"
+msgstr "Esponi un endpoint `/metrics` in Prometheus Text Exposition Format 0.0.4 (con conteggi delle richieste, codici di stato, istogrammi di latenza, byte di risposta, connessioni HTTP/WebSocket attive, uptime, memoria RSS e contatori/gauge/istogrammi personalizzati) usando `oxi.metrics`:"
+
+#: ../../quickstart.md:258
+msgid "You can also wrap any standard ASGI 3.0 application directly with `MetricsMiddleware(asgi_app, path=\"/metrics\", auth_token=...)`."
+msgstr "Puoi anche incapsulare direttamente qualsiasi applicazione ASGI 3.0 standard con `MetricsMiddleware(asgi_app, path=\"/metrics\", auth_token=...)`."
+
+#: ../../quickstart.md:260
+msgid "11. Built-in Production Middlewares (CORS, GZip, Security Headers & Rate Limiting)"
+msgstr "11. Middleware di produzione integrati (CORS, GZip, Security Headers e Rate Limiting)"
+
+#: ../../quickstart.md:262
+msgid "Attach zero-dependency production middlewares directly onto any `OxiApp` (or wrap any ASGI 3.0 app):"
+msgstr "Collega middleware di produzione a zero dipendenze direttamente su qualsiasi `OxiApp` (o incapsula qualsiasi app ASGI 3.0):"
+
+#: ../../quickstart.md:280
+msgid "12. Next steps"
+msgstr "12. Passi successivi"
+
+#: ../../quickstart.md:282
+msgid "Explore {doc}`Oxi Studio & Developer Toolbelt <studio>` (`oxi-studio`, `scaffolding`, `OxiModel`, `OxiAdmin`, and `VisualOxi`)."
+msgstr "Esplora {doc}`Oxi Studio e gli strumenti per sviluppatori <studio>` (`oxi-studio`, `scaffolding`, `OxiModel`, `OxiAdmin` e `VisualOxi`)."
+
+#: ../../quickstart.md:284
+msgid "Read the {doc}`Architecture Guide <architecture>` to understand how the C++ and Python engines communicate."
+msgstr "Leggi la {doc}`Guida all'architettura <architecture>` per capire come comunicano i motori C++ e Python."
+
+#: ../../quickstart.md:286
+msgid "Learn how to use the {doc}`OxiApp Framework <oxiapp>` for HTTP routing, path parameters, lifespan hooks, and mounting ASGI/WSGI apps."
+msgstr "Scopri come utilizzare il {doc}`Framework OxiApp <oxiapp>` per il routing HTTP, i parametri di percorso, gli hook di lifespan e il montaggio di app ASGI/WSGI."
+
+#: ../../quickstart.md:288
+msgid "Build interactive endpoints with {doc}`Real-Time: WebSockets & SSE <realtime>`."
+msgstr "Crea endpoint interattivi con {doc}`Real-Time: WebSocket e SSE <realtime>`."
+
+#: ../../quickstart.md:290
+msgid "Work with forms, file uploads, SQLite sessions, cookies, flash messages, and `@app.login_required` in {doc}`Forms, Sessions, Cookies & Auth <forms_sessions>`."
+msgstr "Lavora con form, upload di file, sessioni SQLite, cookie, messaggi flash e `@app.login_required` in {doc}`Form, Sessioni, Cookie e Autenticazione <forms_sessions>`."

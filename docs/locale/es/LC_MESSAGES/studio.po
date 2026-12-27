@@ -1,0 +1,250 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) 2026, Domingo E. Savoretti
+# This file is distributed under the same license as the Oxi package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: Oxi \n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-26 21:51-0300\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: ../../studio.md:1
+msgid "Oxi Studio & Developer Toolbelt"
+msgstr "Oxi Studio y herramientas de desarrollo"
+
+#: ../../studio.md:3
+msgid "**Oxi Studio** is Oxi's zero-dependency developer toolbelt — uniting project scaffolding, declarative async data models, an auto-generated Admin UI, a browser-based drag-and-drop form designer (**VisualOxi**), and the demo/server utilities under one roof."
+msgstr "**Oxi Studio** es el conjunto de herramientas de desarrollo sin dependencias de Oxi: reúne el generador de proyectos, modelos de datos asíncronos declarativos, una interfaz de administración autogenerada, un diseñador visual de formularios de arrastrar y soltar en el navegador (**VisualOxi**) y las utilidades de servidor y demostración bajo un mismo techo."
+
+#: ../../studio.md:7
+msgid "1. Unified CLI Launcher (`oxi-studio`)"
+msgstr "1. Lanzador CLI unificado (`oxi-studio`)"
+
+#: ../../studio.md:9
+msgid "Installed automatically with `pip install oxi` (aliased as both `oxi-studio` and `oxistudio`):"
+msgstr "Se instala automáticamente con `pip install oxi` (disponible con los alias `oxi-studio` y `oxistudio`):"
+
+#: ../../studio.md:25
+msgid "All Installed Console Scripts"
+msgstr "Todos los scripts de consola instalados"
+
+#: ../../studio.md:0
+msgid "Command"
+msgstr "Comando"
+
+#: ../../studio.md:0
+msgid "Module"
+msgstr "Módulo"
+
+#: ../../studio.md:0
+msgid "Purpose"
+msgstr "Propósito"
+
+#: ../../studio.md:0
+msgid "`oxi-studio` / `oxistudio`"
+msgstr "`oxi-studio` / `oxistudio`"
+
+#: ../../studio.md:0
+msgid "`oxi.studio:main`"
+msgstr "`oxi.studio:main`"
+
+#: ../../studio.md:0
+msgid "Unified interactive menu & subcommand launcher"
+msgstr "Menú interactivo unificado y lanzador de subcomandos"
+
+#: ../../studio.md:0
+msgid "`rundemo`"
+msgstr "`rundemo`"
+
+#: ../../studio.md:0
+msgid "`oxi.rundemo:main`"
+msgstr "`oxi.rundemo:main`"
+
+#: ../../studio.md:0
+msgid "Launch the full-stack Oxi Demo App"
+msgstr "Inicia la aplicación de demostración full-stack de Oxi"
+
+#: ../../studio.md:0
+msgid "`makeapp` / `scaffolding`"
+msgstr "`makeapp` / `scaffolding`"
+
+#: ../../studio.md:0
+msgid "`oxi.scaffolding:main`"
+msgstr "`oxi.scaffolding:main`"
+
+#: ../../studio.md:0
+msgid "Create a mobile-first, installable PWA OxiApp project skeleton"
+msgstr "Crea un esqueleto de proyecto OxiApp mobile-first y PWA instalable"
+
+#: ../../studio.md:0
+msgid "`visualoxi`"
+msgstr "`visualoxi`"
+
+#: ../../studio.md:0
+msgid "`oxi.visualform:main`"
+msgstr "`oxi.visualform:main`"
+
+#: ../../studio.md:0
+msgid "Launch VisualOxi drag-and-drop form designer"
+msgstr "Inicia el diseñador de formularios de arrastrar y soltar VisualOxi"
+
+#: ../../studio.md:0
+msgid "`oxiserver`"
+msgstr "`oxiserver`"
+
+#: ../../studio.md:0
+msgid "`oxi.__main__:main`"
+msgstr "`oxi.__main__:main`"
+
+#: ../../studio.md:0
+msgid "Run OxiServer (C++, Julia, or Python engine)"
+msgstr "Ejecuta OxiServer (motor C++, Julia o Python)"
+
+#: ../../studio.md:0
+msgid "`oxibuild`"
+msgstr "`oxibuild`"
+
+#: ../../studio.md:0
+msgid "`oxi.build_binary:main`"
+msgstr "`oxi.build_binary:main`"
+
+#: ../../studio.md:0
+msgid "Build/clean the native C++ binary (`--cpp`) and/or Julia AOT sysimage (`--julia`/`--jl`/`--all`)"
+msgstr "Compila o limpia el binario nativo C++ (`--cpp`) y/o la sysimage AOT de Julia (`--julia`/`--jl`/`--all`)"
+
+#: ../../studio.md:0
+msgid "`mp4parser`"
+msgstr "`mp4parser`"
+
+#: ../../studio.md:0
+msgid "`oxi.tina.mp4parser:main`"
+msgstr "`oxi.tina.mp4parser:main`"
+
+#: ../../studio.md:0
+msgid "Inspect MP4 atoms / streaming metadata"
+msgstr "Inspecciona átomos MP4 y metadatos de streaming"
+
+#: ../../studio.md:39
+msgid "2. New App Generator (`makeapp` / `oxi-studio new`)"
+msgstr "2. Generador de nuevas aplicaciones (`makeapp` / `oxi-studio new`)"
+
+#: ../../studio.md:41
+msgid "Generate a ready-to-run, **mobile-first, installable PWA** `OxiApp` project with `@esavoretti/flexmenu` navigation, `static/css/styles.css`, `manifest.json`, `sw.js`, and stock app icons:"
+msgstr "Genera un proyecto `OxiApp` listo para ejecutar, **mobile-first y PWA instalable**, con navegación `@esavoretti/flexmenu`, `static/css/styles.css`, `manifest.json`, `sw.js` e iconos incluidos:"
+
+#: ../../studio.md:49
+msgid "Generated layout:"
+msgstr "Estructura generada:"
+
+#: ../../studio.md:73
+msgid "3. Declarative Async Models (`oxi.model`)"
+msgstr "3. Modelos asíncronos declarativos (`oxi.model`)"
+
+#: ../../studio.md:75
+msgid "`OxiModel` and `OxiDB` provide zero-dependency async SQLite (WAL mode, `foreign_keys=ON`, `busy_timeout=5000`, non-destructive `ALTER TABLE ADD COLUMN` migrations) while supporting pluggable `DatabaseBackend` implementations:"
+msgstr "`OxiModel` y `OxiDB` proporcionan SQLite asíncrono sin dependencias (modo WAL, `foreign_keys=ON`, `busy_timeout=5000`, migraciones no destructivas `ALTER TABLE ADD COLUMN`) al tiempo que admiten implementaciones intercambiables de `DatabaseBackend`:"
+
+#: ../../studio.md:103
+msgid "Every `OxiModel` exposes `Note.schema()`, which powers both **OxiAdmin** and **VisualOxi**."
+msgstr "Cada `OxiModel` expone `Note.schema()`, que alimenta tanto a **OxiAdmin** como a **VisualOxi**."
+
+#: ../../studio.md:107
+msgid "4. Auto-Generated Admin UI (`oxi.admin`)"
+msgstr "4. Interfaz de administración autogenerada (`oxi.admin`)"
+
+#: ../../studio.md:109
+msgid "Mount a complete, mobile-first, CSRF-protected CRUD Admin UI for your models in one call:"
+msgstr "Monta una interfaz de administración CRUD completa, mobile-first y protegida contra CSRF para tus modelos con una sola llamada:"
+
+#: ../../studio.md:124
+msgid "Features included out of the box:"
+msgstr "Funcionalidades incluidas de fábrica:"
+
+#: ../../studio.md:125
+msgid "**Dashboard (`GET /admin`)**: live row counts and quick **Browse** / **+ New** cards."
+msgstr "**Panel principal (`GET /admin`)**: conteo de filas en vivo y tarjetas rápidas **Browse** / **+ New**."
+
+#: ../../studio.md:126
+msgid "**List View (`GET /admin/<model>`)**: search (`?q=`), column sorting (`?sort=`), pagination, FK label resolution, masked password display, and **CSV / JSON export** (`/export.csv`, `/export.json`)."
+msgstr "**Vista de lista (`GET /admin/<model>`)**: búsqueda (`?q=`), ordenamiento por columna (`?sort=`), paginación, resolución de etiquetas de claves foráneas, visualización enmascarada de contraseñas y **exportación CSV / JSON** (`/export.csv`, `/export.json`)."
+
+#: ../../studio.md:127
+msgid "**Create & Edit Forms (`GET/POST /admin/<model>/new`, `/<pk>/edit`)**: auto-generated inputs for every `Field` type (including foreign-key dropdowns, password eye toggle, inline `ValidationError` feedback, and CSRF verification)."
+msgstr "**Formularios de creación y edición (`GET/POST /admin/<model>/new`, `/<pk>/edit`)**: campos generados automáticamente para cada tipo de `Field` (incluidos desplegables de clave foránea, botón para mostrar/ocultar contraseña, mensajes `ValidationError` en línea y verificación CSRF)."
+
+#: ../../studio.md:128
+msgid "**Delete (`POST /admin/<model>/<pk>/delete`)** & **Schema JSON (`GET /admin/schema.json`)**."
+msgstr "**Eliminación (`POST /admin/<model>/<pk>/delete`)** y **esquema JSON (`GET /admin/schema.json`)**."
+
+#: ../../studio.md:129
+msgid "**Access Control**: protected by `roles=(\"admin\",)` by default. Pass `roles=None, require_login=False` for open local/demo setups, and optionally provide an `on_access(app, user)` hook for custom banners or audit logging."
+msgstr "**Control de acceso**: protegido por `roles=(\"admin\",)` de forma predeterminada. Pasa `roles=None, require_login=False` para entornos locales o de demostración abiertos, y opcionalmente proporciona un hook `on_access(app, user)` para avisos personalizados o registro de auditoría."
+
+#: ../../studio.md:133
+msgid "5. VisualOxi Form Designer (`oxi.visualform` / `visualoxi`)"
+msgstr "5. Diseñador de formularios VisualOxi (`oxi.visualform` / `visualoxi`)"
+
+#: ../../studio.md:135
+msgid "**VisualOxi** is a browser-based, Visual Basic-inspired drag-and-drop form designer served directly by Oxi:"
+msgstr "**VisualOxi** es un diseñador de formularios de arrastrar y soltar en el navegador inspirado en Visual Basic, servido directamente por Oxi:"
+
+#: ../../studio.md:144
+msgid "Or mount it inside any `OxiApp` (with `OxiModel` schema import enabled):"
+msgstr "O móntalo dentro de cualquier `OxiApp` (con importación de esquemas `OxiModel` activada):"
+
+#: ../../studio.md:158
+msgid "Capabilities:"
+msgstr "Capacidades:"
+
+#: ../../studio.md:159
+msgid "**Controls Palette**: drag-and-drop (or click-to-add) Text, Email, Password, **Oxi Password (`<oxi-password>` Web Component)**, Integer, Decimal, Textarea, Date, Date & Time, File Upload, Dropdown Select, Checkbox, Radio Group, **Data Grid (`<table>` — Display & Editable Line Items)**, **Image (`<img>`)**, Heading, Note, Divider, Submit & Reset Buttons."
+msgstr "**Paleta de controles**: arrastrar y soltar (o clic para añadir) Texto, Correo electrónico, Contraseña, **Oxi Password (Web Component `<oxi-password>`)**, Entero, Decimal, Área de texto, Fecha, Fecha y hora, Carga de archivos, Lista desplegable, Casilla de verificación, Grupo de radio, **Cuadrícula de datos (`<table>` — visualización y líneas editables)**, **Imagen (`<img>`)**, Encabezado, Nota, Divisor, Botones de envío y reinicio."
+
+#: ../../studio.md:160
+msgid "**Interactive Canvas**: responsive 1- or 2-column grid, drag-and-drop reordering, quick up/down/duplicate/delete, and Undo/Redo."
+msgstr "**Lienzo interactivo**: cuadrícula adaptable de 1 o 2 columnas, reordenamiento mediante arrastrar y soltar, acciones rápidas de subir/bajar/duplicar/eliminar y Deshacer/Rehacer."
+
+#: ../../studio.md:161
+msgid "**Property Inspector**: live editing of control attributes and form settings."
+msgstr "**Inspector de propiedades**: edición en vivo de atributos de los controles y ajustes del formulario."
+
+#: ../../studio.md:162
+msgid "**OxiModel Import & 4-Tab Code Generation**: import any `OxiModel`, preview live in an iframe, and export **HTML5 / TemplateLight**, **`OxiModel` Python**, **`OxiApp` ASGI Routes**, and **`.oxiform.json`**."
+msgstr "**Importación de `OxiModel` y generación de código en 4 pestañas**: importa cualquier `OxiModel`, previsualiza en vivo en un iframe y exporta **HTML5 / TemplateLight**, **`OxiModel` Python**, **rutas ASGI de `OxiApp`** y **`.oxiform.json`**."
+
+#: ../../studio.md:166
+msgid "6. Try Everything in the Demo App (`rundemo`)"
+msgstr "6. Pruébalo todo en la aplicación de demostración (`rundemo`)"
+
+#: ../../studio.md:168
+msgid "Try the live hosted demo at **[https://oxidemo.servepics.com](https://oxidemo.servepics.com)**, or run it locally:"
+msgstr "Prueba la demostración en vivo alojada en **[https://oxidemo.servepics.com](https://oxidemo.servepics.com)**, o ejecútala localmente:"
+
+#: ../../studio.md:175
+msgid "The demo app includes live interactive pages for all Oxi Studio features:"
+msgstr "La aplicación de demostración incluye páginas interactivas en vivo para todas las funciones de Oxi Studio:"
+
+#: ../../studio.md:176
+msgid "[`/auth`](https://oxidemo.servepics.com/auth) — Session Auth (`scrypt`), CSRF, Roles, and HS256 Bearer JWT"
+msgstr "[`/auth`](https://oxidemo.servepics.com/auth) — Autenticación por sesión (`scrypt`), CSRF, roles y Bearer JWT HS256"
+
+#: ../../studio.md:177
+msgid "[`/notes`](https://oxidemo.servepics.com/notes) — Live `OxiModel` async SQLite CRUD"
+msgstr "[`/notes`](https://oxidemo.servepics.com/notes) — CRUD SQLite asíncrono en vivo con `OxiModel`"
+
+#: ../../studio.md:178
+msgid "[`/admin`](https://oxidemo.servepics.com/admin) — Live `OxiAdmin` managing `DemoNote` & `DemoContact`"
+msgstr "[`/admin`](https://oxidemo.servepics.com/admin) — `OxiAdmin` en vivo gestionando `DemoNote` y `DemoContact`"
+
+#: ../../studio.md:179
+msgid "[`/visualform`](https://oxidemo.servepics.com/visualform) — Live `VisualOxi` Form Designer with `DemoNote` & `DemoContact` model import"
+msgstr "[`/visualform`](https://oxidemo.servepics.com/visualform) — Diseñador de formularios `VisualOxi` en vivo con importación de modelos `DemoNote` y `DemoContact`"

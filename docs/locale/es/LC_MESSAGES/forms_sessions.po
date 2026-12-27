@@ -1,0 +1,777 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) 2026, Domingo E. Savoretti
+# This file is distributed under the same license as the Oxi package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: Oxi \n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-26 21:51-0300\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: ../../forms_sessions.md:1
+msgid "Forms, Sessions, Cookies, Auth & Templating"
+msgstr "Formularios, sesiones, cookies, autenticación y plantillas"
+
+#: ../../forms_sessions.md:3
+msgid "`OxiApp` uses Python's `contextvars.ContextVar` to provide clean, Bottle/Flask-style access to per-request state directly on the `app` instance (`app.form`, `app.forms`, `app.session`, `app.scope`, `app.method`, `app.path`) while keeping every concurrent `async` request completely isolated."
+msgstr "`OxiApp` utiliza `contextvars.ContextVar` de Python para ofrecer acceso limpio al estilo Bottle/Flask al estado de cada petición directamente desde la instancia `app` (`app.form`, `app.forms`, `app.session`, `app.scope`, `app.method`, `app.path`), manteniendo completamente aislada cada petición `async` concurrente."
+
+#: ../../forms_sessions.md:7
+msgid "Request Context Properties"
+msgstr "Propiedades del contexto de la petición"
+
+#: ../../forms_sessions.md:9
+msgid "Inside any route handler, the following request-scoped properties are populated automatically:"
+msgstr "Dentro de cualquier manejador de ruta, las siguientes propiedades con alcance de petición se completan automáticamente:"
+
+#: ../../forms_sessions.md:0
+msgid "Property"
+msgstr "Propiedad"
+
+#: ../../forms_sessions.md:0
+msgid "Type"
+msgstr "Tipo"
+
+#: ../../forms_sessions.md:0
+msgid "Description"
+msgstr "Descripción"
+
+#: ../../forms_sessions.md:0
+msgid "`app.method`"
+msgstr "`app.method`"
+
+#: ../../forms_sessions.md:0
+msgid "`str`"
+msgstr "`str`"
+
+#: ../../forms_sessions.md:0
+msgid "Lowercase HTTP method (e.g., `\"get\"`, `\"post\"`)."
+msgstr "Método HTTP en minúsculas (por ejemplo, `\"get\"`, `\"post\"`)."
+
+#: ../../forms_sessions.md:0
+msgid "`app.path`"
+msgstr "`app.path`"
+
+#: ../../forms_sessions.md:0
+msgid "Normalized request URL path."
+msgstr "Ruta URL normalizada de la petición."
+
+#: ../../forms_sessions.md:0
+msgid "`app.req_type`"
+msgstr "`app.req_type`"
+
+#: ../../forms_sessions.md:0
+msgid "ASGI scope type (`\"http\"` or `\"websocket\"`)."
+msgstr "Tipo de ámbito ASGI (`\"http\"` o `\"websocket\"`)."
+
+#: ../../forms_sessions.md:0
+msgid "`app.scope`"
+msgstr "`app.scope`"
+
+#: ../../forms_sessions.md:0
+msgid "`dict`"
+msgstr "`dict`"
+
+#: ../../forms_sessions.md:0
+msgid "Raw ASGI `scope` dictionary (client IP, headers, query string, protocol, etc.)."
+msgstr "Diccionario ASGI `scope` sin procesar (IP del cliente, cabeceras, cadena de consulta, protocolo, etc.)."
+
+#: ../../forms_sessions.md:0
+msgid "`app.receive`"
+msgstr "`app.receive`"
+
+#: ../../forms_sessions.md:0
+msgid "`Callable`"
+msgstr "`Callable`"
+
+#: ../../forms_sessions.md:0
+msgid "ASGI `receive` coroutine."
+msgstr "Corrutina ASGI `receive`."
+
+#: ../../forms_sessions.md:0
+msgid "`app.send`"
+msgstr "`app.send`"
+
+#: ../../forms_sessions.md:0
+msgid "ASGI `send` coroutine."
+msgstr "Corrutina ASGI `send`."
+
+#: ../../forms_sessions.md:0
+msgid "`app.form`"
+msgstr "`app.form`"
+
+#: ../../forms_sessions.md:0
+msgid "Merged query string + parsed body fields (or first uploaded file for multipart)."
+msgstr "Cadena de consulta combinada con campos analizados del cuerpo (o primer archivo subido en multipart)."
+
+#: ../../forms_sessions.md:0
+msgid "`app.forms`"
+msgstr "`app.forms`"
+
+#: ../../forms_sessions.md:0
+msgid "`list[dict]`"
+msgstr "`list[dict]`"
+
+#: ../../forms_sessions.md:0
+msgid "All parsed form parts (essential for `multipart/form-data` uploads)."
+msgstr "Todas las partes analizadas del formulario (esencial para cargas `multipart/form-data`)."
+
+#: ../../forms_sessions.md:0
+msgid "`app.files`"
+msgstr "`app.files`"
+
+#: ../../forms_sessions.md:0
+msgid "Subset of `app.forms` containing only uploaded file parts with a non-empty `\"filename\"`."
+msgstr "Subconjunto de `app.forms` que contiene únicamente las partes de archivos subidos con un `\"filename\"` no vacío."
+
+#: ../../forms_sessions.md:0
+msgid "`app.session`"
+msgstr "`app.session`"
+
+#: ../../forms_sessions.md:0
+msgid "`SmartDict`"
+msgstr "`SmartDict`"
+
+#: ../../forms_sessions.md:0
+msgid "Persistent SQLite-backed session dictionary for the current client."
+msgstr "Diccionario de sesión persistente respaldado por SQLite para el cliente actual."
+
+#: ../../forms_sessions.md:0
+msgid "`app.session_id`"
+msgstr "`app.session_id`"
+
+#: ../../forms_sessions.md:0
+msgid "Hex session token from the `session_id` cookie."
+msgstr "Token hexadecimal de sesión procedente de la cookie `session_id`."
+
+#: ../../forms_sessions.md:25
+msgid "Reading Request Headers"
+msgstr "Lectura de cabeceras de petición"
+
+#: ../../forms_sessions.md:27
+msgid "Access HTTP request headers from `app.scope` using `TinaHandler.get_request_header()` (case-insensitive) or directly from the ASGI `headers` list:"
+msgstr "Accede a las cabeceras HTTP de la petición desde `app.scope` usando `TinaHandler.get_request_header()` (sin distinción de mayúsculas/minúsculas) o directamente desde la lista `headers` de ASGI:"
+
+#: ../../forms_sessions.md:40
+msgid "Form & File Upload Handling (`app.form` and `app.forms`)"
+msgstr "Manejo de formularios y cargas de archivos (`app.form` y `app.forms`)"
+
+#: ../../forms_sessions.md:42
+msgid "`OxiApp` automatically parses incoming query parameters and request bodies before invoking your route handler, supporting three encodings out of the box:"
+msgstr "`OxiApp` analiza automáticamente los parámetros de consulta entrantes y el cuerpo de las peticiones antes de invocar tu manejador de ruta, soportando de fábrica las siguientes codificaciones:"
+
+#: ../../forms_sessions.md:44
+msgid "**Query strings** (`GET`, `DELETE`, `HEAD`, and URLs with `?key=val` on any method)"
+msgstr "**Cadenas de consulta** (`GET`, `DELETE`, `HEAD` y URLs con `?key=val` en cualquier método)"
+
+#: ../../forms_sessions.md:45
+msgid "**`application/x-www-form-urlencoded`** (`POST`, `PUT`, `PATCH`)"
+msgstr "**`application/x-www-form-urlencoded`** (`POST`, `PUT`, `PATCH`)"
+
+#: ../../forms_sessions.md:46
+msgid "**`application/json`** (`POST`, `PUT`, `PATCH`)"
+msgstr "**`application/json`** (`POST`, `PUT`, `PATCH`)"
+
+#: ../../forms_sessions.md:47
+msgid "**`multipart/form-data`** (`POST`, `PUT`, `PATCH` — including binary file uploads)"
+msgstr "**`multipart/form-data`** (`POST`, `PUT`, `PATCH` — incluidas cargas de archivos binarios)"
+
+#: ../../forms_sessions.md:49
+msgid "URL-Encoded Forms, Query Strings & JSON (`app.form`)"
+msgstr "Formularios URL-encoded, cadenas de consulta y JSON (`app.form`)"
+
+#: ../../forms_sessions.md:51
+msgid "For query strings, `application/x-www-form-urlencoded`, and `application/json`, `app.form` is a flat Python `dict` combining URL query parameters with the parsed body payload:"
+msgstr "Para cadenas de consulta, `application/x-www-form-urlencoded` y `application/json`, `app.form` es un `dict` plano de Python que combina los parámetros de consulta de la URL con el cuerpo analizado:"
+
+#: ../../forms_sessions.md:73
+msgid "Multipart Forms & File Uploads (`app.forms` and `app.files`)"
+msgstr "Formularios multipart y cargas de archivos (`app.forms` y `app.files`)"
+
+#: ../../forms_sessions.md:75
+msgid "When a client submits a `multipart/form-data` form (such as an HTML form with `<input type=\"file\">`), `OxiApp` parses every part into `app.forms` and populates `app.files` with all uploaded file parts (those with a non-empty `\"filename\"`):"
+msgstr "Cuando un cliente envía un formulario `multipart/form-data` (como un formulario HTML con `<input type=\"file\">`), `OxiApp` analiza cada parte en `app.forms` y rellena `app.files` con todas las partes de archivos subidos (aquellas con un `\"filename\"` no vacío):"
+
+#: ../../forms_sessions.md:77
+msgid "`app.files` is a `list[dict]` of uploaded files only (empty `[]` on non-multipart requests or when optional `<input type=\"file\">` fields are left blank), making `for f in app.files:` the cleanest way to handle single or multi-file uploads."
+msgstr "`app.files` es una `list[dict]` que contiene solo archivos subidos (vacía `[]` en peticiones no multipart o cuando los campos `<input type=\"file\">` opcionales se dejan en blanco), haciendo que `for f in app.files:` sea la forma más limpia de procesar cargas de uno o varios archivos."
+
+#: ../../forms_sessions.md:78
+msgid "`app.forms[0]` is a `dict` of any URL query string parameters."
+msgstr "`app.forms[0]` es un `dict` con los parámetros de la cadena de consulta de la URL."
+
+#: ../../forms_sessions.md:79
+msgid "Each subsequent element in `app.forms` is a `dict` representing a multipart field with:"
+msgstr "Cada elemento posterior en `app.forms` es un `dict` que representa un campo multipart con:"
+
+#: ../../forms_sessions.md:80
+msgid "`\"name\"`: Form field name (`str`)."
+msgstr "`\"name\"`: Nombre del campo del formulario (`str`)."
+
+#: ../../forms_sessions.md:81
+msgid "`\"content\"`: Raw field or file bytes (`bytes`)."
+msgstr "`\"content\"`: Bytes sin procesar del campo o archivo (`bytes`)."
+
+#: ../../forms_sessions.md:82
+msgid "`\"content-length\"`: Byte length of `\"content\"` (`int`)."
+msgstr "`\"content-length\"`: Longitud en bytes de `\"content\"` (`int`)."
+
+#: ../../forms_sessions.md:83
+msgid "`\"content-disposition\"`: Parsed disposition value (e.g., `\"form-data\"`)."
+msgstr "`\"content-disposition\"`: Valor de disposición analizado (por ejemplo, `\"form-data\"`)."
+
+#: ../../forms_sessions.md:84
+msgid "`\"filename\"`: Original uploaded filename (`str`, present only for file inputs)."
+msgstr "`\"filename\"`: Nombre original del archivo subido (`str`, presente solo en campos de archivo)."
+
+#: ../../forms_sessions.md:85
+msgid "`\"content-type\"`: Uploaded file's MIME type (`str`, present for file inputs)."
+msgstr "`\"content-type\"`: Tipo MIME del archivo subido (`str`, presente en campos de archivo)."
+
+#: ../../forms_sessions.md:86
+msgid "Meanwhile, `app.form` is set to the **first uploaded file entry** (the first dict containing `\"filename\"`), or `app.forms[0]` if no file was uploaded."
+msgstr "Mientras tanto, `app.form` apunta a la **primera entrada de archivo subido** (el primer diccionario que contiene `\"filename\"`), o a `app.forms[0]` si no se subió ningún archivo."
+
+#: ../../forms_sessions.md:116
+msgid "Built-in & Pluggable Sessions"
+msgstr "Sesiones integradas e intercambiables"
+
+#: ../../forms_sessions.md:118
+msgid "Every `OxiApp` ships with persistent server-side sessions backed by SQLite out of the box — no Redis or external middleware required. Following Oxi's *\"Batteries Included, Zero Lock-In\"* philosophy, you can keep the default SQLite WAL store or switch cleanly to in-memory sessions, HMAC-signed client-side cookies, Redis, stateless (`none`) mode, or your own custom backend."
+msgstr "Cada `OxiApp` incluye sesiones persistentes del lado del servidor respaldadas por SQLite de fábrica, sin necesidad de Redis ni middleware externo. Siguiendo la filosofía *\"Baterías incluidas, cero dependencia forzada\"* de Oxi, puedes conservar el almacén SQLite WAL predeterminado o cambiar limpiamente a sesiones en memoria, cookies firmadas con HMAC en el cliente, Redis, modo sin estado (`none`) o tu propio backend personalizado."
+
+#: ../../forms_sessions.md:120
+msgid "How Sessions Work"
+msgstr "Cómo funcionan las sesiones"
+
+#: ../../forms_sessions.md:122
+msgid "On every incoming request, `OxiApp` reads and validates the `session_id` cookie against the active session backend. For server-side stores (`sqlite`, `memory`, `redis`, custom), unknown, malformed, or expired client-supplied tokens are rejected and replaced with a fresh server-minted 64-character hex token (`secrets.token_hex(32)`, 256 bits) to prevent session fixation. The outgoing `session_id` cookie is sent with `Path=/`, `HttpOnly`, `SameSite=Lax`, `Max-Age=<app.session_ttl>` (default `3600` seconds), and `Secure` automatically when served over HTTPS (or behind an `X-Forwarded-Proto: https` reverse proxy)."
+msgstr "En cada petición entrante, `OxiApp` lee y valida la cookie `session_id` contra el backend de sesiones activo. En los almacenes del lado del servidor (`sqlite`, `memory`, `redis`, personalizado), los tokens desconocidos, malformados o expirados enviados por el cliente son rechazados y reemplazados por un nuevo token hexadecimal de 64 caracteres generado por el servidor (`secrets.token_hex(32)`, 256 bits) para evitar la fijación de sesión. La cookie `session_id` saliente se envía con `Path=/`, `HttpOnly`, `SameSite=Lax`, `Max-Age=<app.session_ttl>` (por defecto `3600` segundos) y `Secure` automáticamente cuando se sirve sobre HTTPS (o detrás de un proxy inverso con `X-Forwarded-Proto: https`)."
+
+#: ../../forms_sessions.md:123
+msgid "By default (`session_backend=\"sqlite\"`), session data is stored in `<session_directory>/sessions.sqlite` (defaults to `./sessions/sessions.sqlite`, configurable via `TinaHandler.config[\"sessions-dir\"]` or `session_options={\"sessions_dir\": \"...\"}`) using SQLite WAL mode, atomic `INSERT ... ON CONFLICT(sid) DO UPDATE` upserts, and server-side `expires_at` TTL enforcement with automatic periodic cleanup."
+msgstr "Por defecto (`session_backend=\"sqlite\"`), los datos de sesión se almacenan en `<session_directory>/sessions.sqlite` (por defecto `./sessions/sessions.sqlite`, configurable mediante `TinaHandler.config[\"sessions-dir\"]` o `session_options={\"sessions_dir\": \"...\"}`) usando el modo SQLite WAL, inserciones/actualizaciones atómicas `INSERT ... ON CONFLICT(sid) DO UPDATE` y expiración TTL `expires_at` en el servidor con limpieza periódica automática."
+
+#: ../../forms_sessions.md:124
+msgid "New sessions are initialized automatically as a `SmartDict` containing:"
+msgstr "Las nuevas sesiones se inicializan automáticamente como un `SmartDict` que contiene:"
+
+#: ../../forms_sessions.md:125
+msgid "`user`: `None`"
+msgstr "`user`: `None`"
+
+#: ../../forms_sessions.md:126
+msgid "`csrf_token`: Auto-generated CSRF token"
+msgstr "`csrf_token`: Token CSRF generado automáticamente"
+
+#: ../../forms_sessions.md:127
+msgid "Dirty-tracking ensures read-only requests skip redundant writes (preventing lost-update races between concurrent browser tabs), while unmatched/static requests never insert empty rows. Updates are committed before response or redirect headers are flushed, or immediately via `set_session_value()`, `del_session_value()`, or `save_session()`."
+msgstr "El seguimiento de cambios (*dirty-tracking*) garantiza que las peticiones de solo lectura omitan escrituras redundantes (evitando condiciones de carrera de actualizaciones perdidas entre pestañas concurrentes del navegador), mientras que las peticiones estáticas o sin coincidencia nunca insertan filas vacías. Las actualizaciones se confirman antes de enviar las cabeceras de respuesta o redirección, o inmediatamente mediante `set_session_value()`, `del_session_value()` o `save_session()`."
+
+#: ../../forms_sessions.md:129
+msgid "Pluggable Session Backends (`OxiApp`)"
+msgstr "Backends de sesión intercambiables (`OxiApp`)"
+
+#: ../../forms_sessions.md:131
+msgid "Choose a backend per application via `OxiApp(..., session_backend=...)`, at runtime via `app.set_session_backend(...)`, via the `OXI_SESSION_BACKEND` environment variable, or via `\"session_backend\"` in `config.json`:"
+msgstr "Elige un backend por aplicación mediante `OxiApp(..., session_backend=...)`, en tiempo de ejecución mediante `app.set_session_backend(...)`, mediante la variable de entorno `OXI_SESSION_BACKEND` o mediante `\"session_backend\"` en `config.json`:"
+
+#: ../../forms_sessions.md:0
+#: ../../forms_sessions.md:227
+msgid "Backend"
+msgstr "Backend"
+
+#: ../../forms_sessions.md:0
+msgid "Aliases"
+msgstr "Alias"
+
+#: ../../forms_sessions.md:0
+msgid "Storage"
+msgstr "Almacenamiento"
+
+#: ../../forms_sessions.md:0
+msgid "Best For"
+msgstr "Ideal para"
+
+#: ../../forms_sessions.md:0
+msgid "`\"sqlite\"` *(default)*"
+msgstr "`\"sqlite\"` *(predeterminado)*"
+
+#: ../../forms_sessions.md:0
+msgid "`\"tina\"`, `\"oxi\"`"
+msgstr "`\"tina\"`, `\"oxi\"`"
+
+#: ../../forms_sessions.md:0
+msgid "Local SQLite WAL DB (`sessions.sqlite`)"
+msgstr "Base de datos local SQLite WAL (`sessions.sqlite`)"
+
+#: ../../forms_sessions.md:0
+msgid "Single-node production apps, zero external dependencies"
+msgstr "Aplicaciones en producción de un solo nodo, sin dependencias externas"
+
+#: ../../forms_sessions.md:0
+msgid "`\"memory\"`"
+msgstr "`\"memory\"`"
+
+#: ../../forms_sessions.md:0
+#: ../../forms_sessions.md:227
+msgid "—"
+msgstr "—"
+
+#: ../../forms_sessions.md:0
+msgid "Thread-safe in-process dict (TTL + `max_sessions` cap)"
+msgstr "Diccionario en memoria seguro para hilos (TTL + límite `max_sessions`)"
+
+#: ../../forms_sessions.md:0
+msgid "Unit tests, ephemeral dev servers, stateless demos"
+msgstr "Pruebas unitarias, servidores de desarrollo efímeros, demos sin estado"
+
+#: ../../forms_sessions.md:0
+msgid "`\"cookie\"`"
+msgstr "`\"cookie\"`"
+
+#: ../../forms_sessions.md:0
+msgid "HMAC-SHA256 signed client-side cookie (zero deps)"
+msgstr "Cookie del lado del cliente firmada con HMAC-SHA256 (sin dependencias)"
+
+#: ../../forms_sessions.md:0
+msgid "Multi-worker / containerized deployments without shared storage"
+msgstr "Despliegues multi-worker o en contenedores sin almacenamiento compartido"
+
+#: ../../forms_sessions.md:0
+msgid "`\"redis\"`"
+msgstr "`\"redis\"`"
+
+#: ../../forms_sessions.md:0
+msgid "Distributed Redis (`redis.asyncio`, native `EX` TTL)"
+msgstr "Redis distribuido (`redis.asyncio`, TTL `EX` nativo)"
+
+#: ../../forms_sessions.md:0
+msgid "Multi-node production clusters (`pip install redis`)"
+msgstr "Clústeres de producción multinodo (`pip install redis`)"
+
+#: ../../forms_sessions.md:0
+msgid "`\"none\"`"
+msgstr "`\"none\"`"
+
+#: ../../forms_sessions.md:0
+msgid "`\"null\"`"
+msgstr "`\"null\"`"
+
+#: ../../forms_sessions.md:0
+msgid "Disabled (per-request dict only, no cookies / no DB)"
+msgstr "Desactivado (solo diccionario por petición, sin cookies ni BD)"
+
+#: ../../forms_sessions.md:0
+msgid "Stateless JSON APIs & microservices"
+msgstr "APIs JSON sin estado y microservicios"
+
+#: ../../forms_sessions.md:0
+#: ../../forms_sessions.md:227
+msgid "`\"module:attr\"` or instance"
+msgstr "`\"module:attr\"` o instancia"
+
+#: ../../forms_sessions.md:0
+msgid "Any custom `SessionBackend` subclass / factory"
+msgstr "Cualquier subclase o fábrica personalizada de `SessionBackend`"
+
+#: ../../forms_sessions.md:0
+msgid "PostgreSQL, Memcached, DynamoDB, encrypted cookies, etc."
+msgstr "PostgreSQL, Memcached, DynamoDB, cookies cifradas, etc."
+
+#: ../../forms_sessions.md:142
+msgid "Configuration Examples"
+msgstr "Ejemplos de configuración"
+
+#: ../../forms_sessions.md:172
+msgid "Custom Session Backend"
+msgstr "Backend de sesión personalizado"
+
+#: ../../forms_sessions.md:174
+msgid "Implement the minimal 3-method `SessionBackend` interface (plus optional `cleanup()` / `close()`) and pass an instance or `\"module:attr\"` import path:"
+msgstr "Implementa la interfaz mínima de 3 métodos de `SessionBackend` (más los opcionales `cleanup()` / `close()`) y pasa una instancia o una ruta de importación `\"module:attr\"`:"
+
+#: ../../forms_sessions.md:198
+msgid "`CookieSessionBackend` signs cookies with HMAC-SHA256 to guarantee tamper resistance, but the payload is Base64-encoded JSON (not encrypted). Never store passwords, API keys, or confidential data inside `app.session` when using `session_backend=\"cookie\"`, and always set a persistent `session_secret` (or `OXI_SESSION_SECRET`) in production."
+msgstr "`CookieSessionBackend` firma las cookies con HMAC-SHA256 para garantizar la integridad frente a manipulaciones, pero el payload es JSON codificado en Base64 (no cifrado). Nunca almacenes contraseñas, claves de API ni datos confidenciales dentro de `app.session` cuando uses `session_backend=\"cookie\"`, y define siempre un `session_secret` persistente (o `OXI_SESSION_SECRET`) en producción."
+
+#: ../../forms_sessions.md:201
+msgid "Session Lifecycle Helpers"
+msgstr "Auxiliares del ciclo de vida de la sesión"
+
+#: ../../forms_sessions.md:203
+msgid "`await app.rotate_session() -> str` — Generates a fresh 256-bit `session_id`, deletes the previous SQLite row, persists the current session under the new ID, and updates the `session_id` cookie. Call this right after authenticating a user to prevent session fixation."
+msgstr "`await app.rotate_session() -> str` — Genera un nuevo `session_id` de 256 bits, elimina la fila anterior en SQLite, guarda la sesión actual bajo el nuevo ID y actualiza la cookie `session_id`. Llámalo justo después de autenticar a un usuario para prevenir la fijación de sesión."
+
+#: ../../forms_sessions.md:204
+msgid "`await app.delete_session()` — Destroys the current session row in SQLite, resets `app.session`, and expires the client's `session_id` cookie (`Max-Age=0`). Ideal for logout handlers."
+msgstr "`await app.delete_session()` — Elimina la fila de la sesión actual en SQLite, reinicia `app.session` y expira la cookie `session_id` del cliente (`Max-Age=0`). Ideal para manejadores de cierre de sesión."
+
+#: ../../forms_sessions.md:205
+msgid "`await app.reload_session() -> SmartDict` — Reloads the current request's `app.session` snapshot from SQLite (useful inside long-lived WebSocket or SSE handlers)."
+msgstr "`await app.reload_session() -> SmartDict` — Recarga la instantánea de `app.session` de la petición actual desde SQLite (útil dentro de manejadores WebSocket o SSE de larga duración)."
+
+#: ../../forms_sessions.md:206
+msgid "`await app.cleanup_expired_sessions() -> int` — Explicitly purges all expired rows from `sessions.sqlite` and returns the count removed."
+msgstr "`await app.cleanup_expired_sessions() -> int` — Purga explícitamente todas las filas expiradas de `sessions.sqlite` y devuelve la cantidad eliminada."
+
+#: ../../forms_sessions.md:207
+msgid "`app.session_ttl` — Session lifetime in seconds (default `3600`)."
+msgstr "`app.session_ttl` — Tiempo de vida de la sesión en segundos (por defecto `3600`)."
+
+#: ../../forms_sessions.md:209
+msgid "Reading and Writing Session Values"
+msgstr "Lectura y escritura de valores de sesión"
+
+#: ../../forms_sessions.md:211
+msgid "`app.session` is a `SmartDict`, so you can read keys with either dictionary syntax (`app.session.get(\"theme\")`) or attribute syntax (`app.session.user`):"
+msgstr "`app.session` es un `SmartDict`, por lo que puedes leer claves tanto con sintaxis de diccionario (`app.session.get(\"theme\")`) como con sintaxis de atributo (`app.session.user`):"
+
+#: ../../forms_sessions.md:228
+msgid "Session values are persisted as JSON in SQLite. Store JSON-serializable types (`str`, `int`, `float`, `bool`, `None`, `list`, `dict` / `SmartDict`)."
+msgstr "Los valores de sesión se guardan como JSON en SQLite. Almacena tipos serializables a JSON (`str`, `int`, `float`, `bool`, `None`, `list`, `dict` / `SmartDict`)."
+
+#: ../../forms_sessions.md:233
+msgid "Cookies"
+msgstr "Cookies"
+
+#: ../../forms_sessions.md:235
+msgid "Use the built-in cookie helpers to read, set, and delete cookies cleanly (keys and values are URL-encoded/decoded automatically):"
+msgstr "Usa los auxiliares integrados de cookies para leer, establecer y eliminar cookies de forma limpia (las claves y valores se codifican/decodifican automáticamente para URL):"
+
+#: ../../forms_sessions.md:237
+msgid "`app.get_cookie(key: str) -> str | None` — Returns a single cookie's decoded value or `None`."
+msgstr "`app.get_cookie(key: str) -> str | None` — Devuelve el valor decodificado de una cookie o `None`."
+
+#: ../../forms_sessions.md:238
+msgid "`app.get_cookies() -> list[tuple[bytes, bytes]]` — Returns all request cookies as `(name_bytes, value_bytes)` tuples."
+msgstr "`app.get_cookies() -> list[tuple[bytes, bytes]]` — Devuelve todas las cookies de la petición como tuplas `(name_bytes, value_bytes)`."
+
+#: ../../forms_sessions.md:239
+msgid "`app.set_cookie(key: str, value: str, max_age: int | None = None, *, path: str = \"/\", httponly: bool = False, secure: bool = False, samesite: str | None = \"Lax\")` — Queues a `Set-Cookie` header on the response (replacing any earlier queued header for the same `key`)."
+msgstr "`app.set_cookie(key: str, value: str, max_age: int | None = None, *, path: str = \"/\", httponly: bool = False, secure: bool = False, samesite: str | None = \"Lax\")` — Encola una cabecera `Set-Cookie` en la respuesta (reemplazando cualquier cabecera previa en cola para la misma `key`)."
+
+#: ../../forms_sessions.md:240
+msgid "`app.del_cookie(key: str, *, path: str = \"/\", httponly: bool = False, secure: bool = False, samesite: str | None = \"Lax\")` — Expires a cookie immediately (`Max-Age=0` and `Expires=Thu, 01 Jan 1970 00:00:00 GMT`)."
+msgstr "`app.del_cookie(key: str, *, path: str = \"/\", httponly: bool = False, secure: bool = False, samesite: str | None = \"Lax\")` — Expira una cookie inmediatamente (`Max-Age=0` y `Expires=Thu, 01 Jan 1970 00:00:00 GMT`)."
+
+#: ../../forms_sessions.md:256
+msgid "Flash Messages"
+msgstr "Mensajes flash"
+
+#: ../../forms_sessions.md:258
+msgid "Flash messages let you queue one or more one-time notifications in the user's session (typically before a redirect or from an API call) and consume them on the next page render, HTMX poll, or SSE/WebSocket stream."
+msgstr "Los mensajes flash te permiten encolar una o más notificaciones de un solo uso en la sesión del usuario (normalmente antes de una redirección o desde una llamada API) y consumirlas en el siguiente renderizado de página, consulta HTMX o flujo SSE/WebSocket."
+
+#: ../../forms_sessions.md:260
+msgid "**FIFO queue**: Calling `set_flash()` or `flash()` multiple times in one request queues every notification in order (bounded by `app.max_flashes`, default `20`, to prevent unbounded session/cookie growth)."
+msgstr "**Cola FIFO**: Llamar a `set_flash()` o `flash()` varias veces en una misma petición encola cada notificación en orden (limitada por `app.max_flashes`, por defecto `20`, para evitar el crecimiento ilimitado de la sesión o cookie)."
+
+#: ../../forms_sessions.md:261
+msgid "**Custom & standard levels**: Standard levels (`\"info\"`, `\"success\"`, `\"warning\"`, `\"error\"`, `\"danger\"`, `\"debug\"`) and any CSS-safe custom category matching `^[a-z][a-z0-9_-]{0,31}$` (such as `\"audit\"` or `\"billing-alert\"`) are accepted automatically; invalid/unsafe strings fall back safely to `\"info\"`. Set `app.flash_levels = {\"info\", \"success\", \"warning\", \"error\"}` if you want to enforce a strict allow-list."
+msgstr "**Niveles estándar y personalizados**: Los niveles estándar (`\"info\"`, `\"success\"`, `\"warning\"`, `\"error\"`, `\"danger\"`, `\"debug\"`) y cualquier categoría personalizada segura para CSS que cumpla `^[a-z][a-z0-9_-]{0,31}$` (como `\"audit\"` o `\"billing-alert\"`) se aceptan automáticamente; las cadenas inválidas o inseguras recurren de forma segura a `\"info\"`. Define `app.flash_levels = {\"info\", \"success\", \"warning\", \"error\"}` si deseas aplicar una lista blanca estricta."
+
+#: ../../forms_sessions.md:262
+msgid "**Methods**:"
+msgstr "**Métodos**:"
+
+#: ../../forms_sessions.md:263
+msgid "`await app.set_flash(level=\"info\", msg=\"\", timeout=5, *, escape=False, extra=None) -> SmartDict` — Appends a notification to the session queue (set `escape=True` to HTML-escape `msg`, or pass `extra={\"title\": \"...\"}` for custom fields)."
+msgstr "`await app.set_flash(level=\"info\", msg=\"\", timeout=5, *, escape=False, extra=None) -> SmartDict` — Añade una notificación a la cola de la sesión (usa `escape=True` para escapar HTML en `msg`, o pasa `extra={\"title\": \"...\"}` para campos personalizados)."
+
+#: ../../forms_sessions.md:264
+msgid "`await app.flash(msg, level=\"info\", timeout=5, *, escape=False, extra=None) -> SmartDict` — Message-first shorthand for `set_flash()`."
+msgstr "`await app.flash(msg, level=\"info\", timeout=5, *, escape=False, extra=None) -> SmartDict` — Abreviatura de `set_flash()` con el mensaje como primer argumento."
+
+#: ../../forms_sessions.md:265
+msgid "`await app.get_flash(*, level=None, reload=None) -> SmartDict | None` — Pops and returns the **oldest** pending flash (or oldest matching `level`) as a `SmartDict` supporting both `flash.level` / `flash.msg` and `flash[\"level\"]`."
+msgstr "`await app.get_flash(*, level=None, reload=None) -> SmartDict | None` — Extrae y devuelve el mensaje flash pendiente **más antiguo** (o el más antiguo que coincida con `level`) como un `SmartDict` que soporta tanto `flash.level` / `flash.msg` como `flash[\"level\"]`."
+
+#: ../../forms_sessions.md:266
+msgid "`await app.get_flashes(*, level=None, reload=None) -> list[SmartDict]` — Pops and returns **all** pending flashes in FIFO order."
+msgstr "`await app.get_flashes(*, level=None, reload=None) -> list[SmartDict]` — Extrae y devuelve **todos** los mensajes flash pendientes en orden FIFO."
+
+#: ../../forms_sessions.md:267
+msgid "`await app.peek_flashes(*, level=None, reload=None) -> list[SmartDict]` — Inspects pending flashes without consuming them."
+msgstr "`await app.peek_flashes(*, level=None, reload=None) -> list[SmartDict]` — Inspecciona los mensajes flash pendientes sin consumirlos."
+
+#: ../../forms_sessions.md:268
+msgid "`await app.clear_flashes(*, level=None) -> int` — Clears pending flashes and returns the number removed."
+msgstr "`await app.clear_flashes(*, level=None) -> int` — Limpia los mensajes flash pendientes y devuelve la cantidad eliminada."
+
+#: ../../forms_sessions.md:269
+msgid "`await app.wait_for_flash(timeout=None, *, level=None, poll_interval=1.0) -> SmartDict | None` — Zero-polling push wake-up for `@app.sse` / `@app.websocket` streams (wakes instantly when `set_flash()` / `flash()` runs in-process, with automatic fallback polling for multi-process backends like Redis)."
+msgstr "`await app.wait_for_flash(timeout=None, *, level=None, poll_interval=1.0) -> SmartDict | None` — Despertar push sin sondeo para flujos `@app.sse` / `@app.websocket` (despierta instantáneamente cuando se ejecuta `set_flash()` / `flash()` en el mismo proceso, con sondeo de respaldo automático para backends multiproceso como Redis)."
+
+#: ../../forms_sessions.md:271
+msgid "Classic Redirect-Then-Render Example"
+msgstr "Ejemplo clásico de redirigir y renderizar"
+
+#: ../../forms_sessions.md:290
+msgid "Real-Time SSE Push Example (`wait_for_flash`)"
+msgstr "Ejemplo push SSE en tiempo real (`wait_for_flash`)"
+
+#: ../../forms_sessions.md:305
+msgid "Authentication, Authorization, Passwords & CSRF"
+msgstr "Autenticación, autorización, contraseñas y CSRF"
+
+#: ../../forms_sessions.md:307
+msgid "Following Oxi's *\"Batteries Included, Zero Lock-In\"* philosophy, `OxiApp` provides zero-dependency authentication, role-based access control, salted password hashing (`scrypt`/`pbkdf2_hmac`), HS256 JWT tokens, and CSRF protection out of the box — while letting you swap in any custom `AuthBackend` (OAuth2, OIDC, PyJWT, database tokens, etc.)."
+msgstr "Siguiendo la filosofía *\"Baterías incluidas, cero dependencia forzada\"* de Oxi, `OxiApp` ofrece de fábrica autenticación sin dependencias, control de acceso basado en roles, hash de contraseñas con sal (`scrypt`/`pbkdf2_hmac`), tokens JWT HS256 y protección CSRF, permitiéndote además conectar cualquier `AuthBackend` personalizado (OAuth2, OIDC, PyJWT, tokens en base de datos, etc.)."
+
+#: ../../forms_sessions.md:309
+msgid "Session Auth, Password Hashing & CSRF (Default)"
+msgstr "Autenticación por sesión, hash de contraseñas y CSRF (predeterminado)"
+
+#: ../../forms_sessions.md:350
+msgid "`app.verify_csrf()` validates `app.form.get(\"csrf_token\")` or the `X-CSRF-Token` / `X-CSRFToken` header against `app.session[\"csrf_token\"]` using constant-time `hmac.compare_digest`."
+msgstr "`app.verify_csrf()` valida `app.form.get(\"csrf_token\")` o la cabecera `X-CSRF-Token` / `X-CSRFToken` frente a `app.session[\"csrf_token\"]` utilizando `hmac.compare_digest` en tiempo constante."
+
+#: ../../forms_sessions.md:352
+msgid "Pluggable Auth Backends"
+msgstr "Backends de autenticación intercambiables"
+
+#: ../../forms_sessions.md:227
+msgid "Extra Deps"
+msgstr "Dependencias extra"
+
+#: ../../forms_sessions.md:227
+msgid "Behavior"
+msgstr "Comportamiento"
+
+#: ../../forms_sessions.md:227
+msgid "`\"session\"` *(default)*"
+msgstr "`\"session\"` *(predeterminado)*"
+
+#: ../../forms_sessions.md:227
+msgid "None"
+msgstr "Ninguna"
+
+#: ../../forms_sessions.md:227
+msgid "Stores user in `app.session[\"user\"]`; auto-rotates on `login()`; redirects (`303` + flash) on unauthorized."
+msgstr "Guarda el usuario en `app.session[\"user\"]`; rota automáticamente en `login()`; redirige (`303` + flash) si no está autorizado."
+
+#: ../../forms_sessions.md:227
+msgid "`\"jwt\"` / `\"bearer\"`"
+msgstr "`\"jwt\"` / `\"bearer\"`"
+
+#: ../../forms_sessions.md:227
+msgid "None (stdlib HS256)"
+msgstr "Ninguna (stdlib HS256)"
+
+#: ../../forms_sessions.md:227
+msgid "Reads `Authorization: Bearer <token>` (or optional cookie); `app.create_token()` / `app.verify_token()`; returns `401`/`403` JSON."
+msgstr "Lee `Authorization: Bearer <token>` (o cookie opcional); `app.create_token()` / `app.verify_token()`; devuelve JSON `401`/`403`."
+
+#: ../../forms_sessions.md:227
+msgid "`\"basic\"`"
+msgstr "`\"basic\"`"
+
+#: ../../forms_sessions.md:227
+msgid "HTTP Basic Auth (`Authorization: Basic ...`) with `verify` callback or `users` map; returns `401` + `WWW-Authenticate`."
+msgstr "Autenticación HTTP Basic (`Authorization: Basic ...`) con callback `verify` o mapa `users`; devuelve `401` + `WWW-Authenticate`."
+
+#: ../../forms_sessions.md:227
+msgid "`\"apikey\"`"
+msgstr "`\"apikey\"`"
+
+#: ../../forms_sessions.md:227
+msgid "Reads `X-API-Key` header (or optional query param); returns `401` JSON."
+msgstr "Lee la cabecera `X-API-Key` (o parámetro de consulta opcional); devuelve JSON `401`."
+
+#: ../../forms_sessions.md:227
+msgid "`[backend1, backend2]`"
+msgstr "`[backend1, backend2]`"
+
+#: ../../forms_sessions.md:227
+msgid "`CompositeAuthBackend` — tries each backend in order (e.g., browser sessions + API Bearer JWT)."
+msgstr "`CompositeAuthBackend` — prueba cada backend en orden (por ejemplo, sesiones de navegador + Bearer JWT para API)."
+
+#: ../../forms_sessions.md:227
+msgid "Any custom `AuthBackend` subclass, instance, or factory."
+msgstr "Cualquier subclase, instancia o fábrica personalizada de `AuthBackend`."
+
+#: ../../forms_sessions.md:363
+msgid "Configure via `OxiApp(..., auth_backend=\"jwt\", auth_secret=\"...\")`, `app.set_auth_backend(...)`, `OXI_AUTH_BACKEND` / `OXI_AUTH_SECRET`, or `config.json` (`\"auth_backend\"`):"
+msgstr "Configúralo mediante `OxiApp(..., auth_backend=\"jwt\", auth_secret=\"...\")`, `app.set_auth_backend(...)`, `OXI_AUTH_BACKEND` / `OXI_AUTH_SECRET` o `config.json` (`\"auth_backend\"`):"
+
+#: ../../forms_sessions.md:382
+msgid "Built-in & Pluggable Templating"
+msgstr "Plantillas integradas e intercambiables"
+
+#: ../../forms_sessions.md:384
+msgid "Following Oxi's *\"Batteries Included, Zero Lock-In\"* philosophy, `OxiApp` ships with a zero-dependency Jinja-like engine (`TemplateLight` in `oxi.tina.template`) **and** supports swapping in **Jinja2**, **Mako**, or any custom `TemplateBackend` without changing your route handlers."
+msgstr "Siguiendo la filosofía *\"Baterías incluidas, cero dependencia forzada\"* de Oxi, `OxiApp` incluye un motor sin dependencias similar a Jinja (`TemplateLight` en `oxi.tina.template`) **y** permite intercambiarlo por **Jinja2**, **Mako** o cualquier `TemplateBackend` personalizado sin modificar tus manejadores de rutas."
+
+#: ../../forms_sessions.md:386
+msgid "Default Engine (`TemplateLight`)"
+msgstr "Motor predeterminado (`TemplateLight`)"
+
+#: ../../forms_sessions.md:388
+msgid "Out of the box (`template_backend=\"tina\"`), `OxiApp` uses `TinaTemplateBackend` backed by `TemplateLight`, featuring:"
+msgstr "De fábrica (`template_backend=\"tina\"`), `OxiApp` utiliza `TinaTemplateBackend` respaldado por `TemplateLight`, que ofrece:"
+
+#: ../../forms_sessions.md:390
+msgid "Variable interpolation (`{{ var }}`) and dotted/index lookup (`{{ user.name }}`)"
+msgstr "Interpolación de variables (`{{ var }}`) y acceso por puntos o índices (`{{ user.name }}`)"
+
+#: ../../forms_sessions.md:391
+msgid "Conditionals (`{% if %} ... {% elif %} ... {% else %} ... {% endif %}`) and loops (`{% for k, v in items %} ... {% endfor %}`)"
+msgstr "Condicionales (`{% if %} ... {% elif %} ... {% else %} ... {% endif %}`) y bucles (`{% for k, v in items %} ... {% endfor %}`)"
+
+#: ../../forms_sessions.md:392
+msgid "Traversal-safe, cycle-checked file includes (`{#include partial.html #}`), template inheritance (`{#extends \"layout.html\" #}`), named/nested blocks (`{#block contents #} ... {#endblock #}`), parent block composition (`{#super #}` / `{{ super() }}`), and comments (`{# ... #}`)"
+msgstr "Inclusión de archivos segura frente a path traversal y con detección de ciclos (`{#include partial.html #}`), herencia de plantillas (`{#extends \"layout.html\" #}`), bloques con nombre y anidados (`{#block contents #} ... {#endblock #}`), composición con el bloque padre (`{#super #}` / `{{ super() }}`) y comentarios (`{# ... #}`)"
+
+#: ../../forms_sessions.md:393
+msgid "Built-in pipe filters (`title`, `capitalize`, `upper`, `lower`, `toJson`, `escape`/`e`, `safe`, `trim`, `length`, `urlencode`) — with or without spaces around `|`"
+msgstr "Filtros integrados con tubería (`title`, `capitalize`, `upper`, `lower`, `toJson`, `escape`/`e`, `safe`, `trim`, `length`, `urlencode`), con o sin espacios alrededor de `|`"
+
+#: ../../forms_sessions.md:394
+msgid "Mtime-validated LRU compilation caching (auto-reloads when templates or included partials change on disk)"
+msgstr "Caché de compilación LRU validada por `mtime` (se recarga automáticamente cuando cambian las plantillas o los parciales incluidos en disco)"
+
+#: ../../forms_sessions.md:395
+msgid "Optional HTML auto-escaping (`template_options={\"autoescape\": True}`) with `|safe` / `Markup`"
+msgstr "Escape automático de HTML opcional (`template_options={\"autoescape\": True}`) con `|safe` / `Markup`"
+
+#: ../../forms_sessions.md:412
+msgid "Direct standalone helpers (`from oxi.tina.template import render_template, load_template_async, TemplateLight, swiss_army_knife`) and composable HTML layout helpers (`HTMLApp`, `Head`, `Body`, `NavBar`, `DropdownMenu`, `MenuItem`, `MenuSep`) remain fully supported."
+msgstr "Los auxiliares independientes directos (`from oxi.tina.template import render_template, load_template_async, TemplateLight, swiss_army_knife`) y los auxiliares componibles de diseño HTML (`HTMLApp`, `Head`, `Body`, `NavBar`, `DropdownMenu`, `MenuItem`, `MenuSep`) siguen siendo totalmente compatibles."
+
+#: ../../forms_sessions.md:414
+msgid "Pluggable Template Backends"
+msgstr "Backends de plantillas intercambiables"
+
+#: ../../forms_sessions.md:227
+msgid "Extra Dependency"
+msgstr "Dependencia extra"
+
+#: ../../forms_sessions.md:227
+msgid "Features"
+msgstr "Características"
+
+#: ../../forms_sessions.md:227
+msgid "`\"tina\"` / `\"oxi\"` / `\"light\"` *(default)*"
+msgstr "`\"tina\"` / `\"oxi\"` / `\"light\"` *(predeterminado)*"
+
+#: ../../forms_sessions.md:227
+msgid "Zero-dependency `TemplateLight`, mtime-cached compilation, safe `{#include #}`, `{#extends #}` / `{#block #}` inheritance + `{#super #}`, optional `autoescape=True`."
+msgstr "`TemplateLight` sin dependencias, compilación con caché por `mtime`, `{#include #}` seguro, herencia `{#extends #}` / `{#block #}` + `{#super #}`, `autoescape=True` opcional."
+
+#: ../../forms_sessions.md:227
+msgid "`\"jinja2\"` / `\"jinja\"`"
+msgstr "`\"jinja2\"` / `\"jinja\"`"
+
+#: ../../forms_sessions.md:227
+msgid "`pip install jinja2`"
+msgstr "`pip install jinja2`"
+
+#: ../../forms_sessions.md:227
+msgid "Full Jinja2 (`{% extends %}`, macros, `select_autoescape`, optional `enable_async=True`)."
+msgstr "Jinja2 completo (`{% extends %}`, macros, `select_autoescape`, `enable_async=True` opcional)."
+
+#: ../../forms_sessions.md:227
+msgid "`\"mako\"`"
+msgstr "`\"mako\"`"
+
+#: ../../forms_sessions.md:227
+msgid "`pip install mako`"
+msgstr "`pip install mako`"
+
+#: ../../forms_sessions.md:227
+msgid "`mako.lookup.TemplateLookup` with Python blocks and template inheritance."
+msgstr "`mako.lookup.TemplateLookup` con bloques Python y herencia de plantillas."
+
+#: ../../forms_sessions.md:227
+msgid "Any custom `TemplateBackend` subclass, instance, or factory."
+msgstr "Cualquier subclase, instancia o fábrica personalizada de `TemplateBackend`."
+
+#: ../../forms_sessions.md:423
+msgid "Configure via constructor, runtime setter, environment variable (`OXI_TEMPLATE_BACKEND`, `OXI_TEMPLATE_DIR`), or `config.json` (`\"template_backend\"`, `\"template_dir\"`):"
+msgstr "Configúralo mediante el constructor, el método setter en tiempo de ejecución, variables de entorno (`OXI_TEMPLATE_BACKEND`, `OXI_TEMPLATE_DIR`) o `config.json` (`\"template_backend\"`, `\"template_dir\"`):"
+
+#: ../../forms_sessions.md:438
+msgid "Internationalization (i18n)"
+msgstr "Internacionalización (i18n)"
+
+#: ../../forms_sessions.md:440
+msgid "Oxi ships a **zero-dependency, pluggable i18n layer** (`oxi.i18n`) that works out of the box with plain JSON catalogs (`locales/en.json`, `locales/es.json`, `locales/it.json`), in-memory dicts, or standard-library GNU `gettext` (`.mo`) files."
+msgstr "Oxi incluye una **capa i18n sin dependencias e intercambiable** (`oxi.i18n`) que funciona de fábrica con catálogos JSON simples (`locales/en.json`, `locales/es.json`, `locales/it.json`), diccionarios en memoria o archivos GNU `gettext` (`.mo`) de la biblioteca estándar."
+
+#: ../../forms_sessions.md:442
+msgid "Quick Setup"
+msgstr "Configuración rápida"
+
+#: ../../forms_sessions.md:468
+msgid "Locale Resolution Precedence"
+msgstr "Precedencia en la resolución del idioma"
+
+#: ../../forms_sessions.md:470
+msgid "On every request, `app.locale` resolves automatically in order:"
+msgstr "En cada petición, `app.locale` se resuelve automáticamente en este orden:"
+
+#: ../../forms_sessions.md:472
+msgid "**Query parameter** (`?lang=es`, configurable via `query_param`, or `None` to disable)"
+msgstr "**Parámetro de consulta** (`?lang=es`, configurable mediante `query_param`, o `None` para desactivarlo)"
+
+#: ../../forms_sessions.md:473
+msgid "**Session** (`app.session[\"lang\"]`)"
+msgstr "**Sesión** (`app.session[\"lang\"]`)"
+
+#: ../../forms_sessions.md:474
+msgid "**Cookie** (`oxi_lang`)"
+msgstr "**Cookie** (`oxi_lang`)"
+
+#: ../../forms_sessions.md:475
+msgid "**HTTP `Accept-Language` header** with `q`-weight sorting and region fallback (`es-AR` → `es` → `default_locale`)"
+msgstr "**Cabecera HTTP `Accept-Language`** ordenada por pesos `q` y con respaldo regional (`es-AR` → `es` → `default_locale`)"
+
+#: ../../forms_sessions.md:476
+msgid "**`default_locale`** (defaults to `\"en\"`)"
+msgstr "**`default_locale`** (por defecto `\"en\"`)"
+
+#: ../../forms_sessions.md:478
+msgid "Using Translations in `TemplateLight` & Jinja2"
+msgstr "Uso de traducciones en `TemplateLight` y Jinja2"
+
+#: ../../forms_sessions.md:480
+msgid "`app.render(...)` and `app.render_string(...)` automatically inject `t`, `_`, `tn`, `locale`, and `locales`:"
+msgstr "`app.render(...)` y `app.render_string(...)` inyectan automáticamente `t`, `_`, `tn`, `locale` y `locales`:"
+
+#: ../../forms_sessions.md:489
+msgid "In Python or Jinja2, `t` is also directly callable with `{placeholder}` formatting: `t(\"greet\", name=\"Alice\")`."
+msgstr "En Python o Jinja2, `t` también es directamente invocable con formato `{placeholder}`: `t(\"greet\", name=\"Alice\")`."
+
+#: ../../forms_sessions.md:491
+msgid "Pluggable Backends"
+msgstr "Backends intercambiables"
+
+#: ../../forms_sessions.md:493
+msgid "**`JSONI18nBackend`** *(default for path strings)* — loads `<locale>.json` with automatic mtime reload."
+msgstr "**`JSONI18nBackend`** *(predeterminado para cadenas de ruta)* — carga `<locale>.json` con recarga automática por `mtime`."
+
+#: ../../forms_sessions.md:494
+msgid "**`DictI18nBackend`** *(default for `dict` catalogs)* — zero-disk in-memory catalogs."
+msgstr "**`DictI18nBackend`** *(predeterminado para catálogos `dict`)* — catálogos en memoria sin acceso a disco."
+
+#: ../../forms_sessions.md:495
+msgid "**`GettextI18nBackend`** — loads standard GNU `gettext` `.mo` catalogs (`locales/<lang>/LC_MESSAGES/messages.mo`)."
+msgstr "**`GettextI18nBackend`** — carga catálogos estándar `.mo` de GNU `gettext` (`locales/<lang>/LC_MESSAGES/messages.mo`)."
+
+#: ../../forms_sessions.md:496
+msgid "**Custom** — implement the `I18nBackend` protocol (`available_locales`, `get_message`, `get_plural`, `reload`) and pass `i18n=MyBackend()`."
+msgstr "**Personalizado** — implementa el protocolo `I18nBackend` (`available_locales`, `get_message`, `get_plural`, `reload`) y pasa `i18n=MyBackend()`."
+
+#: ../../forms_sessions.md:498
+msgid "See the live **EN · ES · IT** switcher in the Demo App (`rundemo`) on `/` and `/about`."
+msgstr "Mira el selector **EN · ES · IT** en vivo en la aplicación de demostración (`rundemo`) en `/` y `/about`."

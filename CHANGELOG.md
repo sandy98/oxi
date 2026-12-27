@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.9.0] - 2026-12-26 — Multilingual Sphinx Documentation (`en`, `es`, `it`)
+
+### Added
+- **Spanish (`es`) and Italian (`it`) Sphinx documentation (`docs/conf.py`, `docs/locale/{es,it}/LC_MESSAGES/*.po`, `docs/update_i18n.sh`)**: Enabled Sphinx `gettext` i18n (`locale_dirs = ['locale/']`, `gettext_compact = False`) and translated all 8 narrative documentation guides (`index`, `credits`, `quickstart`, `architecture`, `oxiapp`, `realtime`, `forms_sessions`, `studio` — 505 entries each in Spanish and Italian), verified with strict `sphinx -W` builds across `en`, `es`, and `it`. Ready for Read the Docs multi-language publishing (`/en/`, `/es/`, `/it/`).
+
+---
+
 ## [2.8.0] - 2026-12-26 — Zero-Dependency Internationalization (`oxi.i18n`) & Demo App EN/ES/IT Switcher
 
 ### Added

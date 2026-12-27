@@ -1,0 +1,213 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) 2026, Domingo E. Savoretti
+# This file is distributed under the same license as the Oxi package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Oxi \n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-26 21:51-0300\n"
+"PO-Revision-Date: 2026-12-27 00:55+0000\n"
+"Last-Translator: Oxi Documentation Team\n"
+"Language-Team: Italian <it@li.org>\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: ../../architecture.md:2
+msgid "Architecture"
+msgstr "Architettura"
+
+#: ../../architecture.md:5
+msgid "OxiServer is not just a web server; it is a **polyglot web ecosystem**. To achieve performance that rivals Nginx while maintaining the flexibility of Python, OxiServer uses a unique three-tier architecture."
+msgstr "OxiServer non è semplicemente un web server: è un **ecosistema web poliglotta**. Per raggiungere prestazioni paragonabili a quelle di Nginx mantenendo al contempo la flessibilità di Python, OxiServer adotta una particolare architettura a tre livelli."
+
+#: ../../architecture.md:7
+msgid "The Three Tiers"
+msgstr "I tre livelli"
+
+#: ../../architecture.md:10
+msgid "When a request arrives at the server, it flows through three distinct layers:"
+msgstr "Quando una richiesta arriva al server, attraversa tre livelli distinti:"
+
+#: ../../architecture.md:12
+msgid "**The C++ Fast Path (Static & CGI)**"
+msgstr "**Il percorso rapido C++ (Statici e CGI)**"
+
+#: ../../architecture.md:13
+msgid "**The Python Offload (ASGI/WSGI)**"
+msgstr "**L'offload verso Python (ASGI/WSGI)**"
+
+#: ../../architecture.md:14
+msgid "**The Zero-Copy Socket Handoff**"
+msgstr "**Il passaggio del socket zero-copy**"
+
+#: ../../architecture.md:16
+msgid "Here is how they work together."
+msgstr "Ecco come collaborano tra loro."
+
+#: ../../architecture.md:18
+msgid "1\\. The C++ Fast Path"
+msgstr "1\\. Il percorso rapido C++"
+
+#: ../../architecture.md:20
+msgid "If a request is for a static file (like an image, CSS, or HTML file) or a CGI script (like PHP or a `.sh` file), the C++ engine handles it entirely on its own."
+msgstr "Se una richiesta riguarda un file statico (come un'immagine, un CSS o un file HTML) oppure uno script CGI (come PHP o un file `.sh`), il motore C++ la gestisce interamente in autonomia."
+
+#: ../../architecture.md:22
+msgid "**Static files** are served using the Linux `sendfile()` syscall. This is a **zero-copy** operation, meaning the file goes directly from the filesystem cache to the network socket, completely bypassing userspace memory. This is why OxiServer can achieve transfer speeds of **1.45 GB/sec**."
+msgstr "I **file statici** vengono serviti tramite la syscall Linux `sendfile()`. Si tratta di un'operazione **zero-copy**, il che significa che il file passa direttamente dalla cache del filesystem al socket di rete, aggirando completamente la memoria userspace. Ecco perché OxiServer può raggiungere velocità di trasferimento di **1,45 GB/sec**."
+
+#: ../../architecture.md:23
+msgid "**CGI scripts** are executed using `posix_spawn()`. The C++ engine pipes the request body directly to the script's stdin and streams the output back to the client, parsing HTTP headers and `Status:` codes on the fly."
+msgstr "Gli **script CGI** vengono eseguiti tramite `posix_spawn()`. Il motore C++ convoglia il corpo della richiesta direttamente sullo stdin dello script e trasmette in streaming l'output al client, analizzando al volo gli header HTTP e i codici `Status:`."
+
+#: ../../architecture.md:25
+msgid "2\\. The Python Offload"
+msgstr "2\\. L'offload verso Python"
+
+#: ../../architecture.md:27
+msgid "If a request is _not_ a static file (for example, a dynamic API route like `/api/users`), the C++ engine stops and looks for a Python application."
+msgstr "Se una richiesta _non_ riguarda un file statico (ad esempio una rotta API dinamica come `/api/users`), il motore C++ si ferma e cerca un'applicazione Python."
+
+#: ../../architecture.md:29
+msgid "Instead of proxying the request over HTTP to a separate Python process (which is what Nginx + Gunicorn does), OxiServer **embeds the CPython interpreter directly inside the C++ process**."
+msgstr "Invece di inoltrare la richiesta via HTTP a un processo Python separato (come fanno Nginx + Gunicorn), OxiServer **incorpora l'interprete CPython direttamente all'interno del processo C++**."
+
+#: ../../architecture.md:31
+msgid "The C++ server hands the raw socket file descriptor to an `asyncio` event loop running on a dedicated background thread. From that moment on, Python owns the connection."
+msgstr "Il server C++ passa il file descriptor grezzo del socket a un event loop `asyncio` in esecuzione su un thread dedicato in background. Da quel momento in poi, Python prende in carico la connessione."
+
+#: ../../architecture.md:33
+msgid "3\\. The Zero-Copy Socket Handoff"
+msgstr "3\\. Il passaggio del socket zero-copy"
+
+#: ../../architecture.md:35
+msgid "This is the secret sauce. When C++ hands the file descriptor to Python, there is **no data copying** and **no network overhead**."
+msgstr "Questo è l'ingrediente segreto. Quando C++ consegna il file descriptor a Python, non c'è **alcuna copia di dati** e **alcun overhead di rete**."
+
+#: ../../architecture.md:37
+msgid "The Python application reads from and writes to the exact same socket that the C++ engine accepted. The Python `asyncio` loop processes the HTTP request, runs the ASGI application, and sends the response directly back to the client."
+msgstr "L'applicazione Python legge e scrive esattamente sullo stesso socket accettato dal motore C++. Il ciclo `asyncio` di Python elabora la richiesta HTTP, esegue l'applicazione ASGI e invia la risposta direttamente al client."
+
+#: ../../architecture.md:39
+msgid "Once the response is complete, the socket is closed by Python, and the C++ server is notified (via an atomic counter) that the thread is free."
+msgstr "Una volta completata la risposta, il socket viene chiuso da Python e il server C++ viene notificato (tramite un contatore atomico) che il thread è nuovamente libero."
+
+#: ../../architecture.md:41
+msgid "The Polyglot Engines"
+msgstr "I motori poliglotti"
+
+#: ../../architecture.md:44
+msgid "What makes OxiServer unique is that you can swap out the execution engine at runtime without changing a single line of Python code."
+msgstr "Ciò che rende unico OxiServer è la possibilità di sostituire il motore di esecuzione a runtime senza cambiare una sola riga di codice Python."
+
+#: ../../architecture.md:46
+msgid "The C++ Engine (`server`)"
+msgstr "Il motore C++ (`server`)"
+
+#: ../../architecture.md:48
+msgid "The flagship engine (`oxi/src/server.cpp`). It uses embedded CPython for dynamic routes, zero-copy `sendfile()` for static assets, a bounded `OxiThreadPool` (`OXI_CPP_THREADS`) with `SO_REUSEPORT` multi-worker scaling (`-w` / `--workers`), and native OpenSSL TLS 1.2/1.3 + HTTP/2 (`h2` / `h2c`). It is designed for maximum production performance."
+msgstr "Il motore di punta (`oxi/src/server.cpp`). Utilizza CPython incorporato per le rotte dinamiche, `sendfile()` zero-copy per le risorse statiche, un `OxiThreadPool` limitato (`OXI_CPP_THREADS`) con scalabilità multi-worker `SO_REUSEPORT` (`-w` / `--workers`) e OpenSSL TLS 1.2/1.3 nativo + HTTP/2 (`h2` / `h2c`). È progettato per offrire le massime prestazioni in produzione."
+
+#: ../../architecture.md:50
+msgid "The Julia Engine (`server.jl`)"
+msgstr "Il motore Julia (`server.jl`)"
+
+#: ../../architecture.md:52
+msgid "A high-performance engine written in Julia (`oxi/server.jl`), launched via `oxi/run_julia.py` (`--julia` / `--jl`). Unlike the C++ engine (which embeds CPython), the Julia engine spawns a dedicated Python ASGI/WSGI worker (`oxi/server.py --worker --worker-sock <path>`) and hands live TCP client file descriptors across a per-PID **Unix domain socket** (`OXI_JULIA_SOCK`, `/tmp/oxi_julia_python_<pid>.sock`) using POSIX `SCM_RIGHTS` ancillary messages."
+msgstr "Un motore ad alte prestazioni scritto in Julia (`oxi/server.jl`), avviato tramite `oxi/run_julia.py` (`--julia` / `--jl`). A differenza del motore C++ (che incorpora CPython), il motore Julia avvia un worker Python ASGI/WSGI dedicato (`oxi/server.py --worker --worker-sock <path>`) e trasferisce i file descriptor TCP attivi dei client tramite un **socket di dominio Unix** per PID (`OXI_JULIA_SOCK`, `/tmp/oxi_julia_python_<pid>.sock`) utilizzando messaggi ausiliari POSIX `SCM_RIGHTS`."
+
+#: ../../architecture.md:54
+msgid "Key capabilities of the Julia engine:"
+msgstr "Funzionalità principali del motore Julia:"
+
+#: ../../architecture.md:56
+msgid "**Full Protocol Conformance**: Serves static files directly from Julia with RFC 7233 `Range` (`206 Partial Content`) and `HEAD` support, streams `.mp3`/`.mp4` media, executes native CGI and `php-cgi` scripts, and delegates dynamic HTTP, Server-Sent Events (SSE), and RFC 6455 WebSocket connections (respecting `--ws` / `OXI_WS_BACKEND`) to the Python worker with zero payload copying."
+msgstr "**Piena conformità ai protocolli**: serve file statici direttamente da Julia con supporto RFC 7233 `Range` (`206 Partial Content`) e `HEAD`, trasmette in streaming contenuti `.mp3`/`.mp4`, esegue script CGI nativi e `php-cgi` e delega le connessioni HTTP dinamiche, Server-Sent Events (SSE) e WebSocket RFC 6455 (rispettando `--ws` / `OXI_WS_BACKEND`) al worker Python senza alcuna copia del payload."
+
+#: ../../architecture.md:57
+msgid "**Graceful ASGI Lifespan & Signal Handling**: `run_julia.py` translates `SIGTERM` to `SIGINT`; `server.jl` sets `Base.exit_on_sigint(false)` so `run_server`'s `finally` block sends `SIGTERM` to the Python worker, waits for `lifespan.shutdown` to complete, and unlinks the Unix socket cleanly."
+msgstr "**Gestione ordinata di ASGI Lifespan e segnali**: `run_julia.py` traduce `SIGTERM` in `SIGINT`; `server.jl` imposta `Base.exit_on_sigint(false)` in modo che il blocco `finally` di `run_server` invii `SIGTERM` al worker Python, attenda il completamento di `lifespan.shutdown` e rimuova in modo pulito il socket Unix."
+
+#: ../../architecture.md:58
+msgid "**AOT Sysimage Compilation (`oxibuild --julia` / `--jl`)**: To eliminate Julia's ~6–10s cold-start JIT warmup, `oxibuild --julia` compiles a custom `PackageCompiler.jl` sysimage (with `-O1` for lower peak LLVM memory and a free-RAM pre-check) using `oxi/julia_precompile.jl` into a shared per-user cache (`~/.cache/oxi/julia/oxi_sysimage_jl<M.m>_py<M.m>.{so|dylib|dll}` + `.meta.json`, overridable via `OXI_JULIA_SYSIMAGE_DIR`). One build is automatically shared across all virtualenvs and survives `pip install --upgrade oxi`. `run_julia.py` auto-detects the sysimage for **< 1s startup** while keeping `server.jl` dynamically editable, and safely falls back to standard JIT if the active Julia or Python minor version changes (or when `OXI_JULIA_NO_SYSIMAGE=1`)."
+msgstr "**Compilazione AOT Sysimage (`oxibuild --julia` / `--jl`)**: per eliminare il tempo di warmup JIT a freddo di Julia (~6–10s), `oxibuild --julia` compila una sysimage personalizzata con `PackageCompiler.jl` (con `-O1` per ridurre il picco di memoria LLVM e un controllo preliminare della RAM libera) usando `oxi/julia_precompile.jl` in una cache condivisa per utente (`~/.cache/oxi/julia/oxi_sysimage_jl<M.m>_py<M.m>.{so|dylib|dll}` + `.meta.json`, personalizzabile tramite `OXI_JULIA_SYSIMAGE_DIR`). Una singola compilazione viene condivisa automaticamente tra tutti i virtualenv e sopravvive a `pip install --upgrade oxi`. `run_julia.py` rileva automaticamente la sysimage per un **avvio in < 1s** mantenendo `server.jl` modificabile dinamicamente, e ripiega in sicurezza sul JIT standard se cambia la versione minore di Julia o Python attiva (o quando `OXI_JULIA_NO_SYSIMAGE=1`)."
+
+#: ../../architecture.md:59
+msgid "**Multi-Worker Ready**: Binds with `reuseport=true` and works with `-w` / `--workers` and `rundemo --jl`."
+msgstr "**Pronto per il multi-worker**: esegue il bind con `reuseport=true` e funziona con `-w` / `--workers` e `rundemo --jl`."
+
+#: ../../architecture.md:61
+msgid "The Python Engine (`server.py`)"
+msgstr "Il motore Python (`server.py`)"
+
+#: ../../architecture.md:63
+msgid "A pure Python `asyncio` server (`--python` / `--py`). It has zero external dependencies (other than the standard library), supports native TLS 1.2/1.3, HTTP/2 (`h2` / `h2c`), `SO_REUSEPORT` multi-worker scaling, and also serves as the `--worker` backend for the Julia engine. It is the fallback engine and the most portable option."
+msgstr "Un server `asyncio` in puro Python (`--python` / `--py`). Non ha dipendenze esterne (oltre alla libreria standard), supporta TLS 1.2/1.3 nativo, HTTP/2 (`h2` / `h2c`), scalabilità multi-worker `SO_REUSEPORT` e funge anche da backend `--worker` per il motore Julia. È il motore di fallback e l'opzione più portabile."
+
+#: ../../architecture.md:65
+msgid "The ASGI Lifespan Protocol"
+msgstr "Il protocollo ASGI Lifespan"
+
+#: ../../architecture.md:68
+msgid "OxiServer is fully compliant with the ASGI Lifespan protocol across **all three engines** (`--cpp`, `--julia`, and `--python`, verified by `tests/test_conformance.py`). When a Python application is loaded, OxiServer sends a `lifespan.startup` event and **blocks the socket from accepting traffic** until the application sends `lifespan.startup.complete`, and dispatches `lifespan.shutdown` on `SIGINT`/`SIGTERM`."
+msgstr "OxiServer è pienamente conforme al protocollo ASGI Lifespan su **tutti e tre i motori** (`--cpp`, `--julia` e `--python`, verificato da `tests/test_conformance.py`). Quando viene caricata un'applicazione Python, OxiServer invia un evento `lifespan.startup` e **impedisce al socket di accettare traffico** finché l'applicazione non invia `lifespan.startup.complete`, e inoltra `lifespan.shutdown` alla ricezione di `SIGINT`/`SIGTERM`."
+
+#: ../../architecture.md:70
+msgid "If the app fails to start (e.g., a database connection fails), the server exits cleanly with code `1`. This ensures that your server never accepts requests before it is fully ready."
+msgstr "Se l'avvio dell'app fallisce (ad esempio fallisce la connessione al database), il server termina in modo pulito con codice `1`. Ciò garantisce che il server non accetti mai richieste prima di essere completamente pronto."
+
+#: ../../architecture.md:72
+msgid "Unified Access & Error Logging"
+msgstr "Logging unificato di accessi ed errori"
+
+#: ../../architecture.md:75
+msgid "All three engines (`--cpp`, `--julia`, and `--python`) follow the same logging contract:"
+msgstr "Tutti e tre i motori (`--cpp`, `--julia` e `--python`) seguono lo stesso contratto di logging:"
+
+#: ../../architecture.md:77
+msgid "**Dual Output**: Requests and errors are printed to the terminal (`stdout` / `stderr`) with ANSI styling while simultaneously written (with ANSI escape sequences stripped) to `logs/access.log` and `logs/error.log` (the `logs/` directory is created automatically when the server starts serving, never for `-v` / `--help`)."
+msgstr "**Doppio output**: le richieste e gli errori vengono stampati sul terminale (`stdout` / `stderr`) con formattazione ANSI e contemporaneamente scritti (senza le sequenze di escape ANSI) in `logs/access.log` e `logs/error.log` (la directory `logs/` viene creata automaticamente quando il server inizia a servire richieste, mai per `-v` / `--help`)."
+
+#: ../../architecture.md:78
+msgid "**Engine Coordination**: In hybrid modes (C++ embedded Python and Julia's Python `--worker`), Python appends dynamic ASGI access/error entries to the shared `logs/access.log` and `logs/error.log` while the primary server engine owns shutdown archiving."
+msgstr "**Coordinamento tra motori**: nelle modalità ibride (Python incorporato in C++ e `--worker` Python di Julia), Python accoda le voci di accesso/errore ASGI dinamiche nei file condivisi `logs/access.log` e `logs/error.log`, mentre il motore server primario gestisce l'archiviazione allo spegnimento."
+
+#: ../../architecture.md:79
+msgid "**Automatic Shutdown Archiving**: On graceful exit (`SIGINT` / `SIGTERM`), both log files are flushed, closed, and renamed to `logs/access.<YYYY-MM-DD_HH-MM-SS>.log` and `logs/error.<YYYY-MM-DD_HH-MM-SS>.log` (appending `_<pid>` if a same-second collision occurs)."
+msgstr "**Archiviazione automatica allo spegnimento**: a un'uscita ordinata (`SIGINT` / `SIGTERM`), entrambi i file di log vengono svuotati, chiusi e rinominati in `logs/access.<YYYY-MM-DD_HH-MM-SS>.log` e `logs/error.<YYYY-MM-DD_HH-MM-SS>.log` (aggiungendo `_<pid>` in caso di collisione nello stesso secondo)."
+
+#: ../../architecture.md:81
+msgid "Why this Architecture?"
+msgstr "Perché questa architettura?"
+
+#: ../../architecture.md:84
+msgid "Most Python web servers (like Uvicorn or Gunicorn) are single-language. They do everything in Python, which means they are bottlenecked by the GIL and Python's memory management."
+msgstr "La maggior parte dei web server Python (come Uvicorn o Gunicorn) è monolingua. Eseguono tutto in Python, il che significa che sono limitati dal GIL e dalla gestione della memoria di Python."
+
+#: ../../architecture.md:86
+msgid "OxiServer is different. It delegates the \"heavy lifting\" (networking, static file I/O, process spawning) to a compiled language, and only uses Python for what it is best at: writing your application logic."
+msgstr "OxiServer è diverso. Delega il \"lavoro pesante\" (networking, I/O di file statici, avvio di processi) a un linguaggio compilato e utilizza Python solo per ciò in cui eccelle: scrivere la logica della tua applicazione."
+
+#: ../../architecture.md:88
+msgid "Design Philosophy: Batteries Included, Zero Lock-In"
+msgstr "Filosofia di progettazione: Batterie incluse, zero lock-in"
+
+#: ../../architecture.md:91
+msgid "Beneath the polyglot server tiers sits a guiding principle that shapes both **OxiServer** and **OxiApp**: *bundle everything needed to be productive immediately, without locking the user into default choices*."
+msgstr "Alla base dei livelli del server poliglotta c'è un principio guida che plasma sia **OxiServer** sia **OxiApp**: *includere tutto ciò che serve per essere subito produttivi, senza vincolare l'utente alle scelte predefinite*."
+
+#: ../../architecture.md:93
+msgid "**Zero-Dependency Defaults**: Out of the box, Oxi provides native RFC 6455 WebSockets across all three engines, Server-Sent Events (SSE), multipart/JSON/URL-encoded form parsing, file uploads, SQLite-backed sessions, flash messages, templates, static file serving, and CGI/PHP — no extra packages or brittle dependency matrices required just to get started."
+msgstr "**Predefiniti a zero dipendenze**: fin da subito Oxi offre WebSocket RFC 6455 nativi su tutti e tre i motori, Server-Sent Events (SSE), parsing di form multipart/JSON/URL-encoded, upload di file, sessioni su SQLite, messaggi flash, template, servizio di file statici e CGI/PHP — senza pacchetti aggiuntivi né fragili matrici di dipendenze solo per iniziare."
+
+#: ../../architecture.md:94
+msgid "**Standards at Every Boundary**: Because OxiServer and OxiApp communicate strictly through **ASGI 3.0** and **WSGI**, neither side holds the other hostage. You can deploy an `OxiApp` behind Uvicorn, Hypercorn, or Daphne, or deploy FastAPI, Starlette, Flask, or Django on top of `OxiServer`."
+msgstr "**Standard a ogni confine**: poiché OxiServer e OxiApp comunicano rigorosamente tramite **ASGI 3.0** e **WSGI**, nessuna delle due parti tiene in ostaggio l'altra. Puoi distribuire una `OxiApp` dietro Uvicorn, Hypercorn o Daphne, oppure distribuire FastAPI, Starlette, Flask o Django su `OxiServer`."
+
+#: ../../architecture.md:95
+msgid "**Composable & Replaceable Internals**: Sensible defaults should accelerate development, not constrain it. Applications can compose external ASGI/WSGI sub-apps (`app.mount`), customize fallback handling (`app.set_next`), swap WebSocket protocol engines (`--ws oxi|wsproto|websockets|none|module:callable`), plug in alternative session stores (`session_backend=\"sqlite\"|\"memory\"|\"cookie\"|\"redis\"|\"none\"|\"module:attr\"`), and bring third-party libraries for templating or persistence whenever specialized capabilities are needed."
+msgstr "**Componenti interni componibili e sostituibili**: le impostazioni predefinite sensate devono accelerare lo sviluppo, non limitarlo. Le applicazioni possono comporre sotto-app ASGI/WSGI esterne (`app.mount`), personalizzare la gestione di fallback (`app.set_next`), sostituire i motori del protocollo WebSocket (`--ws oxi|wsproto|websockets|none|module:callable`), collegare store di sessione alternativi (`session_backend=\"sqlite\"|\"memory\"|\"cookie\"|\"redis\"|\"none\"|\"module:attr\"`) e integrare librerie di terze parti per templating o persistenza ogniqualvolta servano funzionalità specializzate."

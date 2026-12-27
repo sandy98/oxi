@@ -1,0 +1,221 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) 2026, Domingo E. Savoretti
+# This file is distributed under the same license as the Oxi package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Oxi \n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-26 21:51-0300\n"
+"PO-Revision-Date: 2026-12-27 00:55+0000\n"
+"Last-Translator: Oxi Documentation Team\n"
+"Language-Team: Italian <it@li.org>\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: ../../realtime.md:1
+msgid "Real-Time: WebSockets & Server-Sent Events (SSE)"
+msgstr "Real-Time: WebSocket e Server-Sent Events (SSE)"
+
+#: ../../realtime.md:3
+msgid "`OxiApp` ships with first-class, decorator-driven support for both bidirectional **WebSockets** (`@app.websocket`) and unidirectional **Server-Sent Events** (`@app.sse`), with zero third-party dependencies."
+msgstr "`OxiApp` offre supporto nativo basato su decoratori sia per **WebSocket** bidirezionali (`@app.websocket`) sia per **Server-Sent Events** unidirezionali (`@app.sse`), con zero dipendenze di terze parti."
+
+#: ../../realtime.md:7
+msgid "WebSockets (`@app.websocket`)"
+msgstr "WebSocket (`@app.websocket`)"
+
+#: ../../realtime.md:9
+msgid "Decorate an `async def` coroutine with `@app.websocket(path)` to register a WebSocket endpoint. When a client upgrades to WebSocket at that path, `OxiApp` instantiates a `WebSocket` object (`oxi.tina.websocket.WebSocket`) and passes it to your handler."
+msgstr "Decora una coroutine `async def` con `@app.websocket(path)` per registrare un endpoint WebSocket. Quando un client esegue l'upgrade a WebSocket su quel percorso, `OxiApp` istanzia un oggetto `WebSocket` (`oxi.tina.websocket.WebSocket`) e lo passa al tuo handler."
+
+#: ../../realtime.md:11
+msgid "Quick Echo Server"
+msgstr "Server Echo rapido"
+
+#: ../../realtime.md:35
+msgid "The `WebSocket` Lifecycle & API"
+msgstr "Ciclo di vita e API di `WebSocket`"
+
+#: ../../realtime.md:37
+msgid "**Accept the handshake**: Call `await ws.accept(subprotocol=None, headers=None)` before sending or receiving data. Accepting automatically starts a background **ping/pong heartbeat** task (default: 6 pings per minute, i.e., one ping every 10 seconds) that detects dead peers and tracks round-trip latency."
+msgstr "**Accetta l'handshake**: chiama `await ws.accept(subprotocol=None, headers=None)` prima di inviare o ricevere dati. L'accettazione avvia automaticamente un task in background di **heartbeat ping/pong** (predefinito: 6 ping al minuto, cioè un ping ogni 10 secondi) che rileva i peer inattivi e monitora la latenza round-trip."
+
+#: ../../realtime.md:38
+msgid "**Receive messages**:"
+msgstr "**Ricevi messaggi**:"
+
+#: ../../realtime.md:39
+msgid "`await ws.receive_text() -> str` — Receives a UTF-8 text frame (returns `\"\"` on ping/pong control frames)."
+msgstr "`await ws.receive_text() -> str` — Riceve un frame di testo UTF-8 (restituisce `\"\"` sui frame di controllo ping/pong)."
+
+#: ../../realtime.md:40
+msgid "`await ws.receive_bytes() -> bytes` — Receives a binary frame (returns `b\"\"` on ping/pong control frames)."
+msgstr "`await ws.receive_bytes() -> bytes` — Riceve un frame binario (restituisce `b\"\"` sui frame di controllo ping/pong)."
+
+#: ../../realtime.md:41
+msgid "`await ws.receive_json(mode=\"text\") -> Any` — Receives and parses JSON from text or binary frames (returns `{}` on ping/pong frames)."
+msgstr "`await ws.receive_json(mode=\"text\") -> Any` — Riceve e analizza JSON da frame di testo o binari (restituisce `{}` sui frame ping/pong)."
+
+#: ../../realtime.md:42
+msgid "**Send messages**:"
+msgstr "**Invia messaggi**:"
+
+#: ../../realtime.md:43
+msgid "`await ws.send_text(data: str)`"
+msgstr "`await ws.send_text(data: str)`"
+
+#: ../../realtime.md:44
+msgid "`await ws.send_bytes(data: bytes)`"
+msgstr "`await ws.send_bytes(data: bytes)`"
+
+#: ../../realtime.md:45
+msgid "`await ws.send_json(data: Any, mode=\"text\")`"
+msgstr "`await ws.send_json(data: Any, mode=\"text\")`"
+
+#: ../../realtime.md:46
+msgid "**Disconnect handling & cleanup**:"
+msgstr "**Gestione della disconnessione e pulizia**:"
+
+#: ../../realtime.md:47
+msgid "When the client disconnects, `receive_*()` raises `WSDisconnection(code, reason)`."
+msgstr "Quando il client si disconnette, `receive_*()` solleva `WSDisconnection(code, reason)`."
+
+#: ../../realtime.md:48
+msgid "Call `await ws.close(code=1000, reason=None)` to initiate closure from the server."
+msgstr "Chiama `await ws.close(code=1000, reason=None)` per avviare la chiusura lato server."
+
+#: ../../realtime.md:49
+msgid "Check `ws.closed` or `ws.application_state == CONNECTED` before broadcasting."
+msgstr "Verifica `ws.closed` o `ws.application_state == CONNECTED` prima di inviare messaggi in broadcast."
+
+#: ../../realtime.md:52
+msgid "Because `WebSocket` automatically responds to `ping`/`pong` control frames inside `receive_text()`, `receive_bytes()`, and `receive_json()`, those methods return empty values (`\"\"`, `b\"\"`, `{}`) when a control frame arrives. Always guard with `if not data: continue` in your receive loop."
+msgstr "Poiché `WebSocket` risponde automaticamente ai frame di controllo `ping`/`pong` all'interno di `receive_text()`, `receive_bytes()` e `receive_json()`, questi metodi restituiscono valori vuoti (`\"\"`, `b\"\"`, `{}`) quando arriva un frame di controllo. Proteggi sempre il ciclo di ricezione con `if not data: continue`."
+
+#: ../../realtime.md:55
+msgid "Multi-Client Broadcast Chatroom Pattern"
+msgstr "Pattern di chatroom broadcast multi-client"
+
+#: ../../realtime.md:57
+msgid "Every `WebSocket` instance includes convenient metadata attributes (`ws.name`, `ws.username`, `ws.color`) that make chat and presence systems clean to write:"
+msgstr "Ogni istanza di `WebSocket` include comodi attributi di metadati (`ws.name`, `ws.username`, `ws.color`) che rendono pulita la scrittura di sistemi di chat e presenza:"
+
+#: ../../realtime.md:105
+msgid "Browser WebSocket Client"
+msgstr "Client WebSocket nel browser"
+
+#: ../../realtime.md:115
+msgid "Pluggable Server WebSocket Backends (`--ws`)"
+msgstr "Backend WebSocket server collegabili (`--ws`)"
+
+#: ../../realtime.md:117
+msgid "By default, all three OxiServer engines (C++, Julia, and Python) use Oxi's built-in, zero-dependency RFC 6455 engine (`--ws oxi`). Following Oxi's *\"Batteries Included, Zero Lock-In\"* philosophy, you can swap the server's WebSocket backend at any time via `--ws`, `OXI_WS_BACKEND`, or `\"ws_backend\"` in `config.json`:"
+msgstr "Per impostazione predefinita, tutti e tre i motori di OxiServer (C++, Julia e Python) utilizzano il motore RFC 6455 integrato a zero dipendenze di Oxi (`--ws oxi`). Seguendo la filosofia *\"Batterie incluse, zero lock-in\"* di Oxi, puoi sostituire il backend WebSocket del server in qualsiasi momento tramite `--ws`, `OXI_WS_BACKEND` o `\"ws_backend\"` in `config.json`:"
+
+#: ../../realtime.md:51
+msgid "Backend"
+msgstr "Backend"
+
+#: ../../realtime.md:51
+msgid "Description"
+msgstr "Descrizione"
+
+#: ../../realtime.md:51
+msgid "`oxi` *(default, alias `native`)*"
+msgstr "`oxi` *(predefinito, alias `native`)*"
+
+#: ../../realtime.md:51
+msgid "Built-in RFC 6455 engine (fragmentation, large payloads, automatic Ping/Pong, close codes/reasons, zero dependencies)."
+msgstr "Motore RFC 6455 integrato (frammentazione, payload di grandi dimensioni, Ping/Pong automatico, codici/motivi di chiusura, zero dipendenze)."
+
+#: ../../realtime.md:51
+msgid "`wsproto`"
+msgstr "`wsproto`"
+
+#: ../../realtime.md:51
+msgid "Uses the sans-I/O [`wsproto`](https://python-hyper.org/projects/wsproto/) state machine (enables `permessage-deflate` compression when negotiated)."
+msgstr "Utilizza la macchina a stati sans-I/O [`wsproto`](https://python-hyper.org/projects/wsproto/) (abilita la compressione `permessage-deflate` quando negoziata)."
+
+#: ../../realtime.md:51
+msgid "`websockets`"
+msgstr "`websockets`"
+
+#: ../../realtime.md:51
+msgid "Uses [`websockets`](https://websockets.readthedocs.io/) `>= 11.0` sans-I/O `ServerProtocol`."
+msgstr "Utilizza `ServerProtocol` sans-I/O di [`websockets`](https://websockets.readthedocs.io/) `>= 11.0`."
+
+#: ../../realtime.md:51
+msgid "`none`"
+msgstr "`none`"
+
+#: ../../realtime.md:51
+msgid "Disables WebSocket upgrades (responds with HTTP `403 Forbidden`)."
+msgstr "Disabilita gli upgrade WebSocket (risponde con HTTP `403 Forbidden`)."
+
+#: ../../realtime.md:51
+msgid "`module:callable`"
+msgstr "`module:callable`"
+
+#: ../../realtime.md:51
+msgid "Loads your own `async def handler(scope, reader, writer, app)` coroutine."
+msgstr "Carica la tua coroutine `async def handler(scope, reader, writer, app)` personalizzata."
+
+#: ../../realtime.md:143
+msgid "Server-Sent Events (`@app.sse`)"
+msgstr "Server-Sent Events (`@app.sse`)"
+
+#: ../../realtime.md:145
+msgid "For server-to-client push streams (live clocks, progress bars, stock tickers, activity feeds, AI token streams), decorate an **asynchronous generator** (`async def` using `yield`) with `@app.sse(path)`."
+msgstr "Per flussi push dal server al client (orologi live, barre di avanzamento, ticker di borsa, feed di attività, flussi di token AI), decora un **generatore asincrono** (`async def` con `yield`) con `@app.sse(path)`."
+
+#: ../../realtime.md:147
+msgid "`OxiApp` automatically configures the HTTP response with:"
+msgstr "`OxiApp` configura automaticamente la risposta HTTP con:"
+
+#: ../../realtime.md:149
+msgid "`Content-Type: text/event-stream`"
+msgstr "`Content-Type: text/event-stream`"
+
+#: ../../realtime.md:150
+msgid "`Cache-Control: no-cache`"
+msgstr "`Cache-Control: no-cache`"
+
+#: ../../realtime.md:151
+msgid "`X-Accel-Buffering: no` (disables reverse-proxy buffering)"
+msgstr "`X-Accel-Buffering: no` (disabilita il buffering dei reverse proxy)"
+
+#: ../../realtime.md:153
+msgid "Live Clock Stream Example"
+msgstr "Esempio di stream orologio live"
+
+#: ../../realtime.md:187
+msgid "SSE Wire Format & Stream Lifecycle"
+msgstr "Formato wire SSE e ciclo di vita dello stream"
+
+#: ../../realtime.md:189
+msgid "**Standard event format**: Each SSE message ends with a blank line (`\\n\\n`)."
+msgstr "**Formato standard degli eventi**: ogni messaggio SSE termina con una riga vuota (`\\n\\n`)."
+
+#: ../../realtime.md:190
+msgid "Named event: `f\"event: update\\ndata: {json.dumps(payload)}\\n\\n\"` (listened to via `source.addEventListener(\"update\", ...)`)."
+msgstr "Evento con nome: `f\"event: update\\ndata: {json.dumps(payload)}\\n\\n\"` (ascoltato tramite `source.addEventListener(\"update\", ...)`)."
+
+#: ../../realtime.md:191
+msgid "Default message: `f\"data: {text}\\n\\n\"` (listened to via `source.onmessage = ...`)."
+msgstr "Messaggio predefinito: `f\"data: {text}\\n\\n\"` (ascoltato tramite `source.onmessage = ...`)."
+
+#: ../../realtime.md:192
+msgid "**Closing a finite stream**: Yield an empty string (`\"\"`) or empty bytes (`b\"\"`) — or let the generator return — to terminate the HTTP response cleanly (`more_body: False`)."
+msgstr "**Chiusura di uno stream finito**: produci una stringa vuota (`\"\"`) o byte vuoti (`b\"\"`) — oppure lascia terminare il generatore — per concludere in modo pulito la risposta HTTP (`more_body: False`)."
+
+#: ../../realtime.md:193
+msgid "**Client disconnects**: If the client closes the connection mid-stream, `OxiApp` signals the generator and invokes `await gen.aclose()`, allowing any `try ... finally` block in your generator to release resources (such as unsubscribing from a queue)."
+msgstr "**Disconnessione del client**: se il client chiude la connessione durante lo stream, `OxiApp` segnala il generatore e invoca `await gen.aclose()`, consentendo a qualsiasi blocco `try ... finally` nel generatore di rilasciare le risorse (ad esempio annullando la sottoscrizione da una coda)."
+
+#: ../../realtime.md:208
+msgid "Any regular `@app.get` handler that returns an asynchronous generator is also automatically streamed as `text/event-stream`, while `@app.sse(path)` provides a dedicated, readable route registration specifically for SSE endpoints."
+msgstr "Anche qualsiasi normale handler `@app.get` che restituisce un generatore asincrono viene automaticamente trasmesso come `text/event-stream`, mentre `@app.sse(path)` fornisce una registrazione dedicata e leggibile specificamente per gli endpoint SSE."

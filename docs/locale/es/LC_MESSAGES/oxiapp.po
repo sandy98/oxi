@@ -1,0 +1,334 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) 2026, Domingo E. Savoretti
+# This file is distributed under the same license as the Oxi package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: Oxi \n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-26 21:51-0300\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: ../../oxiapp.md:1
+msgid "OxiApp Framework"
+msgstr "Framework OxiApp"
+
+#: ../../oxiapp.md:3
+msgid "`OxiApp` is a fast, lightweight, batteries-included ASGI 3.0 micro-framework for Python. Built on top of **TinA** (`TinApp` — *Tiny Asynchronous*) and inspired by Bottle and Flask, `OxiApp` gives you an expressive decorator-based API while embracing modern `async`/`await`, WebSockets, Server-Sent Events (SSE), built-in SQLite sessions, form & file upload parsing, and seamless WSGI/ASGI composition."
+msgstr "`OxiApp` es un microframework ASGI 3.0 rápido, ligero y con baterías incluidas para Python. Construido sobre **TinA** (`TinApp` — *Tiny Asynchronous*) e inspirado en Bottle y Flask, `OxiApp` te ofrece una API expresiva basada en decoradores que adopta `async`/`await` moderno, WebSockets, Server-Sent Events (SSE), sesiones SQLite integradas, análisis de formularios y cargas de archivos, y composición fluida de WSGI/ASGI."
+
+#: ../../oxiapp.md:5
+msgid "Because `OxiApp` inherits from `TinApp` (`oxi.tina.tinapp.TinApp`), every routing decorator, session helper, cookie helper, form parser, and real-time primitive defined on `TinApp` is directly available on every `OxiApp` instance."
+msgstr "Como `OxiApp` hereda de `TinApp` (`oxi.tina.tinapp.TinApp`), cada decorador de enrutamiento, auxiliar de sesiones, auxiliar de cookies, analizador de formularios y primitiva en tiempo real definida en `TinApp` está disponible directamente en cada instancia de `OxiApp`."
+
+#: ../../oxiapp.md:9
+msgid "Creating an Application"
+msgstr "Creación de una aplicación"
+
+#: ../../oxiapp.md:11
+msgid "Instantiate `OxiApp` with an optional human-readable name (and an optional initial `state` dictionary):"
+msgstr "Instancia `OxiApp` con un nombre legible opcional (y un diccionario inicial `state` opcional):"
+
+#: ../../oxiapp.md:23
+msgid "Run it on any OxiServer engine without changing your code:"
+msgstr "Ejecútala en cualquier motor de OxiServer sin cambiar tu código:"
+
+#: ../../oxiapp.md:33
+msgid "HTTP Routing Decorators"
+msgstr "Decoradores de enrutamiento HTTP"
+
+#: ../../oxiapp.md:35
+msgid "`OxiApp` provides dedicated decorators for all standard HTTP methods plus a general-purpose `@app.route` decorator:"
+msgstr "`OxiApp` proporciona decoradores dedicados para todos los métodos HTTP estándar, además de un decorador general `@app.route`:"
+
+#: ../../oxiapp.md:0
+msgid "Decorator"
+msgstr "Decorador"
+
+#: ../../oxiapp.md:0
+msgid "HTTP Method(s)"
+msgstr "Método(s) HTTP"
+
+#: ../../oxiapp.md:0
+msgid "Default `content_type`"
+msgstr "`content_type` predeterminado"
+
+#: ../../oxiapp.md:0
+msgid "`@app.get(path, ...)`"
+msgstr "`@app.get(path, ...)`"
+
+#: ../../oxiapp.md:0
+msgid "`GET`"
+msgstr "`GET`"
+
+#: ../../oxiapp.md:0
+msgid "`text/html; charset=utf-8`"
+msgstr "`text/html; charset=utf-8`"
+
+#: ../../oxiapp.md:0
+msgid "`@app.post(path, ...)`"
+msgstr "`@app.post(path, ...)`"
+
+#: ../../oxiapp.md:0
+msgid "`POST`"
+msgstr "`POST`"
+
+#: ../../oxiapp.md:0
+msgid "`@app.put(path, ...)`"
+msgstr "`@app.put(path, ...)`"
+
+#: ../../oxiapp.md:0
+msgid "`PUT`"
+msgstr "`PUT`"
+
+#: ../../oxiapp.md:0
+msgid "`@app.patch(path, ...)`"
+msgstr "`@app.patch(path, ...)`"
+
+#: ../../oxiapp.md:0
+msgid "`PATCH`"
+msgstr "`PATCH`"
+
+#: ../../oxiapp.md:0
+msgid "`@app.delete(path, ...)`"
+msgstr "`@app.delete(path, ...)`"
+
+#: ../../oxiapp.md:0
+msgid "`DELETE`"
+msgstr "`DELETE`"
+
+#: ../../oxiapp.md:0
+msgid "`@app.head(path, ...)`"
+msgstr "`@app.head(path, ...)`"
+
+#: ../../oxiapp.md:0
+msgid "`HEAD`"
+msgstr "`HEAD`"
+
+#: ../../oxiapp.md:0
+msgid "`text/plain; charset=utf-8`"
+msgstr "`text/plain; charset=utf-8`"
+
+#: ../../oxiapp.md:0
+msgid "`@app.route(path, methods=[...], ...)`"
+msgstr "`@app.route(path, methods=[...], ...)`"
+
+#: ../../oxiapp.md:0
+msgid "Any list of methods"
+msgstr "Cualquier lista de métodos"
+
+#: ../../oxiapp.md:47
+msgid "Every HTTP routing decorator also accepts:"
+msgstr "Cada decorador de enrutamiento HTTP también acepta:"
+
+#: ../../oxiapp.md:49
+msgid "`content_type`: Sets the response `Content-Type` header (e.g., `\"application/json\"`, `\"text/plain\"`, `\"image/jpeg\"`)."
+msgstr "`content_type`: Establece la cabecera `Content-Type` de la respuesta (por ejemplo, `\"application/json\"`, `\"text/plain\"`, `\"image/jpeg\"`)."
+
+#: ../../oxiapp.md:50
+msgid "`content_disposition`: Sets the `Content-Disposition` header (defaults to `\"inline\"`; set to `'attachment; filename=\"report.csv\"'` to trigger a file download)."
+msgstr "`content_disposition`: Establece la cabecera `Content-Disposition` (por defecto `\"inline\"`; configúralo en `'attachment; filename=\"report.csv\"'` para forzar la descarga de un archivo)."
+
+#: ../../oxiapp.md:52
+msgid "RESTful & Multi-Method Example"
+msgstr "Ejemplo RESTful y multimétodo"
+
+#: ../../oxiapp.md:98
+msgid "Sync and Async Handlers"
+msgstr "Manejadores síncronos y asíncronos"
+
+#: ../../oxiapp.md:100
+msgid "Route handlers can be either `async def` coroutines or regular synchronous `def` functions. Synchronous handlers are automatically offloaded to a worker thread via `asyncio.to_thread()` so they do not block the event loop:"
+msgstr "Los manejadores de rutas pueden ser corrutinas `async def` o funciones síncronas `def` habituales. Los manejadores síncronos se delegan automáticamente a un hilo de trabajo mediante `asyncio.to_thread()` para no bloquear el bucle de eventos:"
+
+#: ../../oxiapp.md:109
+msgid "Supported Return Values & File Downloads"
+msgstr "Valores de retorno soportados y descargas de archivos"
+
+#: ../../oxiapp.md:111
+msgid "Handlers may return `str`, `bytes`, `int`, `float`, or a `list`/`tuple` of chunks (streamed sequentially). Use `content_type` and `content_disposition` to serve binary files or downloads directly:"
+msgstr "Los manejadores pueden devolver `str`, `bytes`, `int`, `float`, o una `list`/`tuple` de fragmentos (transmitidos secuencialmente). Usa `content_type` y `content_disposition` para servir archivos binarios o descargas directamente:"
+
+#: ../../oxiapp.md:122
+msgid "Dynamic URLs & Path Parameters"
+msgstr "URLs dinámicas y parámetros de ruta"
+
+#: ../../oxiapp.md:124
+msgid "Explicit Placeholders"
+msgstr "Marcadores de posición explícitos"
+
+#: ../../oxiapp.md:126
+msgid "Define dynamic URL segments with `<name>` or typed placeholders `<name:type>` (supported types: `str`, `int`, `float`). You can stack multiple decorators on a single handler to support optional segments:"
+msgstr "Define segmentos de URL dinámicos con `<name>` o marcadores tipados `<name:type>` (tipos soportados: `str`, `int`, `float`). Puedes apilar múltiples decoradores sobre un mismo manejador para admitir segmentos opcionales:"
+
+#: ../../oxiapp.md:139
+msgid "Trailing slashes are normalized automatically (e.g. `/hello/` matches `/hello`)."
+msgstr "Las barras diagonales finales se normalizan automáticamente (por ejemplo, `/hello/` coincide con `/hello`)."
+
+#: ../../oxiapp.md:141
+msgid "Automatic Signature Inference"
+msgstr "Inferencia automática de firma"
+
+#: ../../oxiapp.md:143
+msgid "If a route path contains **no** `<...>` placeholders, `Route` automatically inspects the handler's function signature and appends `/<param>` segments for its parameters:"
+msgstr "Si una ruta **no** contiene marcadores `<...>`, `Route` inspecciona automáticamente la firma de la función manejadora y añade segmentos `/<param>` para sus parámetros:"
+
+#: ../../oxiapp.md:153
+msgid "When a parameter has a default value (e.g., `async def teams(id: int = 0)`), both `/teams` (exact path match) and `/teams/1` (parameterized match) resolve to the same handler."
+msgstr "Cuando un parámetro tiene un valor predeterminado (por ejemplo, `async def teams(id: int = 0)`), tanto `/teams` (coincidencia exacta) como `/teams/1` (coincidencia parametrizada) resuelven al mismo manejador."
+
+#: ../../oxiapp.md:157
+msgid "Redirects, Status Responses & Error Handling"
+msgstr "Redirecciones, respuestas de estado y manejo de errores"
+
+#: ../../oxiapp.md:159
+msgid "Redirects and `204 No Content`"
+msgstr "Redirecciones y `204 No Content`"
+
+#: ../../oxiapp.md:161
+msgid "`OxiApp` provides response helpers that automatically flush any queued `Set-Cookie` headers:"
+msgstr "`OxiApp` proporciona auxiliares de respuesta que envían automáticamente cualquier cabecera `Set-Cookie` en cola:"
+
+#: ../../oxiapp.md:163
+msgid "`await app.redirect(where)` — Sends an HTTP `303 See Other` redirect to `where`."
+msgstr "`await app.redirect(where)` — Envía una redirección HTTP `303 See Other` hacia `where`."
+
+#: ../../oxiapp.md:164
+msgid "`await app.reload(what)` — Sends an HTTP `303 See Other` redirect to reload `what`."
+msgstr "`await app.reload(what)` — Envía una redirección HTTP `303 See Other` para recargar `what`."
+
+#: ../../oxiapp.md:165
+msgid "`await app.nocontent()` — Sends an HTTP `204 No Content` response."
+msgstr "`await app.nocontent()` — Envía una respuesta HTTP `204 No Content`."
+
+#: ../../oxiapp.md:174
+msgid "Raising `TinAException`"
+msgstr "Lanzamiento de `TinAException`"
+
+#: ../../oxiapp.md:176
+msgid "Raise `TinAException(status_code)` anywhere inside a route handler to immediately abort processing and send a styled HTML error page with the matching HTTP status code and reason phrase:"
+msgstr "Lanza `TinAException(status_code)` en cualquier parte de un manejador de ruta para abortar el procesamiento de inmediato y enviar una página de error HTML con estilo junto al código de estado HTTP y la frase de motivo correspondientes:"
+
+#: ../../oxiapp.md:186
+msgid "Custom Error Pages with `app.error()`"
+msgstr "Páginas de error personalizadas con `app.error()`"
+
+#: ../../oxiapp.md:188
+msgid "You can also invoke `app.error(code=404, msg=\"\")` directly from any route handler. The HTTP reason phrase is derived automatically via Python's `http.HTTPStatus` (and any unknown or non-standard status code is safely normalized to `400 Bad Request`), while `scope` and `send` are read automatically from the active request context:"
+msgstr "También puedes invocar `app.error(code=404, msg=\"\")` directamente desde cualquier manejador de ruta. La frase de motivo HTTP se deduce automáticamente mediante `http.HTTPStatus` de Python (y cualquier código desconocido o no estándar se normaliza de forma segura a `400 Bad Request`), mientras que `scope` y `send` se leen automáticamente del contexto de la petición activa:"
+
+#: ../../oxiapp.md:197
+msgid "Unhandled exceptions raised inside route handlers are caught automatically and returned as HTTP `500` responses."
+msgstr "Las excepciones no controladas lanzadas dentro de los manejadores de rutas se capturan automáticamente y se devuelven como respuestas HTTP `500`."
+
+#: ../../oxiapp.md:201
+msgid "Lifespan Hooks"
+msgstr "Hooks de ciclo de vida (Lifespan)"
+
+#: ../../oxiapp.md:203
+msgid "`OxiApp` natively implements the ASGI Lifespan protocol. Register startup and shutdown hooks (either `async def` or regular `def`) using `@app.on_startup` and `@app.on_shutdown`:"
+msgstr "`OxiApp` implementa de forma nativa el protocolo ASGI Lifespan. Registra hooks de inicio y apagado (tanto `async def` como `def` habituales) usando `@app.on_startup` y `@app.on_shutdown`:"
+
+#: ../../oxiapp.md:217
+msgid "Under OxiServer's C++, Julia, and Python engines:"
+msgstr "En los motores C++, Julia y Python de OxiServer:"
+
+#: ../../oxiapp.md:219
+msgid "Startup hooks run **before** the server begins accepting client connections."
+msgstr "Los hooks de inicio se ejecutan **antes** de que el servidor comience a aceptar conexiones de clientes."
+
+#: ../../oxiapp.md:220
+msgid "If a startup hook raises an exception, `OxiApp` sends `lifespan.startup.failed` and the server exits cleanly with code `1`, preventing traffic from hitting a broken instance."
+msgstr "Si un hook de inicio lanza una excepción, `OxiApp` envía `lifespan.startup.failed` y el servidor sale limpiamente con el código `1`, evitando que el tráfico llegue a una instancia defectuosa."
+
+#: ../../oxiapp.md:221
+msgid "Shutdown hooks are guaranteed to run on graceful termination (`Ctrl+C` / `SIGTERM`)."
+msgstr "Se garantiza que los hooks de apagado se ejecuten en un cierre controlado (`Ctrl+C` / `SIGTERM`)."
+
+#: ../../oxiapp.md:225
+msgid "Mounting Sub-Applications"
+msgstr "Montaje de subaplicaciones"
+
+#: ../../oxiapp.md:227
+msgid "Compose complex applications by mounting other ASGI or WSGI applications (such as Flask, FastAPI, Starlette, or another `OxiApp`) under a path prefix:"
+msgstr "Compón aplicaciones complejas montando otras aplicaciones ASGI o WSGI (como Flask, FastAPI, Starlette u otra `OxiApp`) bajo un prefijo de ruta:"
+
+#: ../../oxiapp.md:253
+msgid "WSGI callables are detected and adapted to ASGI automatically. When `src_path == \"/\"` (the default), `OxiApp.mount()` also discovers and mounts non-conflicting secondary routes from mounted `OxiApp` and Flask apps."
+msgstr "Los invocables WSGI se detectan y adaptan automáticamente a ASGI. Cuando `src_path == \"/\"` (el valor predeterminado), `OxiApp.mount()` también descubre y monta rutas secundarias sin conflictos de aplicaciones `OxiApp` y Flask montadas."
+
+#: ../../oxiapp.md:257
+msgid "Chaining a Fallback Application (`set_next`)"
+msgstr "Encadenamiento de una aplicación de respaldo (`set_next`)"
+
+#: ../../oxiapp.md:259
+msgid "While `app.mount()` binds a sub-application to a specific URL prefix, `app.set_next(fallback_app)` sets the **next** application in the fallback chain: if no route in `app` matches an incoming request, control is delegated to the fallback app (WSGI callables are automatically adapted)."
+msgstr "Mientras que `app.mount()` vincula una subaplicación a un prefijo de URL específico, `app.set_next(fallback_app)` define la **siguiente** aplicación en la cadena de respaldo: si ninguna ruta de `app` coincide con una petición entrante, el control se delega a la aplicación de respaldo (los invocables WSGI se adaptan automáticamente)."
+
+#: ../../oxiapp.md:261
+msgid "A common pattern is chaining `oxi.static.static_app` so static assets and CGI/PHP scripts are served even when running exclusively on the pure Python engine:"
+msgstr "Un patrón habitual consiste en encadenar `oxi.static.static_app` para servir archivos estáticos y scripts CGI/PHP incluso cuando se ejecuta exclusivamente sobre el motor Python puro:"
+
+#: ../../oxiapp.md:272
+msgid "You will also see `app.next = static_app` in some examples for pure ASGI callables; calling `app.set_next(...)` is recommended because it works uniformly for both ASGI and WSGI callables."
+msgstr "También verás `app.next = static_app` en algunos ejemplos para invocables ASGI puros; se recomienda llamar a `app.set_next(...)` porque funciona de manera uniforme tanto para invocables ASGI como WSGI."
+
+#: ../../oxiapp.md:277
+msgid "Route Introspection"
+msgstr "Introspección de rutas"
+
+#: ../../oxiapp.md:279
+msgid "`OxiApp` exposes convenient read-only properties for inspecting registered routes at runtime:"
+msgstr "`OxiApp` expone cómodas propiedades de solo lectura para inspeccionar las rutas registradas en tiempo de ejecución:"
+
+#: ../../oxiapp.md:281
+msgid "`app.routes`, `app.ws_routes`, `app.sse_routes` — Underlying route collections."
+msgstr "`app.routes`, `app.ws_routes`, `app.sse_routes` — Colecciones de rutas subyacentes."
+
+#: ../../oxiapp.md:282
+msgid "`app.get_routes`, `app.post_routes`, `app.put_routes`, `app.patch_routes`, `app.delete_routes`, `app.head_routes` — Routes filtered by HTTP method."
+msgstr "`app.get_routes`, `app.post_routes`, `app.put_routes`, `app.patch_routes`, `app.delete_routes`, `app.head_routes` — Rutas filtradas por método HTTP."
+
+#: ../../oxiapp.md:283
+msgid "`app.paths` — List of registered URL path templates."
+msgstr "`app.paths` — Lista de plantillas de rutas URL registradas."
+
+#: ../../oxiapp.md:284
+msgid "`app.functions` — List of registered handler function names."
+msgstr "`app.functions` — Lista de nombres de las funciones manejadoras registradas."
+
+#: ../../oxiapp.md:285
+msgid "`app.patterns` — List of compiled regex pattern strings."
+msgstr "`app.patterns` — Lista de cadenas de patrones regex compilados."
+
+#: ../../oxiapp.md:286
+msgid "`app.routes_info` — List of `(function_name, path, pattern_str)` tuples."
+msgstr "`app.routes_info` — Lista de tuplas `(function_name, path, pattern_str)`."
+
+#: ../../oxiapp.md:287
+msgid "`app.links_list()` — Generates a quick HTML list of `<a href=\"...\">` links for every registered route."
+msgstr "`app.links_list()` — Genera rápidamente una lista HTML de enlaces `<a href=\"...\">` para cada ruta registrada."
+
+#: ../../oxiapp.md:291
+msgid "Next Steps"
+msgstr "Próximos pasos"
+
+#: ../../oxiapp.md:293
+msgid "Build live interactive endpoints with {doc}`Real-Time: WebSockets & SSE <realtime>`."
+msgstr "Crea endpoints interactivos en vivo con {doc}`Tiempo real: WebSockets y SSE <realtime>`."
+
+#: ../../oxiapp.md:294
+msgid "Handle form submissions, file uploads, SQLite sessions, cookies, flash messages, and authentication in {doc}`Forms, Sessions, Cookies & Auth <forms_sessions>`."
+msgstr "Gestiona envíos de formularios, cargas de archivos, sesiones SQLite, cookies, mensajes flash y autenticación en {doc}`Formularios, sesiones, cookies y autenticación <forms_sessions>`."
+
+#: ../../oxiapp.md:295
+msgid "Browse every method and signature in the {doc}`API Reference <api>`."
+msgstr "Consulta cada método y firma en la {doc}`Referencia de la API <api>`."

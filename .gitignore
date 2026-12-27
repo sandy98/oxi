@@ -1,5 +1,6 @@
 docs/.venv/
 docs/_build/
+docs/locale/**/*.mo
 
 .venv/
 .vscode/

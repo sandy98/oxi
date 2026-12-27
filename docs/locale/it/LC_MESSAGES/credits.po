@@ -1,0 +1,65 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) 2026, Domingo E. Savoretti
+# This file is distributed under the same license as the Oxi package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Oxi \n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-26 21:51-0300\n"
+"PO-Revision-Date: 2026-12-27 00:55+0000\n"
+"Last-Translator: Oxi Documentation Team\n"
+"Language-Team: Italian <it@li.org>\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: ../../credits.md:1
+msgid "Credits & Acknowledgements"
+msgstr "Crediti e ringraziamenti"
+
+#: ../../credits.md:3
+msgid "**Oxi** stands on the shoulders of clear thinking and generous open-source writing. We gratefully acknowledge the authors whose ideas and implementations directly shaped Oxi and its predecessor, **TinA**."
+msgstr "**Oxi** poggia sulle spalle di idee chiare e di generosi contributi open-source. Ringraziamo con gratitudine gli autori le cui idee e implementazioni hanno plasmato direttamente Oxi e il suo predecessore, **TinA**."
+
+#: ../../credits.md:7
+msgid "Pure-Python ASGI & WebSocket Foundations — Eduardo Vieyra"
+msgstr "Fondamenta ASGI e WebSocket in puro Python — Eduardo Vieyra"
+
+#: ../../credits.md:9
+msgid "**TinA** (Oxi's direct predecessor) was born out of the idea of creating a pure-Python, standard-library-only ASGI server. That idea was heavily influenced by the wonderful concepts and remarkable implementation exposed by **[Eduardo Vieyra](https://github.com/eduardovra)** in his two-part series:"
+msgstr "**TinA** (il predecessore diretto di Oxi) è nato dall'idea di creare un server ASGI in puro Python basato esclusivamente sulla libreria standard. Quell'idea è stata fortemente influenzata dagli splendidi concetti e dalla notevole implementazione esposti da **[Eduardo Vieyra](https://github.com/eduardovra)** nella sua serie in due parti:"
+
+#: ../../credits.md:11
+msgid "[Writing a Python Web Server From Scratch — Part 1: HTTP](https://eduardovra.github.io/writing-a-python-web-server-from-scratch-part-1-http/)"
+msgstr "[Writing a Python Web Server From Scratch — Part 1: HTTP](https://eduardovra.github.io/writing-a-python-web-server-from-scratch-part-1-http/)"
+
+#: ../../credits.md:12
+msgid "[Writing a Python Web Server From Scratch — Part 2: WebSocket](https://eduardovra.github.io/writing-a-python-web-server-from-scratch-part-2-websocket/)"
+msgstr "[Writing a Python Web Server From Scratch — Part 2: WebSocket](https://eduardovra.github.io/writing-a-python-web-server-from-scratch-part-2-websocket/)"
+
+#: ../../credits.md:14
+msgid "Those foundations still live at the heart of Oxi's zero-dependency Python engine, HTTP parser, and RFC 6455 WebSocket support."
+msgstr "Quelle fondamenta vivono ancora nel cuore del motore Python a zero dipendenze di Oxi, del parser HTTP e del supporto WebSocket RFC 6455."
+
+#: ../../credits.md:18
+msgid "`TemplateLight` Engine — Ned Batchelder"
+msgstr "Motore `TemplateLight` — Ned Batchelder"
+
+#: ../../credits.md:20
+msgid "Oxi's built-in, zero-dependency **`TemplateLight`** template engine (`oxi/tina/template.py`) — compiling templates into fast Python code with variables, dot-notation, filters, loops, conditionals, includes, and `{#extends}` / `{#block}` inheritance — was inspired by **[Ned Batchelder](https://nedbatchelder.com/)**'s classic *Templite* architecture:"
+msgstr "Il motore di template integrato a zero dipendenze di Oxi, **`TemplateLight`** (`oxi/tina/template.py`) — che compila i template in codice Python veloce con variabili, notazione a punti, filtri, cicli, condizionali, inclusioni ed ereditarietà `{#extends}` / `{#block}` — si ispira alla classica architettura *Templite* di **[Ned Batchelder](https://nedbatchelder.com/)**:"
+
+#: ../../credits.md:22
+msgid "[A Template Engine — *500 Lines or Less* (Architecture of Open Source Applications)](https://aosabook.org/en/500L/a-template-engine.html)"
+msgstr "[A Template Engine — *500 Lines or Less* (Architecture of Open Source Applications)](https://aosabook.org/en/500L/a-template-engine.html)"
+
+#: ../../credits.md:26
+msgid "Lineage & Tribute"
+msgstr "Storia e dedica"
+
+#: ../../credits.md:28
+msgid "Oxi builds on the lessons of **Bicchiere** (2022, single-file WSGI + WebSockets) and **TinA** (ASGI + SSE + `TemplateLight`), distilled into a polyglot C++23 / Julia / Python web server and batteries-included ASGI framework. It is dedicated in loving memory to **Oxi**, a faithful companion whose name lives on in every request this server handles."
+msgstr "Oxi raccoglie gli insegnamenti di **Bicchiere** (2022, WSGI + WebSocket in un unico file) e **TinA** (ASGI + SSE + `TemplateLight`), distillati in un server web poliglotta C++23 / Julia / Python e in un framework ASGI \"batteries-included\". È dedicato all'amorevole memoria di **Oxi**, un compagno fedele il cui nome continua a vivere in ogni richiesta gestita da questo server."

@@ -22,4 +22,6 @@ napoleon_google_docstring = True
 napoleon_numpy_docstring = True
 autodoc_member_order = 'bysource'
 html_theme = 'furo'
+locale_dirs = ['locale/']
+gettext_compact = False
 exclude_patterns = ['_build', '.venv']

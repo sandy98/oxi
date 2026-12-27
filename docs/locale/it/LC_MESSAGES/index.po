@@ -1,0 +1,81 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) 2026, Domingo E. Savoretti
+# This file is distributed under the same license as the Oxi package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Oxi \n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-26 21:51-0300\n"
+"PO-Revision-Date: 2026-12-27 00:55+0000\n"
+"Last-Translator: Oxi Documentation Team\n"
+"Language-Team: Italian <it@li.org>\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: ../../index.md:29
+msgid "Getting Started"
+msgstr "Primi passi"
+
+#: ../../index.md:37
+msgid "The Framework (OxiApp)"
+msgstr "Il Framework (OxiApp)"
+
+#: ../../index.md:47
+msgid "API Reference"
+msgstr "Riferimento API"
+
+#: ../../index.md:54
+msgid "Project History"
+msgstr "Storia del progetto"
+
+#: ../../index.md:5
+msgid "🌍 Oxi: The Evolution of the Web"
+msgstr "🌍 Oxi: L'evoluzione del Web"
+
+#: ../../index.md:7
+msgid "🚀 OxiServer: The Polyglot Python Web Engine"
+msgstr "🚀 OxiServer: Il motore web poliglotta per Python"
+
+#: ../../index.md:9
+msgid "🚀 OxiApp: The Post-Modern ASGI Framework"
+msgstr "🚀 OxiApp: Il framework ASGI post-moderno"
+
+#: ../../index.md:11
+msgid "**Write Python once. Deploy it anywhere. At full speed.**"
+msgstr "**Scrivi Python una volta sola. Distribuiscilo ovunque. Alla massima velocità.**"
+
+#: ../../index.md:13
+msgid "OxiServer is a high-performance, polyglot web ecosystem for serving Python applications. It allows you to ship the exact same `OxiApp` codebase to a **1.45 GB/sec C++ engine**, a **fast Julia engine**, or a **pure Python fallback** — with zero code changes."
+msgstr "OxiServer è un ecosistema web poliglotta ad alte prestazioni per servire applicazioni Python. Ti consente di distribuire esattamente la stessa codebase `OxiApp` su un **motore C++ da 1,45 GB/sec**, un **veloce motore Julia** o un **fallback in puro Python**, senza alcuna modifica al codice."
+
+#: ../../index.md:15
+msgid "It's not just another ASGI framework. It's a **unified server** and **batteries-included ASGI micro-framework** that serves static assets at wire speed, runs CGI and PHP natively, hosts ASGI/WSGI apps, speaks WebSockets and Server-Sent Events (SSE) out of the box, and handles forms, file uploads, and SQLite-backed sessions with zero external dependencies."
+msgstr "Non è semplicemente un altro framework ASGI. È un **server unificato** e un **micro-framework ASGI \"batteries-included\"** che serve risorse statiche a velocità di rete, esegue nativamente CGI e PHP, ospita app ASGI/WSGI, supporta nativamente WebSocket e Server-Sent Events (SSE) e gestisce form, upload di file e sessioni basate su SQLite con zero dipendenze esterne."
+
+#: ../../index.md:17
+msgid "🌐 **Try Oxi Live:** Explore the running full-stack Demo App (Auth, Notes CRUD, Admin UI, VisualOxi Form Designer, WebSockets, SSE, and CGI/PHP) at **[https://oxidemo.servepics.com](https://oxidemo.servepics.com)**."
+msgstr "🌐 **Prova Oxi dal vivo:** Esplora l'app demo full-stack in esecuzione (Auth, CRUD Note, Admin UI, Form Designer VisualOxi, WebSocket, SSE e CGI/PHP) su **[https://oxidemo.servepics.com](https://oxidemo.servepics.com)**."
+
+#: ../../index.md:19
+msgid "🧭 Philosophy: Batteries Included, Zero Lock-In"
+msgstr "🧭 Filosofia: Batterie incluse, zero lock-in"
+
+#: ../../index.md:21
+msgid "Oxi is designed to give you every building block expected of a modern web stack — routing, RFC 6455 WebSockets, SSE, form and upload parsing, sessions, flash messages, templates, static serving, and CGI/PHP — **ready to run out of the box**, without ever locking you into its defaults:"
+msgstr "Oxi è progettato per offrirti tutti i componenti fondamentali attesi da uno stack web moderno — routing, WebSocket RFC 6455, SSE, parsing di form e upload, sessioni, messaggi flash, template, servizio di file statici e CGI/PHP — **pronti all'uso fin da subito**, senza mai vincolarti alle sue impostazioni predefinite:"
+
+#: ../../index.md:23
+msgid "**Any ASGI server can run `OxiApp`** (OxiServer, Uvicorn, Hypercorn, Daphne), and **`OxiServer` can run any ASGI or WSGI app** (OxiApp, FastAPI, Starlette, Flask, Django)."
+msgstr "**Qualsiasi server ASGI può eseguire `OxiApp`** (OxiServer, Uvicorn, Hypercorn, Daphne), e **`OxiServer` può eseguire qualsiasi app ASGI o WSGI** (OxiApp, FastAPI, Starlette, Flask, Django)."
+
+#: ../../index.md:24
+msgid "**Any engine at deploy time**: ship the exact same Python code on the C++, Julia, or pure-Python engine."
+msgstr "**Qualsiasi motore al momento del deploy**: distribuisci esattamente lo stesso codice Python sul motore C++, Julia o in puro Python."
+
+#: ../../index.md:25
+msgid "**Defaults, not walls**: sensible zero-dependency implementations work immediately, while standard ASGI/WSGI boundaries, `app.mount()`, `app.set_next()`, and pluggable backends keep your architecture open as your project grows."
+msgstr "**Impostazioni predefinite, non barriere**: implementazioni sensate a zero dipendenze funzionano immediatamente, mentre i confini standard ASGI/WSGI, `app.mount()`, `app.set_next()` e i backend collegabili mantengono aperta la tua architettura man mano che il progetto cresce."
