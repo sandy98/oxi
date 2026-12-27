@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Current version: <strong>2.9.0</strong>
+  Current version: <strong>2.9.1</strong>
 </p>
 
 <p align="center">
@@ -18,6 +18,10 @@
   <a href="https://oxi.readthedocs.io/en/latest/?badge=latest" target="_blank" rel="nofollow">
     <img alt="Documentation Status" src="https://readthedocs.org/projects/oxi/badge/?version=latest" />
   </a>
+</p>
+
+<p align="center">
+  🌐 Docs: <a href="https://oxi.readthedocs.io/en/latest/">English</a> &middot; <a href="https://oxi.readthedocs.io/es/latest/">Español</a> &middot; <a href="https://oxi.readthedocs.io/it/latest/">Italiano</a>
 </p>
 
 ## 🌍 Oxi: The evolution of the web

@@ -680,7 +680,7 @@ async def about_oxi():
                 companion whose name lives on in every request this server handles.
             </p>
             <div class="oxi-actions">
-                <a class="oxi-btn" href="https://oxi.readthedocs.io" target="_blank" rel="noopener">{html.escape(app.t("about.read_docs"))}</a>
+                <a class="oxi-btn" href="https://oxi.readthedocs.io/{html.escape(cur_loc)}/latest/" target="_blank" rel="noopener">{html.escape(app.t("about.read_docs"))}</a>
                 <a class="oxi-btn oxi-btn-accent" href="https://github.com/sandy98/oxi" target="_blank" rel="noopener">{html.escape(app.t("about.github_repo"))}</a>
                 <a class="oxi-btn oxi-btn-accent" href="https://pypi.org/project/oxi/" target="_blank" rel="noopener">{html.escape(app.t("about.pypi_pkg"))}</a>
                 <a class="oxi-btn oxi-btn-alt" href="/">{html.escape(app.t("about.home"))}</a>

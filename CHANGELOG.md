@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.9.1] - 2026-12-27 — Visible Multilingual Docs Switcher & Locale-Aware Demo Docs Links
+
+### Added
+- **Visible `🌐 English · Español · Italiano` docs switcher (`docs/conf.py`)**: Added an always-visible Furo top announcement bar highlighting the active language and preserving the current subpage & anchor when switching between `/en/`, `/es/`, and `/it/` on Read the Docs.
+- **Locale-aware Docs links (`oxi/apps/demo.py`, `oxi/apps/templates/index.html`, `README.md`)**: Demo App **Docs** links on `/` and `/about` now point to `https://oxi.readthedocs.io/{locale}/latest/`, and `README.md` includes direct English, Spanish, and Italian documentation links under the header badges.
+
+---
+
 ## [2.9.0] - 2026-12-26 — Multilingual Sphinx Documentation (`en`, `es`, `it`)
 
 ### Added

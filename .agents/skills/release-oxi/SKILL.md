@@ -48,10 +48,15 @@ Follow these steps in order whenever releasing a new version of `oxi`.
      ```
    - Include only the subsections (`Added`, `Changed`, `Fixed`, `Removed`) that apply to the actual changes in the diff.
 
-4. **Verify documentation (when docs or docstrings changed)**
-   - Run a strict Sphinx build to ensure zero warnings:
+4. **Verify documentation & sync i18n translations (when docs or docstrings changed)**
+   - If any narrative doc in `docs/` (`index.md`, `credits.md`, `quickstart.md`, `architecture.md`, `oxiapp.md`, `realtime.md`, `forms_sessions.md`, `studio.md`) changed:
+     - Run `./docs/update_i18n.sh` to refresh `docs/locale/{es,it}/LC_MESSAGES/*.po`.
+     - Translate any new or `#, fuzzy` entries in `docs/locale/es/LC_MESSAGES/*.po` and `docs/locale/it/LC_MESSAGES/*.po`, removing `#, fuzzy` once updated, and validate with `msgfmt --check -o /dev/null`.
+   - Run strict Sphinx builds to ensure zero warnings across all languages:
      ```bash
-     PYTHONPATH=docs/.venv/lib/python3.10/site-packages python3 -m sphinx -W -b html docs docs/_build/html
+     PYTHONPATH=docs/.venv/lib/python3.10/site-packages python3 -m sphinx -W -b html -D language=en docs docs/_build/html
+     PYTHONPATH=docs/.venv/lib/python3.10/site-packages python3 -m sphinx -W -b html -D language=es docs docs/_build/html_es
+     PYTHONPATH=docs/.venv/lib/python3.10/site-packages python3 -m sphinx -W -b html -D language=it docs docs/_build/html_it
      ```
 
 5. **Sync with GitHub**
