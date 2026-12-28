@@ -38,28 +38,30 @@ oxi-studio models oxi.apps.demo --json # Emit JSON schema array
 
 ## 2. New App Generator (`makeapp` / `oxi-studio new`)
 
-Generate a ready-to-run, **mobile-first, installable PWA** `OxiApp` project with `@esavoretti/flexmenu` navigation, `static/css/styles.css`, `manifest.json`, `sw.js`, and stock app icons:
+Generate a ready-to-run, **mobile-first, installable PWA** `OxiApp` project using `TemplateLight` `{#extends "layout.html" #}` inheritance, an always-visible `<flex-menu>` navbar & footer, `static/css/styles.css`, `manifest.json`, `sw.js`, and stock app icons:
 
 ```bash
 makeapp myapp                   # aliases: oxi-studio new myapp, scaffolding myapp
-# Or include the full Oxi Demo App mounted at /demo:
+# Or copy a complete standalone Oxi Demo App (app.py, static/, templates/, locales/) to tweak freely:
 makeapp myapp --demo
 ```
 
-Generated layout:
+Generated layout (default):
 
 ```text
 myapp/
-├── app.py                      # OxiApp with routes (and mounted /demo when --demo is passed)
-├── demo.py                     # Copied automatically when --demo is passed
+├── app.py                      # OxiApp routes rendering child templates
 ├── templates/
-│   └── index.html              # Mobile-first PWA template with <flex-menu>, manifest & icons
+│   ├── layout.html             # Base mobile-first sticky shell (<flex-menu> navbar + footer)
+│   ├── index.html              # Home page ({#extends "layout.html" #})
+│   ├── contents.html           # Contents page ({#extends "layout.html" #})
+│   └── about.html              # About page ({#extends "layout.html" #})
 └── static/
     ├── manifest.json           # Web App Manifest (display: standalone)
     ├── sw.js                   # Network-first Service Worker for PWA installability
     ├── favicon.ico
-    ├── css/styles.css          # Mobile-first stylesheet (breakpoints, safe-area insets, .grid, .btn)
-    ├── js/index.js             # Hash navigation + Service Worker registration
+    ├── css/styles.css          # Mobile-first sticky-shell stylesheet (100dvh, safe-area insets, .grid, .btn)
+    ├── js/index.js             # Service Worker registration
     ├── js/oxi-password.js      # Bundled <oxi-password> Web Component
     └── img/
         ├── app-icon.svg        # Customizable circular SVG stock icon (project initials)
@@ -67,6 +69,8 @@ myapp/
         ├── app-icon-512.png    # 512x512 PNG icon for PWA install prompt & splash screen
         └── oxi_logo.png
 ```
+
+When `--demo` is passed, `makeapp` copies Oxi's complete Demo App directly into `myapp/` (`app.py`, `templates/`, `static/`, and `locales/`) so you can run `oxiserver app:app --dev` and customize everything freely.
 
 ---
 

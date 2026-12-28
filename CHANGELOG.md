@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.9.4] - 2026-12-28 — Refactored `makeapp` (`layout.html` Inheritance & Standalone `--demo` Copy)
+
+### Changed
+- **`makeapp` / `oxi.scaffolding` template inheritance & sticky layout (`oxi/scaffolding.py`)**: Refactored default project scaffolding to use `TemplateLight` `{#extends "layout.html" #}` / `{#block contents #}` inheritance (`templates/layout.html`, `index.html`, `contents.html`, `about.html`) with the same mobile-first sticky navbar + footer + vertically scrollable `<main class="oxi-main">` (`100dvh`) shell as the Demo App (without the language selector).
+- **Standalone `--demo` copy mode (`makeapp <name> --demo`)**: Instead of mounting `demo.py` inside a wrapper `app.py`, `--demo` now copies the complete, self-contained Demo App (`app.py`, `static/`, `templates/`, `locales/`) directly into the target directory so users can run `oxiserver app:app --dev` and customize it freely.
+- **Tests & Docs (`tests/test_scaffolding.py`, `docs/studio.md`, `docs/locale/{es,it}/LC_MESSAGES/studio.po`)**: Updated scaffolding unit tests (including rendering all generated child templates) and refreshed English, Spanish, and Italian documentation.
+
+---
+
 ## [2.9.3] - 2026-12-27 — Demo App Template Inheritance, Sticky Mobile Shell & Iframe Framing
 
 ### Changed

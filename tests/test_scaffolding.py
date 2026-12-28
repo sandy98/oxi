@@ -16,7 +16,10 @@ class TestScaffoldingAndWebComponents(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             proj = scaffold_project(Path(td) / "myapp")
             self.assertTrue((proj / "app.py").is_file())
+            self.assertTrue((proj / "templates" / "layout.html").is_file())
             self.assertTrue((proj / "templates" / "index.html").is_file())
+            self.assertTrue((proj / "templates" / "contents.html").is_file())
+            self.assertTrue((proj / "templates" / "about.html").is_file())
             self.assertTrue((proj / "static" / "css" / "styles.css").is_file())
             self.assertTrue((proj / "static" / "js" / "index.js").is_file())
             pw_js = proj / "static" / "js" / "oxi-password.js"
@@ -24,10 +27,12 @@ class TestScaffoldingAndWebComponents(unittest.TestCase):
             self.assertIn('customElements.define("oxi-password"', pw_js.read_text(encoding="utf-8"))
             self.assertFalse((proj / "demo.py").exists())
 
-            # Mobile-first CSS & PWA installability plumbing
+            # Mobile-first sticky shell CSS & PWA installability plumbing
             css = (proj / "static" / "css" / "styles.css").read_text(encoding="utf-8")
             self.assertIn("@media (min-width: 640px)", css)
             self.assertIn("safe-area-inset-bottom", css)
+            self.assertIn("main.oxi-main", css)
+            self.assertIn("footer.oxi-footer", css)
 
             manifest = json.loads((proj / "static" / "manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["name"], "myapp")
@@ -43,20 +48,45 @@ class TestScaffoldingAndWebComponents(unittest.TestCase):
             self.assertTrue((proj / "static" / "img" / "app-icon-512.png").is_file())
             self.assertTrue((proj / "static" / "favicon.ico").is_file())
 
-            idx_html = (proj / "templates" / "index.html").read_text(encoding="utf-8")
-            self.assertIn('<link rel="manifest" href="/manifest.json">', idx_html)
-            self.assertIn('href="/img/app-icon.svg"', idx_html)
+            layout_html = (proj / "templates" / "layout.html").read_text(encoding="utf-8")
+            self.assertIn('<link rel="manifest" href="/manifest.json">', layout_html)
+            self.assertIn('href="/img/app-icon.svg"', layout_html)
+            self.assertIn('<nav class="oxi-nav">', layout_html)
+            self.assertIn('<main class="oxi-main">', layout_html)
+            self.assertIn('<footer class="oxi-footer">', layout_html)
+            self.assertNotIn("/lang/", layout_html)
+
+            for child in ("index.html", "contents.html", "about.html"):
+                child_src = (proj / "templates" / child).read_text(encoding="utf-8")
+                self.assertIn('{#extends "layout.html" #}', child_src)
+
+            # Verify TemplateLight actually renders all scaffolded child templates
+            from oxi.template_backends import TinaTemplateBackend
+            tb = TinaTemplateBackend(template_dir=str(proj / "templates"))
+            for child in ("index.html", "contents.html", "about.html"):
+                rendered = tb.render(child, version="2.9.4")
+                self.assertIn('<nav class="oxi-nav">', rendered)
+                self.assertIn('<footer class="oxi-footer">', rendered)
+                self.assertIn("2.9.4", rendered)
+
             idx_js = (proj / "static" / "js" / "index.js").read_text(encoding="utf-8")
             self.assertIn("serviceWorker.register('/sw.js')", idx_js)
 
     def test_scaffold_with_demo(self):
         with tempfile.TemporaryDirectory() as td:
             proj = scaffold_project(Path(td) / "myapp_demo", include_demo=True)
-            self.assertTrue((proj / "demo.py").is_file())
+            self.assertTrue((proj / "app.py").is_file())
+            self.assertFalse((proj / "demo.py").exists())
             self.assertTrue((proj / "static" / "css" / "index.css").is_file())
             self.assertTrue((proj / "static" / "js" / "oxi-password.js").is_file())
-            idx_html = (proj / "templates" / "index.html").read_text(encoding="utf-8")
-            self.assertIn('href="/demo"', idx_html)
+            self.assertTrue((proj / "templates" / "layout.html").is_file())
+            self.assertTrue((proj / "templates" / "iframe.html").is_file())
+            self.assertTrue((proj / "templates" / "index.html").is_file())
+            self.assertTrue((proj / "locales" / "en.json").is_file())
+            self.assertTrue((proj / "locales" / "es.json").is_file())
+            self.assertTrue((proj / "locales" / "it.json").is_file())
+            app_src = (proj / "app.py").read_text(encoding="utf-8")
+            self.assertIn("Oxi Demo App", app_src)
 
     def test_oxi_password_visualform_codegen_and_serving(self):
         spec = {

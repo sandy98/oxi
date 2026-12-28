@@ -10,11 +10,12 @@ from pathlib import Path
 
 OXI_PKG_DIR = Path(__file__).resolve().parent
 
-MOBILE_FIRST_CSS = """/* Mobile-first base styles for your Oxi application */
+MOBILE_FIRST_CSS = """/* Mobile-first sticky shell & base styles for your Oxi application */
 :root {
     --oxi-primary: #008080;
     --oxi-primary-dark: #006666;
     --oxi-accent: #4682b4;
+    --oxi-accent-dark: #356691;
     --oxi-bg: #f4f6f8;
     --oxi-card: #ffffff;
     --oxi-text: #1f2933;
@@ -33,23 +34,27 @@ MOBILE_FIRST_CSS = """/* Mobile-first base styles for your Oxi application */
 html {
     font-size: 16px;
     -webkit-text-size-adjust: 100%;
+    height: 100%;
 }
 
 body {
     margin: 0;
     padding: 0;
-    min-height: 100dvh;
+    height: 100vh;
+    height: 100dvh;
     display: flex;
     flex-direction: column;
+    overflow: hidden;
     background-color: var(--oxi-bg);
     color: var(--oxi-text);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     line-height: 1.55;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-nav {
+nav.oxi-nav {
+    flex: 0 0 auto;
     width: 100%;
+    z-index: 20;
     padding-top: env(safe-area-inset-top, 0px);
 }
 
@@ -59,12 +64,47 @@ flex-menu:not(:defined) {
     transition: opacity 0.25s ease;
 }
 
-main {
+main.oxi-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding-top: 2.5rem;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    display: flex;
+    flex-direction: column;
+}
+
+.oxi-container {
     width: 100%;
     max-width: 960px;
     margin: 0 auto;
     padding: 1rem;
     flex: 1;
+}
+
+.oxi-hero {
+    text-align: center;
+    padding: 1.25rem 1rem 1rem;
+}
+
+.oxi-logo {
+    width: 80px;
+    height: 80px;
+    border-radius: 16px;
+    object-fit: cover;
+    box-shadow: var(--oxi-shadow);
+    margin-bottom: 0.75rem;
+}
+
+.oxi-badge {
+    display: inline-block;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    background: #e0f2f1;
+    color: var(--oxi-primary-dark);
+    font-size: 0.82rem;
+    font-weight: 600;
 }
 
 .card {
@@ -108,6 +148,14 @@ main {
     text-decoration: none;
 }
 
+.btn-accent {
+    background: var(--oxi-accent);
+}
+
+.btn-accent:hover {
+    background: var(--oxi-accent-dark);
+}
+
 h1, h2, h3 {
     color: var(--oxi-accent);
     margin-top: 0;
@@ -116,6 +164,14 @@ h1, h2, h3 {
 
 h1 {
     font-size: clamp(1.5rem, 4.5vw, 2.2rem);
+}
+
+code {
+    background: #eaf0f6;
+    color: #102a43;
+    padding: 0.12rem 0.38rem;
+    border-radius: 4px;
+    font-size: 0.9em;
 }
 
 img, video {
@@ -132,21 +188,21 @@ a:hover {
     text-decoration: underline;
 }
 
-footer {
+footer.oxi-footer {
+    flex: 0 0 auto;
     text-align: center;
-    padding: 1rem;
+    padding: 0.65rem 1rem max(0.65rem, env(safe-area-inset-bottom, 0px));
     font-family: monospace;
-    font-size: 0.85rem;
+    font-size: 0.82rem;
     color: var(--oxi-muted);
     border-top: 1px solid var(--oxi-border);
     background: #fff;
-    margin-top: auto;
 }
 
 /* Tablet enhancements */
 @media (min-width: 640px) {
-    main {
-        padding: 1.75rem 1.5rem;
+    .oxi-container {
+        padding: 1.5rem 1.25rem;
     }
 
     .card {
@@ -167,23 +223,6 @@ footer {
 """
 
 INDEX_JS = """console.log('Loaded');
-
-document.addEventListener('DOMContentLoaded', () => {
-    const hashRoutes = {
-        '#home': '/',
-        '#contents': '/contents',
-        '#about': '/about',
-    };
-
-    const navigateForHash = () => {
-        const target = hashRoutes[window.location.hash];
-        if (target && window.location.pathname !== target) {
-            window.location.assign(target);
-        }
-    };
-
-    window.addEventListener('hashchange', navigateForHash);
-});
 
 // Register PWA Service Worker for installability & offline shell caching
 if ('serviceWorker' in navigator) {
@@ -304,14 +343,8 @@ def build_stock_icon_svg(project_name: str) -> str:
 """
 
 
-def build_index_template(include_demo: bool = False, project_name: str = "Oxi App") -> str:
-    demo_item = ""
-    if include_demo:
-        demo_item = (
-            '            <menu-item href="/demo" use-default-handler>\n'
-            '                Demo\n'
-            '            </menu-item>\n'
-        )
+def build_layout_template(project_name: str = "Oxi App") -> str:
+    """Return the base ``templates/layout.html`` shell extended by all pages."""
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -323,7 +356,7 @@ def build_index_template(include_demo: bool = False, project_name: str = "Oxi Ap
     <meta name="apple-mobile-web-app-title" content="{project_name}">
     <meta property="og:title" content="{project_name}">
     <meta property="og:image" content="/img/app-icon-512.png">
-    <title>{{{{ title }}}} &mdash; {project_name}</title>
+    <title>{{#block title #}}{project_name}{{#endblock #}}</title>
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" type="image/svg+xml" href="/img/app-icon.svg">
     <link rel="icon" type="image/png" sizes="192x192" href="/img/app-icon-192.png">
@@ -331,46 +364,111 @@ def build_index_template(include_demo: bool = False, project_name: str = "Oxi Ap
     <link rel="stylesheet" href="/css/styles.css">
     <script src="https://unpkg.com/@esavoretti/flexmenu" type="module"></script>
     <script src="/js/index.js" type="module"></script>
+    {{#block extra_head #}}{{#endblock #}}
 </head>
 <body>
-    <nav>
+    <nav class="oxi-nav">
         <flex-menu bg-color="teal">
-            <menu-item href="#home" use-default-handler>
+            <menu-item href="/" use-default-handler>
                 Home
             </menu-item>
-            <menu-item href="#contents" use-default-handler>
+            <menu-item href="/contents" use-default-handler>
                 Contents
             </menu-item>
-{demo_item}            <menu-item href="#about" use-default-handler>
+            <menu-item href="/about" use-default-handler>
                 About
             </menu-item>
         </flex-menu>
     </nav>
-    <main>
-        <section class="card">
-            {{{{ contents }}}}
-        </section>
+
+    <main class="oxi-main">
+        {{#block contents #}}{{#endblock #}}
     </main>
-    <footer>
-        Powered by OxiServer &amp; OxiApp
+
+    <footer class="oxi-footer">
+        {project_name} &mdash; Powered by OxiServer &amp; OxiApp v.{{{{ version }}}}
     </footer>
+    {{#block extra_scripts #}}{{#endblock #}}
 </body>
 </html>
 """
 
 
-def build_app_py(project_name: str, include_demo: bool = False) -> str:
-    if include_demo:
-        next_setup = """from demo import app as demo_app
+def build_index_template(project_name: str = "Oxi App") -> str:
+    """Return ``templates/index.html`` extending ``layout.html``."""
+    return f"""{{#extends "layout.html" #}}
 
-# Mount the Oxi demo home at /demo and chain remaining demo/static routes
-app.mount(demo_app, "/demo", "/home")
-app.set_next(demo_app)
-"""
-    else:
-        next_setup = """app.set_next(static_app)
+{{#block title #}}Home &mdash; {project_name}{{#endblock #}}
+
+{{#block contents #}}
+<div class="oxi-container">
+    <section class="oxi-hero">
+        <img src="/img/app-icon.svg" alt="{project_name} Logo" class="oxi-logo">
+        <h1>Welcome to {project_name}!</h1>
+        <p style="color: var(--oxi-muted); max-width: 560px; margin: 0 auto 0.75rem;">
+            Your new mobile-first, installable PWA <strong>Oxi</strong> application is up and running.
+        </p>
+        <span class="oxi-badge">Oxi v.{{{{ version }}}}</span>
+    </section>
+
+    <section class="grid">
+        <article class="card">
+            <h2>Template Inheritance</h2>
+            <p>Edit <code>templates/layout.html</code> for the shared navbar &amp; footer, and extend it in every page via <code>&#123;#extends "layout.html" #&#125;</code>.</p>
+            <a class="btn" href="/contents">Explore Contents</a>
+        </article>
+        <article class="card">
+            <h2>Routes &amp; Models</h2>
+            <p>Add async routes, WebSockets, SSE, <code>OxiModel</code> tables, or pluggable auth right inside <code>app.py</code>.</p>
+            <a class="btn btn-accent" href="/about">About This App</a>
+        </article>
+        <article class="card">
+            <h2>PWA Ready</h2>
+            <p>Customize <code>static/css/styles.css</code>, <code>static/manifest.json</code>, and <code>static/img/app-icon.svg</code> to match your brand.</p>
+        </article>
+    </section>
+</div>
+{{#endblock #}}
 """
 
+
+def build_contents_template(project_name: str = "Oxi App") -> str:
+    """Return ``templates/contents.html`` extending ``layout.html``."""
+    return f"""{{#extends "layout.html" #}}
+
+{{#block title #}}Contents &mdash; {project_name}{{#endblock #}}
+
+{{#block contents #}}
+<div class="oxi-container">
+    <section class="card">
+        <h1>Contents</h1>
+        <p>Add your application sections, <code>OxiModel</code> CRUD views, forms, and API endpoints here.</p>
+        <p><a class="btn" href="/">Back to Home</a></p>
+    </section>
+</div>
+{{#endblock #}}
+"""
+
+
+def build_about_template(project_name: str = "Oxi App") -> str:
+    """Return ``templates/about.html`` extending ``layout.html``."""
+    return f"""{{#extends "layout.html" #}}
+
+{{#block title #}}About &mdash; {project_name}{{#endblock #}}
+
+{{#block contents #}}
+<div class="oxi-container">
+    <section class="card">
+        <h1>About {project_name}</h1>
+        <p>Built with <strong>Oxi v.{{{{ version }}}}</strong> &mdash; Batteries Included, Zero Lock-In.</p>
+        <p><a class="btn" href="/">Back to Home</a></p>
+    </section>
+</div>
+{{#endblock #}}
+"""
+
+
+def build_app_py(project_name: str) -> str:
     return f'''# -*- coding: utf-8 -*-
 """Main OxiApp entry point for {project_name}."""
 
@@ -380,35 +478,28 @@ from oxi.static import static_app
 app = OxiApp("{project_name}", template_dir="templates")
 
 
+async def _render_page(template_name: str, **context):
+    context.setdefault("version", app.version)
+    return await app.render(template_name, **context)
+
+
 @app.get("/")
 async def home():
-    body = """
-    <h1 id="home">Welcome to {project_name}!</h1>
-    <p>Your new mobile-first <strong>Oxi</strong> application is up and running.</p>
-    <p>Edit <code>app.py</code>, <code>templates/index.html</code>, and <code>static/css/styles.css</code> to start building.</p>
-    """
-    return await app.render("index.html", title="Home", contents=body)
+    return await _render_page("index.html")
 
 
 @app.get("/contents")
 async def contents():
-    body = """
-    <h1 id="contents">Contents</h1>
-    <p>Add your application sections, models, forms, and API endpoints here.</p>
-    """
-    return await app.render("index.html", title="Contents", contents=body)
+    return await _render_page("contents.html")
 
 
 @app.get("/about")
 async def about():
-    body = f"""
-    <h1 id="about">About {project_name}</h1>
-    <p>Built with <strong>Oxi v.{{app.version}}</strong> &mdash; Batteries Included, Zero Lock-In.</p>
-    """
-    return await app.render("index.html", title="About", contents=body)
+    return await _render_page("about.html")
 
 
-{next_setup}'''
+app.set_next(static_app)
+'''
 
 
 def write_file(path: Path, content: str, executable: bool = False) -> None:
@@ -419,9 +510,42 @@ def write_file(path: Path, content: str, executable: bool = False) -> None:
     print(f"  📄 Created {path}")
 
 
+def _copy_demo_project(target_dir: Path) -> Path:
+    """Copy a complete, standalone, editable Oxi Demo App into ``target_dir``."""
+    apps_dir = OXI_PKG_DIR / "apps"
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    # Copy demo.py as app.py so `oxiserver app:app --dev` works directly
+    shutil.copy2(apps_dir / "demo.py", target_dir / "app.py")
+    print(f"  📋 Copied {target_dir / 'app.py'} (from Oxi Demo App)")
+
+    # Copy static/, templates/, and locales/
+    for subdir in ("static", "templates", "locales"):
+        src = apps_dir / subdir
+        if src.is_dir():
+            dst = target_dir / subdir
+            shutil.copytree(
+                src,
+                dst,
+                dirs_exist_ok=True,
+                ignore=shutil.ignore_patterns(".venv", "__pycache__", "*.pyc", "*.sqlite*", "*.bak"),
+            )
+            print(f"  📦 Copied {dst}")
+
+    return target_dir
+
+
 def scaffold_project(target_dir: Path, *, include_demo: bool = False, app_name: str | None = None) -> Path:
-    """Create the Oxi project directory structure inside ``target_dir``."""
+    """Create the Oxi project directory structure inside ``target_dir``.
+
+    When ``include_demo=True``, copies a complete standalone copy of the Oxi
+    Demo App (``app.py``, ``static/``, ``templates/``, ``locales/``) ready to
+    run and customize freely.
+    """
     target_dir = Path(target_dir).resolve()
+    if include_demo:
+        return _copy_demo_project(target_dir)
+
     project_name = app_name or target_dir.name or "My Oxi App"
 
     # Required directories
@@ -430,7 +554,7 @@ def scaffold_project(target_dir: Path, *, include_demo: bool = False, app_name: 
     (target_dir / "static" / "css").mkdir(parents=True, exist_ok=True)
     (target_dir / "templates").mkdir(parents=True, exist_ok=True)
 
-    # Static assets (mobile-first CSS, JS + PWA manifest & service worker)
+    # Static assets (mobile-first sticky shell CSS, JS + PWA manifest & service worker)
     write_file(target_dir / "static" / "js" / "index.js", INDEX_JS)
     write_file(target_dir / "static" / "css" / "styles.css", MOBILE_FIRST_CSS)
     write_file(target_dir / "static" / "manifest.json", build_manifest_json(project_name))
@@ -458,49 +582,14 @@ def scaffold_project(target_dir: Path, *, include_demo: bool = False, app_name: 
             shutil.copy2(src_file, dst_file)
             print(f"  🖼️  Copied {dst_file}")
 
-    # Template
-    write_file(
-        target_dir / "templates" / "index.html",
-        build_index_template(include_demo=include_demo, project_name=project_name),
-    )
-
-    # Optional demo.py + demo static assets copied when --demo is opted
-    if include_demo:
-        demo_src = OXI_PKG_DIR / "apps" / "demo.py"
-        demo_dst = target_dir / "demo.py"
-        shutil.copy2(demo_src, demo_dst)
-        print(f"  📋 Copied {demo_dst}")
-
-        demo_static_src = OXI_PKG_DIR / "apps" / "static"
-        demo_static_files = [
-            "css/index.css",
-            "js/chat.js",
-            "chatroom.html",
-            "echoroom.html",
-            "login.html",
-            "test_visitors.html",
-            "favicon.ico",
-            "oxi_info.php",
-            "cgiform.php",
-        ]
-        for rel in demo_static_files:
-            src_file = demo_static_src / rel
-            if src_file.is_file():
-                dst_file = target_dir / "static" / rel
-                dst_file.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(src_file, dst_file)
-                print(f"  📦 Copied {dst_file}")
-
-        cgi_src = demo_static_src / "cgi-bin"
-        if cgi_src.is_dir():
-            shutil.copytree(cgi_src, target_dir / "static" / "cgi-bin", dirs_exist_ok=True)
-            print(f"  📦 Copied {target_dir / 'static' / 'cgi-bin'}")
+    # Templates using TemplateLight {#extends "layout.html" #} inheritance
+    write_file(target_dir / "templates" / "layout.html", build_layout_template(project_name))
+    write_file(target_dir / "templates" / "index.html", build_index_template(project_name))
+    write_file(target_dir / "templates" / "contents.html", build_contents_template(project_name))
+    write_file(target_dir / "templates" / "about.html", build_about_template(project_name))
 
     # Main app.py
-    write_file(
-        target_dir / "app.py",
-        build_app_py(project_name, include_demo=include_demo),
-    )
+    write_file(target_dir / "app.py", build_app_py(project_name))
     return target_dir
 
 
@@ -523,13 +612,16 @@ def main() -> None:
         "--with-demo",
         dest="demo",
         action="store_true",
-        help="Copy Oxi's demo.py alongside app.py, mount it at /demo, and add a Demo menu item.",
+        help="Copy a complete, standalone editable Oxi Demo App (app.py, static/, templates/, locales/).",
     )
 
     args = parser.parse_args()
     target_dir = Path(args.name).resolve()
 
-    print(f"\n🚀 Scaffolding new Oxi project: {target_dir}\n")
+    if args.demo:
+        print(f"\n🚀 Creating standalone Oxi Demo App copy in: {target_dir}\n")
+    else:
+        print(f"\n🚀 Scaffolding new Oxi project: {target_dir}\n")
     scaffold_project(target_dir, include_demo=args.demo)
 
     cd_hint = f"    cd {args.name}\n" if args.name != "." else ""
