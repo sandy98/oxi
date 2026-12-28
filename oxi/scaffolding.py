@@ -16,6 +16,7 @@ MOBILE_FIRST_CSS = """/* Mobile-first sticky shell & base styles for your Oxi ap
     --oxi-primary-dark: #006666;
     --oxi-accent: #4682b4;
     --oxi-accent-dark: #356691;
+    --oxi-danger: #c62828;
     --oxi-bg: #f4f6f8;
     --oxi-card: #ffffff;
     --oxi-text: #1f2933;
@@ -64,10 +65,100 @@ flex-menu:not(:defined) {
     transition: opacity 0.25s ease;
 }
 
+/* Far-right navbar auth widget (inline login form or user + logout) */
+.oxi-nav-auth {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.4rem;
+    padding: 0.35rem 0.5rem;
+    color: #ffffff;
+}
+
+.oxi-nav-login {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+    margin: 0;
+}
+
+.oxi-nav-login input[type="text"],
+.oxi-nav-login input[type="password"] {
+    width: 100%;
+    min-height: 28px;
+    height: 28px;
+    padding: 0.15rem 0.5rem;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 5px;
+    font-size: 0.84rem;
+    background: #ffffff;
+    color: var(--oxi-text);
+}
+
+.oxi-nav-pw {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.oxi-nav-pw input {
+    padding-right: 1.9rem !important;
+}
+
+.oxi-nav-eye {
+    position: absolute;
+    right: 2px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 24px;
+    height: 24px;
+    min-height: 24px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--oxi-muted);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.oxi-nav-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 28px;
+    height: 28px;
+    padding: 0 0.75rem;
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    background: rgba(0, 0, 0, 0.22);
+    color: #ffffff;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.oxi-nav-btn:hover {
+    background: rgba(0, 0, 0, 0.38);
+    color: #ffffff;
+    text-decoration: none;
+}
+
+.oxi-nav-user {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #ffffff;
+    white-space: nowrap;
+}
+
 main.oxi-main {
     flex: 1 1 auto;
     min-height: 0;
-    padding-top: 2.5rem;
+    padding-top: 2.75rem;
     overflow-y: auto;
     overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
@@ -128,17 +219,52 @@ main.oxi-main {
     gap: 1rem;
 }
 
+.oxi-field {
+    margin-bottom: 0.85rem;
+}
+
+.oxi-field label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+    color: var(--oxi-text);
+}
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+select {
+    width: 100%;
+    min-height: 42px;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid #cbd2d9;
+    border-radius: 6px;
+    font-size: 0.96rem;
+    font-family: inherit;
+    background: #ffffff;
+    color: var(--oxi-text);
+}
+
+input:focus,
+select:focus {
+    outline: 2px solid rgba(0, 128, 128, 0.28);
+    border-color: var(--oxi-primary);
+}
+
 .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 44px;
-    padding: 0.65rem 1.15rem;
+    gap: 0.35rem;
+    min-height: 42px;
+    padding: 0.55rem 1.05rem;
     border-radius: 8px;
     border: none;
     background: var(--oxi-primary);
     color: #fff;
+    font-size: 0.94rem;
     font-weight: 600;
+    font-family: inherit;
     cursor: pointer;
     text-decoration: none;
 }
@@ -155,6 +281,68 @@ main.oxi-main {
 .btn-accent:hover {
     background: var(--oxi-accent-dark);
 }
+
+.btn-danger {
+    background: var(--oxi-danger);
+}
+
+.btn-danger:hover {
+    background: #a31f1f;
+}
+
+.btn-sm {
+    min-height: 34px;
+    padding: 0.3rem 0.7rem;
+    font-size: 0.85rem;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+table.oxi-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.93rem;
+}
+
+table.oxi-table th,
+table.oxi-table td {
+    text-align: left;
+    padding: 0.65rem 0.75rem;
+    border-bottom: 1px solid var(--oxi-border);
+}
+
+table.oxi-table th {
+    background: #f8fafc;
+    color: var(--oxi-muted);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.flash {
+    padding: 0.7rem 1rem;
+    margin-bottom: 0.85rem;
+    border-radius: 6px;
+    font-weight: 600;
+    border-left: 4px solid var(--oxi-primary);
+    background: #e0f2f1;
+    color: var(--oxi-primary-dark);
+}
+
+.flash-success { background: #e8f5e9; color: #2e7d32; border-left-color: #2e7d32; }
+.flash-info    { background: #e3f2fd; color: #1565c0; border-left-color: #1565c0; }
+.flash-warning { background: #fff8e1; color: #e65100; border-left-color: #e65100; }
+.flash-error   { background: #ffebee; color: #c62828; border-left-color: #c62828; }
 
 h1, h2, h3 {
     color: var(--oxi-accent);
@@ -199,7 +387,7 @@ footer.oxi-footer {
     background: #fff;
 }
 
-/* Tablet enhancements */
+/* Tablet & landscape navbar enhancements */
 @media (min-width: 640px) {
     .oxi-container {
         padding: 1.5rem 1.25rem;
@@ -214,6 +402,27 @@ footer.oxi-footer {
     }
 }
 
+@media (min-width: 820px) {
+    .oxi-nav-auth {
+        margin-left: auto;
+        flex-direction: row;
+        align-items: center;
+        gap: 0.55rem;
+        padding: 0 0.5rem 0 1rem;
+    }
+
+    .oxi-nav-login {
+        flex-direction: row;
+        align-items: center;
+        gap: 0.4rem;
+    }
+
+    .oxi-nav-login input[type="text"],
+    .oxi-nav-login input[type="password"] {
+        width: 145px;
+    }
+}
+
 /* Desktop enhancements */
 @media (min-width: 960px) {
     .grid {
@@ -223,6 +432,16 @@ footer.oxi-footer {
 """
 
 INDEX_JS = """console.log('Loaded');
+
+window.togglePasswordField = function (inputId, btn) {
+    const inp = document.getElementById(inputId);
+    if (!inp) return;
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    if (btn) {
+        btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    }
+};
 
 // Register PWA Service Worker for installability & offline shell caching
 if ('serviceWorker' in navigator) {
@@ -375,13 +594,39 @@ def build_layout_template(project_name: str = "Oxi App") -> str:
             <menu-item href="/contents" use-default-handler>
                 Contents
             </menu-item>
+            {{% if current_user %}}
+            <menu-list menu-title="Users">
+                <menu-item href="/users" use-default-handler>
+                    {{% if is_admin %}}View/Edit{{% else %}}View{{% endif %}}
+                </menu-item>
+            </menu-list>
+            {{% endif %}}
             <menu-item href="/about" use-default-handler>
                 About
             </menu-item>
+            <div class="oxi-nav-auth">
+                {{% if current_user %}}
+                    <span class="oxi-nav-user">{{{{ current_user.fullname }}}}</span>
+                    <a class="oxi-nav-btn" href="/logout">Logout</a>
+                {{% else %}}
+                    <form method="POST" action="/login" class="oxi-nav-login">
+                        <input type="hidden" name="csrf_token" value="{{{{ csrf_token }}}}">
+                        <input type="text" name="identifier" placeholder="Email or user" aria-label="Email or user" required>
+                        <div class="oxi-nav-pw">
+                            <input id="nav-password" type="password" name="password" placeholder="Password" aria-label="Password" required>
+                            <button type="button" class="oxi-nav-eye" aria-label="Show password" title="Show/hide password" onclick="togglePasswordField('nav-password', this)">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            </button>
+                        </div>
+                        <button type="submit" class="oxi-nav-btn">Sign In</button>
+                    </form>
+                {{% endif %}}
+            </div>
         </flex-menu>
     </nav>
 
     <main class="oxi-main">
+        {{{{ flashes_html|safe }}}}
         {{#block contents #}}{{#endblock #}}
     </main>
 
@@ -411,22 +656,60 @@ def build_index_template(project_name: str = "Oxi App") -> str:
         <span class="oxi-badge">Oxi v.{{{{ version }}}}</span>
     </section>
 
+    {{% if current_user %}}
     <section class="grid">
+        <article class="card">
+            <h2>Signed In</h2>
+            <p>Welcome back, <strong>{{{{ current_user.fullname }}}}</strong> (role: <code>{{{{ current_user.role }}}}</code>).</p>
+            <div class="actions">
+                <a class="btn" href="/users">{{% if is_admin %}}Manage Users{{% else %}}View Users{{% endif %}}</a>
+                <a class="btn btn-danger" href="/logout">Logout</a>
+            </div>
+        </article>
         <article class="card">
             <h2>Template Inheritance</h2>
             <p>Edit <code>templates/layout.html</code> for the shared navbar &amp; footer, and extend it in every page via <code>&#123;#extends "layout.html" #&#125;</code>.</p>
-            <a class="btn" href="/contents">Explore Contents</a>
-        </article>
-        <article class="card">
-            <h2>Routes &amp; Models</h2>
-            <p>Add async routes, WebSockets, SSE, <code>OxiModel</code> tables, or pluggable auth right inside <code>app.py</code>.</p>
-            <a class="btn btn-accent" href="/about">About This App</a>
+            <a class="btn btn-accent" href="/contents">Explore Contents</a>
         </article>
         <article class="card">
             <h2>PWA Ready</h2>
             <p>Customize <code>static/css/styles.css</code>, <code>static/manifest.json</code>, and <code>static/img/app-icon.svg</code> to match your brand.</p>
         </article>
     </section>
+    {{% else %}}
+    <section class="grid">
+        <article class="card">
+            <h2>Sign In</h2>
+            <p style="color: var(--oxi-muted); font-size: 0.92rem;">
+                Starter accounts (<code>scrypt</code> hashed in <code>data/app.sqlite</code>):<br>
+                &bull; <code>user</code> / <code>user</code> (<code>user@oximail.com</code>, role: <code>user</code>)<br>
+                &bull; <code>admin</code> / <code>admin</code> (<code>admin@oximail.com</code>, role: <code>admin</code>)
+            </p>
+            <form method="POST" action="/login">
+                <input type="hidden" name="csrf_token" value="{{{{ csrf_token }}}}">
+                <div class="oxi-field">
+                    <label for="login-id">Email or Nickname</label>
+                    <input id="login-id" type="text" name="identifier" placeholder="admin@oximail.com or admin" required>
+                </div>
+                <div class="oxi-field">
+                    <label for="login-pw">Password</label>
+                    <input id="login-pw" type="password" name="password" placeholder="Password" required>
+                </div>
+                <button type="submit" class="btn">Sign In</button>
+            </form>
+        </article>
+        <article class="card">
+            <h2>Template Inheritance</h2>
+            <p>Edit <code>templates/layout.html</code> for the shared navbar &amp; footer, and extend it in every page via <code>&#123;#extends "layout.html" #&#125;</code>.</p>
+            <a class="btn btn-accent" href="/contents">Explore Contents</a>
+        </article>
+        <article class="card">
+            <h2>PWA Ready</h2>
+            <p>Customize <code>static/css/styles.css</code>, <code>static/manifest.json</code>, and <code>static/img/app-icon.svg</code> to match your brand.</p>
+            <a class="btn btn-accent" href="/about">About This App</a>
+        </article>
+    </section>
+    {{% endif %}}
 </div>
 {{#endblock #}}
 """
@@ -468,19 +751,220 @@ def build_about_template(project_name: str = "Oxi App") -> str:
 """
 
 
+def build_users_template(project_name: str = "Oxi App") -> str:
+    """Return ``templates/users.html`` (View for users, View/Edit for admins)."""
+    return f"""{{#extends "layout.html" #}}
+
+{{#block title #}}Users &mdash; {project_name}{{#endblock #}}
+
+{{#block contents #}}
+<div class="oxi-container">
+    <section class="card">
+        <h1>{{% if is_admin %}}Users (View / Edit){{% else %}}Users (View){{% endif %}}</h1>
+        <p style="color: var(--oxi-muted);">
+            Stored in SQLite (<code>data/app.sqlite</code>) via <code>User(OxiModel)</code>.
+        </p>
+        <div class="table-wrap">
+            <table class="oxi-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Full Name</th>
+                        <th>Nickname</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        {{% if is_admin %}}<th>Actions</th>{{% endif %}}
+                    </tr>
+                </thead>
+                <tbody>
+                    {{{{ users_rows_html|safe }}}}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    {{% if is_admin %}}
+    <section class="card">
+        <h2>Add User</h2>
+        <form method="POST" action="/users/create">
+            <input type="hidden" name="csrf_token" value="{{{{ csrf_token }}}}">
+            <div class="grid">
+                <div class="oxi-field">
+                    <label for="u-fullname">Full Name</label>
+                    <input id="u-fullname" type="text" name="fullname" required maxlength="120">
+                </div>
+                <div class="oxi-field">
+                    <label for="u-nickname">Nickname</label>
+                    <input id="u-nickname" type="text" name="nickname" required maxlength="60">
+                </div>
+                <div class="oxi-field">
+                    <label for="u-email">Email</label>
+                    <input id="u-email" type="email" name="email" required maxlength="120">
+                </div>
+                <div class="oxi-field">
+                    <label for="u-role">Role</label>
+                    <select id="u-role" name="role">
+                        <option value="user">user</option>
+                        <option value="admin">admin</option>
+                    </select>
+                </div>
+                <div class="oxi-field">
+                    <label for="u-password">Password</label>
+                    <input id="u-password" type="password" name="password" required>
+                </div>
+            </div>
+            <button type="submit" class="btn">Create User</button>
+        </form>
+    </section>
+    {{% endif %}}
+</div>
+{{#endblock #}}
+"""
+
+
+def build_user_edit_template(project_name: str = "Oxi App") -> str:
+    """Return ``templates/user_edit.html`` for admin editing of a user record."""
+    return f"""{{#extends "layout.html" #}}
+
+{{#block title #}}Edit User &mdash; {project_name}{{#endblock #}}
+
+{{#block contents #}}
+<div class="oxi-container">
+    <section class="card">
+        <h1>Edit User #{{{{ target_id }}}}</h1>
+        <form method="POST" action="/users/{{{{ target_id }}}}/edit">
+            <input type="hidden" name="csrf_token" value="{{{{ csrf_token }}}}">
+            <div class="oxi-field">
+                <label for="e-fullname">Full Name</label>
+                <input id="e-fullname" type="text" name="fullname" value="{{{{ target_fullname }}}}" required maxlength="120">
+            </div>
+            <div class="oxi-field">
+                <label for="e-nickname">Nickname</label>
+                <input id="e-nickname" type="text" name="nickname" value="{{{{ target_nickname }}}}" required maxlength="60">
+            </div>
+            <div class="oxi-field">
+                <label for="e-email">Email</label>
+                <input id="e-email" type="email" name="email" value="{{{{ target_email }}}}" required maxlength="120">
+            </div>
+            <div class="oxi-field">
+                <label for="e-role">Role</label>
+                <select id="e-role" name="role">
+                    <option value="user" {{{{ sel_user }}}}>user</option>
+                    <option value="admin" {{{{ sel_admin }}}}>admin</option>
+                </select>
+            </div>
+            <div class="oxi-field">
+                <label for="e-password">New Password (leave blank to keep current)</label>
+                <input id="e-password" type="password" name="password" placeholder="Optional">
+            </div>
+            <div class="actions">
+                <button type="submit" class="btn">Save Changes</button>
+                <a class="btn btn-accent" href="/users">Cancel</a>
+            </div>
+        </form>
+    </section>
+</div>
+{{#endblock #}}
+"""
+
+
 def build_app_py(project_name: str) -> str:
     return f'''# -*- coding: utf-8 -*-
 """Main OxiApp entry point for {project_name}."""
 
+import html
+from pathlib import Path
+
+from oxi.auth_backends import hash_password, verify_password
+from oxi.model import Field, OxiDB, OxiModel
 from oxi.oxiapp import OxiApp
 from oxi.static import static_app
 
-app = OxiApp("{project_name}", template_dir="templates")
+BASE_DIR = Path(__file__).resolve().parent
+app = OxiApp("{project_name}", template_dir=str(BASE_DIR / "templates"))
+
+# ---------------------------------------------------------------------------
+# Database & Users Model (SQLite WAL in data/app.sqlite)
+# ---------------------------------------------------------------------------
+
+db = OxiDB(str(BASE_DIR / "data" / "app.sqlite")).bind(app)
+
+
+class User(OxiModel):
+    __db__ = db
+    __table__ = "users"
+
+    id: int = Field(primary_key=True, auto_increment=True, label="ID")
+    fullname: str = Field(required=True, max_length=120, label="Full Name")
+    nickname: str = Field(required=True, unique=True, max_length=60, label="Nickname")
+    email: str = Field(field_type="email", required=True, unique=True, max_length=120, label="Email")
+    role: str = Field(default="user", choices=["user", "admin"], label="Role")
+    password_hash: str = Field(required=True, show_in_list=False, editable=False)
+
+
+_db_ready = False
+
+
+async def _ensure_db() -> None:
+    global _db_ready
+    if _db_ready:
+        return
+    await User.create_table()
+    if await User.count() == 0:
+        await User.create(
+            fullname="Lonely User",
+            nickname="user",
+            email="user@oximail.com",
+            role="user",
+            password_hash=hash_password("user"),
+        )
+        await User.create(
+            fullname="Master Admin",
+            nickname="admin",
+            email="admin@oximail.com",
+            role="admin",
+            password_hash=hash_password("admin"),
+        )
+    _db_ready = True
+
+
+@app.on_startup
+async def _startup() -> None:
+    await _ensure_db()
+
+
+# ---------------------------------------------------------------------------
+# Template & Flash Helpers
+# ---------------------------------------------------------------------------
+
+
+async def _render_flashes() -> str:
+    flashes = await app.get_flashes()
+    if not flashes:
+        return ""
+    items = []
+    for f in flashes:
+        lvl = html.escape(str(f.level))
+        msg = html.escape(str(f.msg))
+        items.append(f'<div class="flash flash-{{lvl}}">{{msg}}</div>')
+    return '<div class="oxi-container" style="flex:0 0 auto;padding-bottom:0;">' + "".join(items) + "</div>"
 
 
 async def _render_page(template_name: str, **context):
+    await _ensure_db()
+    user = await app.current_user()
+    is_admin = bool(user and user.get("role") == "admin")
     context.setdefault("version", app.version)
+    context.setdefault("current_user", user)
+    context.setdefault("is_admin", is_admin)
+    context.setdefault("csrf_token", html.escape(str(app.session.get("csrf_token", ""))))
+    context.setdefault("flashes_html", await _render_flashes())
     return await app.render(template_name, **context)
+
+
+# ---------------------------------------------------------------------------
+# Public Pages & Authentication
+# ---------------------------------------------------------------------------
 
 
 @app.get("/")
@@ -496,6 +980,186 @@ async def contents():
 @app.get("/about")
 async def about():
     return await _render_page("about.html")
+
+
+@app.post("/login")
+@app.csrf_protect(redirect_to="/", failure_msg="Invalid or missing CSRF token.")
+async def login():
+    await _ensure_db()
+    identifier = str(app.form.get("identifier", "") or "").strip()
+    password = str(app.form.get("password", "") or "")
+    matches = await User.filter(email=identifier)
+    if not matches:
+        matches = await User.filter(nickname=identifier)
+    record = matches[0] if matches else None
+
+    if record and verify_password(password, record.password_hash):
+        await app.login({{
+            "id": record.id,
+            "fullname": record.fullname,
+            "nickname": record.nickname,
+            "email": record.email,
+            "role": record.role,
+        }})
+        await app.flash(f"Welcome, {{record.fullname}}!", "success")
+        await app.redirect("/")
+        return b""
+
+    await app.flash("Invalid email/nickname or password.", "error")
+    await app.redirect("/")
+    return b""
+
+
+@app.get("/logout")
+async def logout():
+    await app.logout()
+    await app.flash("You have been signed out.", "info")
+    await app.redirect("/")
+    return b""
+
+
+# ---------------------------------------------------------------------------
+# Users View (logged-in) & Edit/Create/Delete (admin only)
+# ---------------------------------------------------------------------------
+
+
+@app.get("/users")
+@app.login_required(redirect_to="/", failure_msg="Please sign in to view users.")
+async def users_list():
+    await _ensure_db()
+    user = (await app.current_user()) or {{}}
+    is_admin = user.get("role") == "admin"
+    csrf = html.escape(str(app.session.get("csrf_token", "")))
+    all_users = await User.all(order_by="id")
+
+    rows = []
+    for u in all_users:
+        actions_cell = ""
+        if is_admin:
+            del_btn = ""
+            if u.id != user.get("id"):
+                del_btn = (
+                    f'<form method="POST" action="/users/{{u.id}}/delete" style="display:inline;margin:0;">'
+                    f'<input type="hidden" name="csrf_token" value="{{csrf}}">'
+                    f'<button type="submit" class="btn btn-danger btn-sm">Delete</button>'
+                    f"</form>"
+                )
+            actions_cell = (
+                f'<td><div class="actions">'
+                f'<a class="btn btn-accent btn-sm" href="/users/{{u.id}}/edit">Edit</a>'
+                f"{{del_btn}}"
+                f"</div></td>"
+            )
+        rows.append(
+            f"<tr>"
+            f"<td>{{u.id}}</td>"
+            f"<td>{{html.escape(u.fullname)}}</td>"
+            f"<td><code>{{html.escape(u.nickname)}}</code></td>"
+            f"<td>{{html.escape(u.email)}}</td>"
+            f'<td><span class="oxi-badge">{{html.escape(u.role)}}</span></td>'
+            f"{{actions_cell}}"
+            f"</tr>"
+        )
+    return await _render_page("users.html", users_rows_html="".join(rows))
+
+
+@app.post("/users/create")
+@app.roles_required("admin", redirect_to="/users", failure_msg="Sign in required.", forbidden_msg="Admins only.")
+@app.csrf_protect(redirect_to="/users", failure_msg="Invalid or missing CSRF token.")
+async def users_create():
+    await _ensure_db()
+    fullname = str(app.form.get("fullname", "") or "").strip()
+    nickname = str(app.form.get("nickname", "") or "").strip()
+    email = str(app.form.get("email", "") or "").strip()
+    role = str(app.form.get("role", "user") or "user").strip()
+    password = str(app.form.get("password", "") or "")
+    if role not in ("user", "admin"):
+        role = "user"
+    if not (fullname and nickname and email and password):
+        await app.flash("All fields are required.", "error")
+        await app.redirect("/users")
+        return b""
+    try:
+        await User.create(
+            fullname=fullname,
+            nickname=nickname,
+            email=email,
+            role=role,
+            password_hash=hash_password(password),
+        )
+        await app.flash(f"User '{{nickname}}' created.", "success")
+    except Exception as exc:
+        await app.flash(f"Could not create user: {{exc}}", "error")
+    await app.redirect("/users")
+    return b""
+
+
+@app.get("/users/<user_id:int>/edit")
+@app.roles_required("admin", redirect_to="/users", failure_msg="Sign in required.", forbidden_msg="Admins only.")
+async def users_edit_form(user_id: int):
+    await _ensure_db()
+    target = await User.get(user_id)
+    if target is None:
+        await app.flash("User not found.", "error")
+        await app.redirect("/users")
+        return b""
+    return await _render_page(
+        "user_edit.html",
+        target_id=target.id,
+        target_fullname=html.escape(target.fullname),
+        target_nickname=html.escape(target.nickname),
+        target_email=html.escape(target.email),
+        sel_user="selected" if target.role == "user" else "",
+        sel_admin="selected" if target.role == "admin" else "",
+    )
+
+
+@app.post("/users/<user_id:int>/edit")
+@app.roles_required("admin", redirect_to="/users", failure_msg="Sign in required.", forbidden_msg="Admins only.")
+@app.csrf_protect(redirect_to="/users", failure_msg="Invalid or missing CSRF token.")
+async def users_edit_save(user_id: int):
+    await _ensure_db()
+    target = await User.get(user_id)
+    if target is None:
+        await app.flash("User not found.", "error")
+        await app.redirect("/users")
+        return b""
+    updates = {{
+        "fullname": str(app.form.get("fullname", target.fullname) or "").strip() or target.fullname,
+        "nickname": str(app.form.get("nickname", target.nickname) or "").strip() or target.nickname,
+        "email": str(app.form.get("email", target.email) or "").strip() or target.email,
+        "role": str(app.form.get("role", target.role) or target.role).strip(),
+    }}
+    if updates["role"] not in ("user", "admin"):
+        updates["role"] = target.role
+    new_pw = str(app.form.get("password", "") or "")
+    if new_pw:
+        updates["password_hash"] = hash_password(new_pw)
+    try:
+        await target.update(**updates)
+        await app.flash(f"Updated user '{{updates['nickname']}}'.", "success")
+    except Exception as exc:
+        await app.flash(f"Could not update user: {{exc}}", "error")
+    await app.redirect("/users")
+    return b""
+
+
+@app.post("/users/<user_id:int>/delete")
+@app.roles_required("admin", redirect_to="/users", failure_msg="Sign in required.", forbidden_msg="Admins only.")
+@app.csrf_protect(redirect_to="/users", failure_msg="Invalid or missing CSRF token.")
+async def users_delete(user_id: int):
+    await _ensure_db()
+    me = (await app.current_user()) or {{}}
+    if me.get("id") == user_id:
+        await app.flash("You cannot delete your own active account.", "warning")
+        await app.redirect("/users")
+        return b""
+    target = await User.get(user_id)
+    if target is not None:
+        await target.delete()
+        await app.flash(f"Deleted user '{{target.nickname}}'.", "warning")
+    await app.redirect("/users")
+    return b""
 
 
 app.set_next(static_app)
@@ -587,6 +1251,8 @@ def scaffold_project(target_dir: Path, *, include_demo: bool = False, app_name: 
     write_file(target_dir / "templates" / "index.html", build_index_template(project_name))
     write_file(target_dir / "templates" / "contents.html", build_contents_template(project_name))
     write_file(target_dir / "templates" / "about.html", build_about_template(project_name))
+    write_file(target_dir / "templates" / "users.html", build_users_template(project_name))
+    write_file(target_dir / "templates" / "user_edit.html", build_user_edit_template(project_name))
 
     # Main app.py
     write_file(target_dir / "app.py", build_app_py(project_name))

@@ -50,18 +50,20 @@ Generated layout (default):
 
 ```text
 myapp/
-├── app.py                      # OxiApp routes rendering child templates
+├── app.py                      # OxiApp routes, User(OxiModel) in data/app.sqlite, auth & Users CRUD
 ├── templates/
-│   ├── layout.html             # Base mobile-first sticky shell (<flex-menu> navbar + footer)
+│   ├── layout.html             # Base mobile-first sticky shell (<flex-menu>, inline login / logout, conditional Users menu)
 │   ├── index.html              # Home page ({#extends "layout.html" #})
 │   ├── contents.html           # Contents page ({#extends "layout.html" #})
-│   └── about.html              # About page ({#extends "layout.html" #})
+│   ├── about.html              # About page ({#extends "layout.html" #})
+│   ├── users.html              # Users View (logged-in) / View+Edit+Create+Delete (admin)
+│   └── user_edit.html          # Admin user edit form
 └── static/
     ├── manifest.json           # Web App Manifest (display: standalone)
     ├── sw.js                   # Network-first Service Worker for PWA installability
     ├── favicon.ico
     ├── css/styles.css          # Mobile-first sticky-shell stylesheet (100dvh, safe-area insets, .grid, .btn)
-    ├── js/index.js             # Service Worker registration
+    ├── js/index.js             # Password visibility helper & Service Worker registration
     ├── js/oxi-password.js      # Bundled <oxi-password> Web Component
     └── img/
         ├── app-icon.svg        # Customizable circular SVG stock icon (project initials)
@@ -69,6 +71,8 @@ myapp/
         ├── app-icon-512.png    # 512x512 PNG icon for PWA install prompt & splash screen
         └── oxi_logo.png
 ```
+
+The default project seeds two `scrypt`-hashed accounts in `data/app.sqlite` (`users` table): `user` / `user` (`user@oximail.com`, role `user`) and `admin` / `admin` (`admin@oximail.com`, role `admin`). When signed in, a conditional **Users** `<menu-list>` appears in the navbar showing **View/Edit** for admins and **View** for regular users.
 
 When `--demo` is passed, `makeapp` copies Oxi's complete Demo App directly into `myapp/` (`app.py`, `templates/`, `static/`, and `locales/`) so you can run `oxiserver app:app --dev` and customize everything freely.
 

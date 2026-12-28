@@ -759,6 +759,9 @@ class OxiDB:
 
 
 class OxiModelMeta(type):
+    _fields: dict[str, Field]
+    __table__: str
+
     def __new__(mcs, name: str, bases: tuple[type, ...], namespace: dict[str, Any]):
         cls = super().__new__(mcs, name, bases, namespace)
         if name == "OxiModel" and not bases:

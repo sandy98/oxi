@@ -2,10 +2,13 @@
 """Test suite for oxi.scaffolding and bundled <oxi-password> Web Component."""
 
 import asyncio
+import importlib.util
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import urlencode
 
 from oxi.scaffolding import scaffold_project
 from oxi.visualform import create_visualform_app, generate_html, generate_oxi_model
@@ -56,7 +59,7 @@ class TestScaffoldingAndWebComponents(unittest.TestCase):
             self.assertIn('<footer class="oxi-footer">', layout_html)
             self.assertNotIn("/lang/", layout_html)
 
-            for child in ("index.html", "contents.html", "about.html"):
+            for child in ("index.html", "contents.html", "about.html", "users.html", "user_edit.html"):
                 child_src = (proj / "templates" / child).read_text(encoding="utf-8")
                 self.assertIn('{#extends "layout.html" #}', child_src)
 
@@ -64,13 +67,159 @@ class TestScaffoldingAndWebComponents(unittest.TestCase):
             from oxi.template_backends import TinaTemplateBackend
             tb = TinaTemplateBackend(template_dir=str(proj / "templates"))
             for child in ("index.html", "contents.html", "about.html"):
-                rendered = tb.render(child, version="2.9.4")
+                rendered = tb.render(
+                    child,
+                    version="2.9.5",
+                    current_user=None,
+                    is_admin=False,
+                    csrf_token="tok",
+                    flashes_html="",
+                )
                 self.assertIn('<nav class="oxi-nav">', rendered)
                 self.assertIn('<footer class="oxi-footer">', rendered)
-                self.assertIn("2.9.4", rendered)
+                self.assertIn("2.9.5", rendered)
 
             idx_js = (proj / "static" / "js" / "index.js").read_text(encoding="utf-8")
             self.assertIn("serviceWorker.register('/sw.js')", idx_js)
+
+    def test_scaffold_auth_users_and_conditional_menu(self):
+        async def _req(asgi_app, method: str, path: str, *, cookie: str = "", form_data: dict | None = None):
+            body_bytes = urlencode(form_data).encode("utf-8") if form_data is not None else b""
+            headers = []
+            if cookie:
+                headers.append((b"cookie", cookie.encode("latin-1")))
+            if form_data is not None:
+                headers.append((b"content-type", b"application/x-www-form-urlencoded"))
+                headers.append((b"content-length", str(len(body_bytes)).encode("latin-1")))
+            scope = {
+                "type": "http",
+                "asgi": {"version": "3.0"},
+                "http_version": "1.1",
+                "method": method,
+                "scheme": "http",
+                "path": path,
+                "raw_path": path.encode("ascii"),
+                "query_string": b"",
+                "headers": headers,
+                "client": ("127.0.0.1", 12345),
+                "server": ("127.0.0.1", 8086),
+            }
+            sent_body = False
+
+            async def receive():
+                nonlocal sent_body
+                if not sent_body:
+                    sent_body = True
+                    return {"type": "http.request", "body": body_bytes, "more_body": False}
+                return {"type": "http.request", "body": b"", "more_body": False}
+
+            status = 500
+            resp_headers: dict[str, list[str]] = {}
+            chunks: list[bytes] = []
+
+            async def send(ev):
+                nonlocal status
+                if ev["type"] == "http.response.start":
+                    status = ev["status"]
+                    for k, v in ev.get("headers", []):
+                        resp_headers.setdefault(k.decode("latin-1").lower(), []).append(v.decode("latin-1"))
+                elif ev["type"] == "http.response.body":
+                    chunks.append(ev.get("body", b""))
+
+            await asgi_app(scope, receive, send)
+            new_cookie = cookie
+            for sc in resp_headers.get("set-cookie", []):
+                pair = sc.split(";", 1)[0]
+                if pair.startswith("session_id="):
+                    new_cookie = pair
+            return status, resp_headers, b"".join(chunks).decode("utf-8", errors="replace"), new_cookie
+
+        with tempfile.TemporaryDirectory() as td:
+            proj = scaffold_project(Path(td) / "authapp")
+            spec = importlib.util.spec_from_file_location("scaffolded_authapp", proj / "app.py")
+            assert spec is not None and spec.loader is not None
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            app = mod.app
+            app.set_session_backend("memory")
+
+            async def _flow():
+                # 1. Anonymous GET /: shows inline navbar login, hides Users menu-list
+                st, _, body, ck = await _req(app, "GET", "/")
+                self.assertEqual(st, 200)
+                self.assertIn('action="/login"', body)
+                self.assertNotIn('menu-title="Users"', body)
+                m = re.search(r'name="csrf_token" value="([^"]+)"', body)
+                assert m is not None
+                csrf = m.group(1)
+
+                # 2. Sign in as regular user ('user' / 'user')
+                st, _, _, ck = await _req(
+                    app, "POST", "/login", cookie=ck,
+                    form_data={"csrf_token": csrf, "identifier": "user", "password": "user"},
+                )
+                self.assertIn(st, (302, 303))
+
+                st, _, body, ck = await _req(app, "GET", "/", cookie=ck)
+                self.assertEqual(st, 200)
+                self.assertIn("Lonely User", body)
+                self.assertIn('href="/logout"', body)
+                self.assertIn('menu-title="Users"', body)
+                self.assertIn(">View<", re.sub(r"\s+", "", body))
+                self.assertNotIn("View/Edit", body)
+
+                # Regular user can view /users (read-only)
+                st, _, body, ck = await _req(app, "GET", "/users", cookie=ck)
+                self.assertEqual(st, 200)
+                self.assertIn("user@oximail.com", body)
+                self.assertIn("admin@oximail.com", body)
+                self.assertNotIn('action="/users/create"', body)
+
+                # Logout
+                st, _, _, ck = await _req(app, "GET", "/logout", cookie=ck)
+                self.assertIn(st, (302, 303))
+
+                # 3. Sign in as admin ('admin@oximail.com' / 'admin')
+                st, _, body, ck = await _req(app, "GET", "/", cookie=ck)
+                m = re.search(r'name="csrf_token" value="([^"]+)"', body)
+                assert m is not None
+                csrf = m.group(1)
+                st, _, _, ck = await _req(
+                    app, "POST", "/login", cookie=ck,
+                    form_data={"csrf_token": csrf, "identifier": "admin@oximail.com", "password": "admin"},
+                )
+                self.assertIn(st, (302, 303))
+
+                st, _, body, ck = await _req(app, "GET", "/", cookie=ck)
+                self.assertEqual(st, 200)
+                self.assertIn("Master Admin", body)
+                self.assertIn('menu-title="Users"', body)
+                self.assertIn("View/Edit", body)
+
+                # Admin can view /users with create/edit controls and create a 3rd user
+                st, _, body, ck = await _req(app, "GET", "/users", cookie=ck)
+                self.assertEqual(st, 200)
+                self.assertIn('action="/users/create"', body)
+                m = re.search(r'name="csrf_token" value="([^"]+)"', body)
+                assert m is not None
+                csrf = m.group(1)
+                st, _, _, ck = await _req(
+                    app, "POST", "/users/create", cookie=ck,
+                    form_data={
+                        "csrf_token": csrf,
+                        "fullname": "Ada Lovelace",
+                        "nickname": "ada",
+                        "email": "ada@oximail.com",
+                        "role": "user",
+                        "password": "secret",
+                    },
+                )
+                self.assertIn(st, (302, 303))
+                st, _, body, ck = await _req(app, "GET", "/users", cookie=ck)
+                self.assertIn("Ada Lovelace", body)
+                self.assertIn("ada@oximail.com", body)
+
+            asyncio.run(_flow())
 
     def test_scaffold_with_demo(self):
         with tempfile.TemporaryDirectory() as td:

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Oxi \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-28 01:12-0300\n"
+"POT-Creation-Date: 2026-12-28 02:02-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -162,15 +162,30 @@ msgid ""
 "json`, `sw.js`, and stock app icons:"
 msgstr ""
 "Genera un proyecto `OxiApp` listo para ejecutar, **mobile-first y PWA "
-"instalable**, usando herencia `TemplateLight` `{#extends \"layout.html\" #}`, "
-"una barra de navegación `<flex-menu>` y pie de página siempre visibles, "
+"instalable**, usando herencia `TemplateLight` `{#extends \"layout.html\" #}"
+"`, una barra de navegación `<flex-menu>` y pie de página siempre visibles, "
 "`static/css/styles.css`, `manifest.json`, `sw.js` e iconos incluidos:"
 
 #: ../../studio.md:49
 msgid "Generated layout (default):"
 msgstr "Estructura generada (por defecto):"
 
-#: ../../studio.md:73
+#: ../../studio.md:75
+msgid ""
+"The default project seeds two `scrypt`-hashed accounts in `data/app.sqlite` "
+"(`users` table): `user` / `user` (`user@oximail.com`, role `user`) and "
+"`admin` / `admin` (`admin@oximail.com`, role `admin`). When signed in, a "
+"conditional **Users** `<menu-list>` appears in the navbar showing **View/"
+"Edit** for admins and **View** for regular users."
+msgstr ""
+"El proyecto por defecto precarga dos cuentas con hash `scrypt` en `data/"
+"app.sqlite` (tabla `users`): `user` / `user` (`user@oximail.com`, rol "
+"`user`) y `admin` / `admin` (`admin@oximail.com`, rol `admin`). Al iniciar "
+"sesión, aparece un `<menu-list>` condicional **Users** en la barra de "
+"navegación mostrando **View/Edit** para administradores y **View** para "
+"usuarios comunes."
+
+#: ../../studio.md:77
 msgid ""
 "When `--demo` is passed, `makeapp` copies Oxi's complete Demo App directly "
 "into `myapp/` (`app.py`, `templates/`, `static/`, and `locales/`) so you can "
@@ -178,13 +193,14 @@ msgid ""
 msgstr ""
 "Cuando se pasa `--demo`, `makeapp` copia la aplicación demo completa de Oxi "
 "directamente en `myapp/` (`app.py`, `templates/`, `static/` y `locales/`) "
-"para que puedas ejecutar `oxiserver app:app --dev` y personalizar todo libremente."
+"para que puedas ejecutar `oxiserver app:app --dev` y personalizar todo "
+"libremente."
 
-#: ../../studio.md:77
+#: ../../studio.md:81
 msgid "3. Declarative Async Models (`oxi.model`)"
 msgstr "3. Modelos asíncronos declarativos (`oxi.model`)"
 
-#: ../../studio.md:79
+#: ../../studio.md:83
 msgid ""
 "`OxiModel` and `OxiDB` provide zero-dependency async SQLite (WAL mode, "
 "`foreign_keys=ON`, `busy_timeout=5000`, non-destructive `ALTER TABLE ADD "
@@ -196,7 +212,7 @@ msgstr ""
 "`ALTER TABLE ADD COLUMN`) al tiempo que admiten implementaciones "
 "intercambiables de `DatabaseBackend`:"
 
-#: ../../studio.md:107
+#: ../../studio.md:111
 msgid ""
 "Every `OxiModel` exposes `Note.schema()`, which powers both **OxiAdmin** and "
 "**VisualOxi**."
@@ -204,11 +220,11 @@ msgstr ""
 "Cada `OxiModel` expone `Note.schema()`, que alimenta tanto a **OxiAdmin** "
 "como a **VisualOxi**."
 
-#: ../../studio.md:111
+#: ../../studio.md:115
 msgid "4. Auto-Generated Admin UI (`oxi.admin`)"
 msgstr "4. Interfaz de administración autogenerada (`oxi.admin`)"
 
-#: ../../studio.md:113
+#: ../../studio.md:117
 msgid ""
 "Mount a complete, mobile-first, CSRF-protected CRUD Admin UI for your models "
 "in one call:"
@@ -216,11 +232,11 @@ msgstr ""
 "Monta una interfaz de administración CRUD completa, mobile-first y protegida "
 "contra CSRF para tus modelos con una sola llamada:"
 
-#: ../../studio.md:128
+#: ../../studio.md:132
 msgid "Features included out of the box:"
 msgstr "Funcionalidades incluidas de fábrica:"
 
-#: ../../studio.md:129
+#: ../../studio.md:133
 msgid ""
 "**Dashboard (`GET /admin`)**: live row counts and quick **Browse** / **+ "
 "New** cards."
@@ -228,7 +244,7 @@ msgstr ""
 "**Panel principal (`GET /admin`)**: conteo de filas en vivo y tarjetas "
 "rápidas **Browse** / **+ New**."
 
-#: ../../studio.md:130
+#: ../../studio.md:134
 msgid ""
 "**List View (`GET /admin/<model>`)**: search (`?q=`), column sorting (`?"
 "sort=`), pagination, FK label resolution, masked password display, and "
@@ -239,7 +255,7 @@ msgstr ""
 "foráneas, visualización enmascarada de contraseñas y **exportación CSV / "
 "JSON** (`/export.csv`, `/export.json`)."
 
-#: ../../studio.md:131
+#: ../../studio.md:135
 msgid ""
 "**Create & Edit Forms (`GET/POST /admin/<model>/new`, `/<pk>/edit`)**: auto-"
 "generated inputs for every `Field` type (including foreign-key dropdowns, "
@@ -251,7 +267,7 @@ msgstr ""
 "(incluidos desplegables de clave foránea, botón para mostrar/ocultar "
 "contraseña, mensajes `ValidationError` en línea y verificación CSRF)."
 
-#: ../../studio.md:132
+#: ../../studio.md:136
 msgid ""
 "**Delete (`POST /admin/<model>/<pk>/delete`)** & **Schema JSON (`GET /admin/"
 "schema.json`)**."
@@ -259,7 +275,7 @@ msgstr ""
 "**Eliminación (`POST /admin/<model>/<pk>/delete`)** y **esquema JSON (`GET /"
 "admin/schema.json`)**."
 
-#: ../../studio.md:133
+#: ../../studio.md:137
 msgid ""
 "**Access Control**: protected by `roles=(\"admin\",)` by default. Pass "
 "`roles=None, require_login=False` for open local/demo setups, and optionally "
@@ -270,11 +286,11 @@ msgstr ""
 "o de demostración abiertos, y opcionalmente proporciona un hook "
 "`on_access(app, user)` para avisos personalizados o registro de auditoría."
 
-#: ../../studio.md:137
+#: ../../studio.md:141
 msgid "5. VisualOxi Form Designer (`oxi.visualform` / `visualoxi`)"
 msgstr "5. Diseñador de formularios VisualOxi (`oxi.visualform` / `visualoxi`)"
 
-#: ../../studio.md:139
+#: ../../studio.md:143
 msgid ""
 "**VisualOxi** is a browser-based, Visual Basic-inspired drag-and-drop form "
 "designer served directly by Oxi:"
@@ -282,18 +298,18 @@ msgstr ""
 "**VisualOxi** es un diseñador de formularios de arrastrar y soltar en el "
 "navegador inspirado en Visual Basic, servido directamente por Oxi:"
 
-#: ../../studio.md:148
+#: ../../studio.md:152
 msgid ""
 "Or mount it inside any `OxiApp` (with `OxiModel` schema import enabled):"
 msgstr ""
 "O móntalo dentro de cualquier `OxiApp` (con importación de esquemas "
 "`OxiModel` activada):"
 
-#: ../../studio.md:162
+#: ../../studio.md:166
 msgid "Capabilities:"
 msgstr "Capacidades:"
 
-#: ../../studio.md:163
+#: ../../studio.md:167
 msgid ""
 "**Controls Palette**: drag-and-drop (or click-to-add) Text, Email, Password, "
 "**Oxi Password (`<oxi-password>` Web Component)**, Integer, Decimal, "
@@ -308,7 +324,7 @@ msgstr ""
 "**Cuadrícula de datos (`<table>` — visualización y líneas editables)**, "
 "**Imagen (`<img>`)**, Encabezado, Nota, Divisor, Botones de envío y reinicio."
 
-#: ../../studio.md:164
+#: ../../studio.md:168
 msgid ""
 "**Interactive Canvas**: responsive 1- or 2-column grid, drag-and-drop "
 "reordering, quick up/down/duplicate/delete, and Undo/Redo."
@@ -317,14 +333,14 @@ msgstr ""
 "reordenamiento mediante arrastrar y soltar, acciones rápidas de subir/bajar/"
 "duplicar/eliminar y Deshacer/Rehacer."
 
-#: ../../studio.md:165
+#: ../../studio.md:169
 msgid ""
 "**Property Inspector**: live editing of control attributes and form settings."
 msgstr ""
 "**Inspector de propiedades**: edición en vivo de atributos de los controles "
 "y ajustes del formulario."
 
-#: ../../studio.md:166
+#: ../../studio.md:170
 msgid ""
 "**OxiModel Import & 4-Tab Code Generation**: import any `OxiModel`, preview "
 "live in an iframe, and export **HTML5 / TemplateLight**, **`OxiModel` "
@@ -335,11 +351,11 @@ msgstr ""
 "TemplateLight**, **`OxiModel` Python**, **rutas ASGI de `OxiApp`** y **`."
 "oxiform.json`**."
 
-#: ../../studio.md:170
+#: ../../studio.md:174
 msgid "6. Try Everything in the Demo App (`rundemo`)"
 msgstr "6. Pruébalo todo en la aplicación de demostración (`rundemo`)"
 
-#: ../../studio.md:172
+#: ../../studio.md:176
 msgid ""
 "Try the live hosted demo at **[https://oxidemo.servepics.com](https://"
 "oxidemo.servepics.com)**, or run it locally:"
@@ -347,14 +363,14 @@ msgstr ""
 "Prueba la demostración en vivo alojada en **[https://oxidemo.servepics.com]"
 "(https://oxidemo.servepics.com)**, o ejecútala localmente:"
 
-#: ../../studio.md:179
+#: ../../studio.md:183
 msgid ""
 "The demo app includes live interactive pages for all Oxi Studio features:"
 msgstr ""
 "La aplicación de demostración incluye páginas interactivas en vivo para "
 "todas las funciones de Oxi Studio:"
 
-#: ../../studio.md:180
+#: ../../studio.md:184
 msgid ""
 "[`/auth`](https://oxidemo.servepics.com/auth) — Session Auth (`scrypt`), "
 "CSRF, Roles, and HS256 Bearer JWT"
@@ -362,7 +378,7 @@ msgstr ""
 "[`/auth`](https://oxidemo.servepics.com/auth) — Autenticación por sesión "
 "(`scrypt`), CSRF, roles y Bearer JWT HS256"
 
-#: ../../studio.md:181
+#: ../../studio.md:185
 msgid ""
 "[`/notes`](https://oxidemo.servepics.com/notes) — Live `OxiModel` async "
 "SQLite CRUD"
@@ -370,7 +386,7 @@ msgstr ""
 "[`/notes`](https://oxidemo.servepics.com/notes) — CRUD SQLite asíncrono en "
 "vivo con `OxiModel`"
 
-#: ../../studio.md:182
+#: ../../studio.md:186
 msgid ""
 "[`/admin`](https://oxidemo.servepics.com/admin) — Live `OxiAdmin` managing "
 "`DemoNote` & `DemoContact`"
@@ -378,7 +394,7 @@ msgstr ""
 "[`/admin`](https://oxidemo.servepics.com/admin) — `OxiAdmin` en vivo "
 "gestionando `DemoNote` y `DemoContact`"
 
-#: ../../studio.md:183
+#: ../../studio.md:187
 msgid ""
 "[`/visualform`](https://oxidemo.servepics.com/visualform) — Live `VisualOxi` "
 "Form Designer with `DemoNote` & `DemoContact` model import"

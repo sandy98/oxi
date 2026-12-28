@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.9.5] - 2026-12-28 — `makeapp` Auth/Users Scaffolding, C++ SVG MIME Types & Pylance Cleanup
+
+### Added
+- **Starter Auth & Users CRUD in `makeapp` (`oxi/scaffolding.py`)**: Default scaffolded projects now include a SQLite `users` table (`User(OxiModel)` in `data/app.sqlite`) auto-seeded with two `scrypt`-hashed accounts (`user` / `user`, `user@oximail.com`, role `user`; and `admin` / `admin`, `admin@oximail.com`, role `admin`), far-right `<flex-menu>` navbar login/logout widgets (inline CSRF-protected login form when logged out; `fullname` + `Logout` when signed in), a conditional **Users** `<menu-list>` (`View/Edit` for admins, `View` for regular users), and role-enforced `/users` view/create/edit/delete pages (`templates/users.html`, `templates/user_edit.html`).
+- **Tests & Docs (`tests/test_scaffolding.py`, `docs/studio.md`, `docs/locale/{es,it}/LC_MESSAGES/studio.po`)**: Added end-to-end ASGI auth/role/CRUD tests for scaffolded projects and updated English, Spanish, and Italian documentation.
+
+### Fixed
+- **C++ engine web MIME types (`oxi/src/server.cpp`)**: Added `.svg` (`image/svg+xml`), `.webp`, `.woff2`, `.woff`, `.mjs`, `.webmanifest`, `.xml`, `.pdf`, and `.wasm` to `get_mime_type()` so SVG logos and modern web assets render properly in browsers on the C++ engine.
+- **`OxiModelMeta` Pylance annotations (`oxi/model.py`)**: Declared `_fields: dict[str, Field]` and `__table__: str` on `OxiModelMeta`, clearing all 3 Pylance diagnostics.
+
+---
+
 ## [2.9.4] - 2026-12-28 — Refactored `makeapp` (`layout.html` Inheritance & Standalone `--demo` Copy)
 
 ### Changed
