@@ -1,212 +1,45 @@
-<!DOCTYPE html>
-<html lang="{{ locale }}">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="OxiServer & OxiApp — Polyglot ASGI/WSGI Web Server, Batteries-Included Framework & Oxi Studio">
-    <meta name="theme-color" content="#008080">
-    <meta property="og:type" content="website">
-    <meta property="og:site_name" content="Oxi Demo">
-    <meta property="og:title" content="OxiServer & OxiApp — Live Demo">
-    <meta property="og:description" content="Polyglot ASGI/WSGI Web Server (C++, Julia, Python), OxiApp Framework, OxiModel, OxiAdmin & VisualOxi Form Designer.">
-    <meta property="og:url" content="https://oxidemo.servepics.com/">
-    <meta property="og:image" content="https://oxidemo.servepics.com/img/oxi_icon_520.png">
-    <meta property="og:image:width" content="520">
-    <meta property="og:image:height" content="520">
-    <meta name="twitter:card" content="summary">
-    <meta name="twitter:title" content="OxiServer & OxiApp — Live Demo">
-    <meta name="twitter:description" content="Polyglot ASGI/WSGI Web Server, OxiApp Framework & Oxi Studio.">
-    <meta name="twitter:image" content="https://oxidemo.servepics.com/img/oxi_icon_520.png">
-    <title>OxiServer Demo App</title>
-    <link rel="manifest" href="/manifest.json">
-    <link rel="icon" type="image/png" sizes="192x192" href="/img/oxi_icon_192.png">
-    <link rel="apple-touch-icon" href="/img/oxi_icon_192.png">
-    <link rel="stylesheet" href="/css/index.css">
-    <script src="https://unpkg.com/@esavoretti/flexmenu" type="module"></script>
-    <script src="/js/index.js" type="module"></script>
-</head>
-<body>
-    <nav>
-        <flex-menu bg-color="teal">
-            <menu-item href="/home" use-default-handler>
-                Home
-            </menu-item>
-            <menu-list menu-title="Demo App goodies">
-                <menu-item href="/test_visitors" use-default-handler>
-                    Stress test
-                </menu-item>
-                <menu-item href="/nada" use-default-handler>
-                    What lies beyound...
-                </menu-item>
-                <menu-separator></menu-separator>
-                <menu-item href="/auth" use-default-handler>
-                    Auth Test
-                </menu-item>
-                <menu-item href="/notes" use-default-handler>
-                    Model CRUD (Notes)
-                </menu-item>
-                <menu-item href="/admin" use-default-handler>
-                    Admin UI
-                </menu-item>
-                <menu-item href="/visualform" use-default-handler>
-                    VisualOxi Designer
-                </menu-item>
-                <menu-separator></menu-separator>
-                <menu-item href="/metrics" use-default-handler>
-                    Prometheus Metrics
-                </menu-item>
-            </menu-list>
-            <menu-list menu-title="Real-Time">
-                <menu-item href="/chatroom.html" use-default-handler>
-                    Let's chat! (WS)
-                </menu-item>
-                <menu-item href="/echoroom.html" use-default-handler>
-                    Echo, echo ... (WS)
-                </menu-item>
-                <menu-separator></menu-separator>
-                <menu-item href="/showtime" use-default-handler>
-                    Show time (SSE)
-                </menu-item>
-            </menu-list>
-            <menu-list menu-title="Static Contents">
-                <menu-item href="/img" use-default-handler>
-                    Images
-                </menu-item>
-                <menu-item href="/videos" use-default-handler>
-                    Videos
-                </menu-item>
-                <menu-item href="/muzik" use-default-handler>
-                    Music
-                </menu-item>
-                <menu-item href="/documents" use-default-handler>
-                    Documents
-                </menu-item>
-                <menu-item href="/texts" use-default-handler>
-                    Plain Text Files
-                </menu-item>
-            </menu-list>
-            <menu-list menu-title="External Apps">
-                <menu-item href="/wsgi" use-default-handler>
-                    Simple WSGI App
-                </menu-item>
-                <menu-item href="/flask" use-default-handler>
-                    Flask WSGI App
-                </menu-item>
-                <menu-separator></menu-separator>
-                <menu-item href="/simple_asgi" use-default-handler>
-                    Simple ASGI App
-                </menu-item>
-                <menu-item href="/fast_app" use-default-handler>
-                    FastAPI ASGI App
-                </menu-item>
-                <menu-separator></menu-separator>
-                <menu-item href="/tina" use-default-handler>
-                    Tina Demo Site (Proxy)
-                </menu-item>
-            </menu-list>
-            <menu-item href="/test_error" use-default-handler>
-                Error test page
-            </menu-item>
-            <menu-list menu-title="CGI-PHP">
-                <menu-item href="/oxi_info.php" use-default-handler>
-                    PHP Info
-                </menu-item>
-                <menu-item href="/login_test" use-default-handler>
-                    Form Handling
-                </menu-item>
-                <menu-separator></menu-separator>
-                <menu-item href="/cgi-bin/hello">
-                    Hello C
-                </menu-item>
-                <menu-item href="/cgi-bin/hello.py">
-                    Hello Python
-                </menu-item>
-                <menu-item href="/cgi-bin/hello.rb">
-                    Hello Ruby
-                </menu-item>
-                <menu-item href="/cgi-bin/hello.sh">
-                    Hello Bash
-                </menu-item>
-                <menu-item href="/cgi-bin/hello.java">
-                    Hello Java
-                </menu-item>
-                <menu-separator></menu-separator>
-                <menu-item href="/cgi-bin/printenv.pl">
-                    Print Env (Perl)
-                </menu-item>
-                <menu-item href="/cgi-bin/printenv.py">
-                    Print Env (Python)
-                </menu-item>
-            </menu-list>
-            <menu-list menu-title="Docs">
-                <menu-item href="https://oxi.readthedocs.io/{{ locale }}/latest/" use-default-handler>
-                    Docs
-                </menu-item>
-                <menu-item href="https://github.com/sandy98/oxi/blob/main/README.md" use-default-handler>
-                    Readme
-                </menu-item>
-                <menu-separator></menu-separator>
-                <menu-item href="/about" use-default-handler>
-                    About
-                </menu-item>
-            </menu-list>
-        </flex-menu>
-    </nav>
+{#extends "layout.html" #}
 
-    <main class="oxi-container">
-        <section class="oxi-hero">
-            <img src="/img/oxi_logo.png" alt="Oxi Logo" class="oxi-logo">
-            <h1 id="oxi-hero-title">{{ t.hero.welcome }} v.{{ version }}</h1>
-            <p style="color: var(--oxi-muted); max-width: 600px; margin: 0 auto 0.75rem;">
-                {{ t.hero.subtitle_prefix }} <strong style="color: var(--oxi-accent);">Oxi</strong> {{ t.hero.subtitle_body }}
-            </p>
-            <span class="oxi-badge">{{ t.hero.badge }}</span>
-            <div class="oxi-actions" style="justify-content: center; margin-top: 0.75rem;" aria-label="{{ t.switcher.label }}">
-                <a class="{% if locale == 'en' %}oxi-btn{% else %}oxi-btn oxi-btn-alt{% endif %}" style="padding: 0.25rem 0.65rem; font-size: 0.82rem;" href="/lang/en?next=/">EN</a>
-                <a class="{% if locale == 'es' %}oxi-btn{% else %}oxi-btn oxi-btn-alt{% endif %}" style="padding: 0.25rem 0.65rem; font-size: 0.82rem;" href="/lang/es?next=/">ES</a>
-                <a class="{% if locale == 'it' %}oxi-btn{% else %}oxi-btn oxi-btn-alt{% endif %}" style="padding: 0.25rem 0.65rem; font-size: 0.82rem;" href="/lang/it?next=/">IT</a>
+{#block title #}OxiServer Demo App{#endblock #}
+
+{#block contents #}
+<div class="oxi-container">
+    <section class="oxi-hero">
+        <img src="/img/oxi_logo.png" alt="Oxi Logo" class="oxi-logo">
+        <h1 id="oxi-hero-title">{{ t.hero.welcome }} v.{{ version }}</h1>
+        <p style="color: var(--oxi-muted); max-width: 600px; margin: 0 auto 0.75rem;">
+            {{ t.hero.subtitle_prefix }} <strong style="color: var(--oxi-accent);">Oxi</strong> {{ t.hero.subtitle_body }}
+        </p>
+        <span class="oxi-badge">{{ t.hero.badge }}</span>
+    </section>
+
+    <section class="oxi-grid oxi-grid-3">
+        <article class="oxi-feature-card">
+            <h3>{{ t.cards.realtime_title }}</h3>
+            <p>{{ t.cards.realtime_desc }}</p>
+            <div class="oxi-actions">
+                <a class="oxi-btn" href="/chatroom">{{ t.cards.chatroom }}</a>
+                <a class="oxi-btn oxi-btn-accent" href="/showtime">{{ t.cards.sse_clock }}</a>
             </div>
-        </section>
+        </article>
 
-        <section class="oxi-grid oxi-grid-3">
-            <article class="oxi-feature-card">
-                <h3>{{ t.cards.realtime_title }}</h3>
-                <p>{{ t.cards.realtime_desc }}</p>
-                <div class="oxi-actions">
-                    <a class="oxi-btn" href="/chatroom.html">{{ t.cards.chatroom }}</a>
-                    <a class="oxi-btn oxi-btn-accent" href="/showtime">{{ t.cards.sse_clock }}</a>
-                </div>
-            </article>
+        <article class="oxi-feature-card">
+            <h3>{{ t.cards.auth_title }}</h3>
+            <p>{{ t.cards.auth_desc }}</p>
+            <div class="oxi-actions">
+                <a class="oxi-btn" href="/auth">{{ t.cards.auth_test }}</a>
+                <a class="oxi-btn oxi-btn-alt" href="/home">{{ t.cards.visitor_counter }}</a>
+            </div>
+        </article>
 
-            <article class="oxi-feature-card">
-                <h3>{{ t.cards.auth_title }}</h3>
-                <p>{{ t.cards.auth_desc }}</p>
-                <div class="oxi-actions">
-                    <a class="oxi-btn" href="/auth">{{ t.cards.auth_test }}</a>
-                    <a class="oxi-btn oxi-btn-alt" href="/home">{{ t.cards.visitor_counter }}</a>
-                </div>
-            </article>
-
-            <article class="oxi-feature-card">
-                <h3>{{ t.cards.polyglot_title }}</h3>
-                <p>{{ t.cards.polyglot_desc }}</p>
-                <div class="oxi-actions">
-                    <a class="oxi-btn" href="/about">{{ t.cards.about_oxi }}</a>
-                    <a class="oxi-btn oxi-btn-accent" href="https://oxi.readthedocs.io/{{ locale }}/latest/" target="_blank" rel="noopener">{{ t.cards.docs }}</a>
-                </div>
-            </article>
-        </section>
-    </main>
-
-    <footer class="oxi-footer">
-        &copy; 2026 Domingo E. Savoretti &mdash; OxiServer &amp; OxiApp
-    </footer>
-    <script>
-        if ("serviceWorker" in navigator) {
-            window.addEventListener("load", () => {
-                navigator.serviceWorker.register("/sw.js").catch(() => {});
-            });
-        }
-    </script>
-</body>
-</html>
+        <article class="oxi-feature-card">
+            <h3>{{ t.cards.polyglot_title }}</h3>
+            <p>{{ t.cards.polyglot_desc }}</p>
+            <div class="oxi-actions">
+                <a class="oxi-btn" href="/about">{{ t.cards.about_oxi }}</a>
+                <a class="oxi-btn oxi-btn-accent" href="https://oxi.readthedocs.io/{{ locale }}/latest/" target="_blank" rel="noopener">{{ t.cards.docs }}</a>
+            </div>
+        </article>
+    </section>
+</div>
+{#endblock #}

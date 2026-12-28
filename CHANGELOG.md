@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.9.3] - 2026-12-27 — Demo App Template Inheritance, Sticky Mobile Shell & Iframe Framing
+
+### Changed
+- **Demo App layout inheritance (`oxi/apps/demo.py`, `oxi/apps/templates/layout.html` + 16 child templates)**: Refactored all non-static Demo App HTML routes (`/`, `/home`, `/about`, `/nada`, `/test_visitors`, `/test_error`, `/showtime`, `/auth`, `/auth/dashboard`, `/auth/admin`, `/notes`, `POST /handle_form`, `/links_list`, `/login_test`, `/chatroom`, `/echoroom`) to extend a central `layout.html` via `TemplateLight` `{#extends}` / `{#block contents #}`.
+- **Mobile-first sticky shell & navbar language switcher (`oxi/apps/static/css/index.css`, `oxi/apps/templates/layout.html`)**: Kept the `<flex-menu>` navbar and footer always visible with vertical scrolling in `<main class="oxi-main">` (`100dvh`, top breathing clearance), and moved the **🌐 EN / ES / IT** language switcher into a native `<flex-menu>` `<menu-list>` dropdown so it works cleanly across all routes in both landscape and portrait.
+- **Iframe framing for External Apps, Admin UI, VisualOxi, Metrics & CGI/PHP (`oxi/apps/templates/iframe.html`, `/ext/<app_key>`)**: Added reusable iframe wrapper routes for `/ext/admin`, `/ext/visualform`, `/ext/metrics`, `/ext/wsgi`, `/ext/flask`, `/ext/simple_asgi`, `/ext/fast_app`, `/ext/tina`, `/ext/php_info`, and all `/cgi-bin/*` demos while keeping **Static Contents** direct to avoid parent-directory nesting.
+- **Packaging hygiene (`MANIFEST.in`, `pyproject.toml`)**: Explicitly excluded `.venv` directories (including `oxi/apps/.venv`) from PyPI wheel and sdist distributions.
+
+---
+
 ## [2.9.1] - 2026-12-27 — Visible Multilingual Docs Switcher & Locale-Aware Demo Docs Links
 
 ### Added

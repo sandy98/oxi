@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  Current version: <strong>2.9.1</strong>
+  Current version: <strong>2.9.3</strong>
 </p>
 
 <p align="center">

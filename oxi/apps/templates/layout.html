@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="{{ locale }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="OxiServer & OxiApp — Polyglot ASGI/WSGI Web Server, Batteries-Included Framework & Oxi Studio">
+    <meta name="theme-color" content="#008080">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Oxi Demo">
+    <meta property="og:title" content="OxiServer & OxiApp — Live Demo">
+    <meta property="og:description" content="Polyglot ASGI/WSGI Web Server (C++, Julia, Python), OxiApp Framework, OxiModel, OxiAdmin & VisualOxi Form Designer.">
+    <meta property="og:url" content="https://oxidemo.servepics.com/">
+    <meta property="og:image" content="https://oxidemo.servepics.com/img/oxi_icon_520.png">
+    <meta property="og:image:width" content="520">
+    <meta property="og:image:height" content="520">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="OxiServer & OxiApp — Live Demo">
+    <meta name="twitter:description" content="Polyglot ASGI/WSGI Web Server, OxiApp Framework & Oxi Studio.">
+    <meta name="twitter:image" content="https://oxidemo.servepics.com/img/oxi_icon_520.png">
+    <title>{#block title #}OxiServer Demo App{#endblock #}</title>
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="/img/oxi_icon_192.png">
+    <link rel="apple-touch-icon" href="/img/oxi_icon_192.png">
+    <link rel="stylesheet" href="/css/index.css">
+    <script src="https://unpkg.com/@esavoretti/flexmenu" type="module"></script>
+    <script src="/js/index.js" type="module"></script>
+    {#block extra_head #}{#endblock #}
+</head>
+<body>
+    <nav class="oxi-nav">
+        <flex-menu bg-color="teal">
+                <menu-item href="/" use-default-handler>
+                    Oxi
+                </menu-item>
+                <menu-item href="/home" use-default-handler>
+                    Home
+                </menu-item>
+                <menu-list menu-title="Demo App goodies">
+                    <menu-item href="/test_visitors" use-default-handler>
+                        Stress test
+                    </menu-item>
+                    <menu-item href="/nada" use-default-handler>
+                        What lies beyond...
+                    </menu-item>
+                    <menu-separator></menu-separator>
+                    <menu-item href="/auth" use-default-handler>
+                        Auth Test
+                    </menu-item>
+                    <menu-item href="/notes" use-default-handler>
+                        Model CRUD (Notes)
+                    </menu-item>
+                    <menu-item href="/ext/admin" use-default-handler>
+                        Admin UI
+                    </menu-item>
+                    <menu-item href="/ext/visualform" use-default-handler>
+                        VisualOxi Designer
+                    </menu-item>
+                    <menu-separator></menu-separator>
+                    <menu-item href="/ext/metrics" use-default-handler>
+                        Prometheus Metrics
+                    </menu-item>
+                </menu-list>
+                <menu-list menu-title="Real-Time">
+                    <menu-item href="/chatroom" use-default-handler>
+                        Let's chat! (WS)
+                    </menu-item>
+                    <menu-item href="/echoroom" use-default-handler>
+                        Echo, echo ... (WS)
+                    </menu-item>
+                    <menu-separator></menu-separator>
+                    <menu-item href="/showtime" use-default-handler>
+                        Show time (SSE)
+                    </menu-item>
+                </menu-list>
+                <menu-list menu-title="Static Contents">
+                    <menu-item href="/img" use-default-handler>
+                        Images
+                    </menu-item>
+                    <menu-item href="/videos" use-default-handler>
+                        Videos
+                    </menu-item>
+                    <menu-item href="/muzik" use-default-handler>
+                        Music
+                    </menu-item>
+                    <menu-item href="/documents" use-default-handler>
+                        Documents
+                    </menu-item>
+                    <menu-item href="/texts" use-default-handler>
+                        Plain Text Files
+                    </menu-item>
+                </menu-list>
+                <menu-list menu-title="External Apps">
+                    <menu-item href="/ext/wsgi" use-default-handler>
+                        Simple WSGI App
+                    </menu-item>
+                    <menu-item href="/ext/flask" use-default-handler>
+                        Flask WSGI App
+                    </menu-item>
+                    <menu-separator></menu-separator>
+                    <menu-item href="/ext/simple_asgi" use-default-handler>
+                        Simple ASGI App
+                    </menu-item>
+                    <menu-item href="/ext/fast_app" use-default-handler>
+                        FastAPI ASGI App
+                    </menu-item>
+                    <menu-separator></menu-separator>
+                    <menu-item href="/ext/tina" use-default-handler>
+                        Tina Demo Site (Proxy)
+                    </menu-item>
+                </menu-list>
+                <menu-item href="/test_error" use-default-handler>
+                    Error test page
+                </menu-item>
+                <menu-list menu-title="CGI-PHP">
+                    <menu-item href="/ext/php_info" use-default-handler>
+                        PHP Info
+                    </menu-item>
+                    <menu-item href="/login_test" use-default-handler>
+                        Form Handling
+                    </menu-item>
+                    <menu-separator></menu-separator>
+                    <menu-item href="/ext/cgi_hello_c" use-default-handler>
+                        Hello C
+                    </menu-item>
+                    <menu-item href="/ext/cgi_hello_py" use-default-handler>
+                        Hello Python
+                    </menu-item>
+                    <menu-item href="/ext/cgi_hello_rb" use-default-handler>
+                        Hello Ruby
+                    </menu-item>
+                    <menu-item href="/ext/cgi_hello_sh" use-default-handler>
+                        Hello Bash
+                    </menu-item>
+                    <menu-item href="/ext/cgi_hello_java" use-default-handler>
+                        Hello Java
+                    </menu-item>
+                    <menu-separator></menu-separator>
+                    <menu-item href="/ext/cgi_printenv_pl" use-default-handler>
+                        Print Env (Perl)
+                    </menu-item>
+                    <menu-item href="/ext/cgi_printenv_py" use-default-handler>
+                        Print Env (Python)
+                    </menu-item>
+                </menu-list>
+                <menu-list menu-title="Docs">
+                    <menu-item href="https://oxi.readthedocs.io/{{ locale }}/latest/" use-default-handler>
+                        Docs
+                    </menu-item>
+                    <menu-item href="https://github.com/sandy98/oxi/blob/main/README.md" use-default-handler>
+                        Readme
+                    </menu-item>
+                    <menu-separator></menu-separator>
+                    <menu-item href="/about" use-default-handler>
+                        About
+                    </menu-item>
+                </menu-list>
+                <menu-list menu-title="🌐 {{ locale_upper }}">
+                    <menu-item href="/lang/en?next={{ current_path }}" use-default-handler>
+                        English (EN)
+                    </menu-item>
+                    <menu-item href="/lang/es?next={{ current_path }}" use-default-handler>
+                        Español (ES)
+                    </menu-item>
+                    <menu-item href="/lang/it?next={{ current_path }}" use-default-handler>
+                        Italiano (IT)
+                    </menu-item>
+                </menu-list>
+            </flex-menu>
+    </nav>
+
+    <main class="oxi-main">
+        {#block contents #}{#endblock #}
+    </main>
+
+    <footer class="oxi-footer">
+        &copy; 2026 Domingo E. Savoretti &mdash; OxiServer &amp; OxiApp v.{{ version }}
+    </footer>
+
+    <script>
+        if ("serviceWorker" in navigator) {
+            window.addEventListener("load", () => {
+                navigator.serviceWorker.register("/sw.js").catch(() => {});
+            });
+        }
+    </script>
+    {#block extra_scripts #}{#endblock #}
+</body>
+</html>

@@ -1,0 +1,91 @@
+{#extends "layout.html" #}
+
+{#block title #}Sign In — Oxi Auth Demo{#endblock #}
+
+{#block contents #}
+<div class="oxi-container oxi-container-narrow">
+    <div class="oxi-card">
+        <h1>Oxi Auth Demo</h1>
+        {{ flashes_html|safe }}
+        {{ status_html|safe }}
+        <p style="font-size:0.92rem;color:#555;">
+            Demo accounts (salted <code>scrypt</code> hashes):<br>
+            &bull; <code>alice</code> / <code>secret</code> (role: <code>admin</code>)<br>
+            &bull; <code>bob</code> / <code>secret</code> (role: <code>viewer</code>)
+        </p>
+        <form method="POST" action="/auth/login">
+            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+            <input type="hidden" name="next" value="{{ next_url }}">
+            <div class="oxi-field">
+                <label for="username">Username</label>
+                <input id="username" name="username" type="text" value="alice" required>
+            </div>
+            <div class="oxi-field">
+                <label for="password">Password</label>
+                <div class="oxi-pw-wrap">
+                    <input id="password" name="password" type="password" value="secret" required>
+                    <button type="button" class="oxi-pw-toggle" aria-label="Show password" title="Show/hide password" onclick="togglePassword('password', this)">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div class="oxi-actions" style="margin-top: 0.75rem;">
+                <button type="submit">Sign In (CSRF-Protected)</button>
+            </div>
+        </form>
+        <div class="oxi-actions">
+            <a class="oxi-btn" href="/auth/dashboard">Dashboard (@login_required)</a>
+            <a class="oxi-btn oxi-btn-alt" href="/auth/admin">Admin (@roles_required)</a>
+            <a class="oxi-btn oxi-btn-danger" href="/auth/logout">Logout</a>
+            <a class="oxi-btn oxi-btn-alt" href="/">{{ t.about.home }}</a>
+        </div>
+    </div>
+    <div class="oxi-card">
+        <h2>Bearer JWT API Test (HS256)</h2>
+        <p style="font-size:0.92rem;color:#555;">
+            Sign in above, then mint an HS256 token via <code>POST /auth/token</code> and call <code>GET /auth/api/me</code>.
+        </p>
+        <div class="oxi-actions">
+            <button type="button" onclick="mintAndCall()">Mint JWT &amp; Call /auth/api/me</button>
+            <button type="button" class="oxi-btn-alt" onclick="callWithoutToken()">Call /auth/api/me (No Token &rarr; 401)</button>
+        </div>
+        <pre id="jwt-out">Click a button to test Bearer JWT...</pre>
+    </div>
+</div>
+{#endblock #}
+
+{#block extra_scripts #}
+<script>
+    const EYE_OPEN = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const EYE_OFF = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+    function togglePassword(inputId, btn) {
+        const inp = document.getElementById(inputId);
+        const show = inp.type === 'password';
+        inp.type = show ? 'text' : 'password';
+        btn.innerHTML = show ? EYE_OFF : EYE_OPEN;
+        btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    }
+    async function mintAndCall() {
+        const out = document.getElementById('jwt-out');
+        const tokRes = await fetch('/auth/token', { method: 'POST' });
+        const tokData = await tokRes.json();
+        if (!tokRes.ok) {
+            out.textContent = 'POST /auth/token -> ' + tokRes.status + '\n' + JSON.stringify(tokData, null, 2);
+            return;
+        }
+        const meRes = await fetch('/auth/api/me', {
+            headers: { 'Authorization': 'Bearer ' + tokData.access_token }
+        });
+        const meData = await meRes.json();
+        out.textContent = 'Token: ' + tokData.access_token.slice(0, 48) + '...\n\n'
+            + 'GET /auth/api/me -> ' + meRes.status + '\n'
+            + JSON.stringify(meData, null, 2);
+    }
+    async function callWithoutToken() {
+        const out = document.getElementById('jwt-out');
+        const res = await fetch('/auth/api/me');
+        out.textContent = 'GET /auth/api/me (no token) -> ' + res.status + '\n'
+            + JSON.stringify(await res.json(), null, 2);
+    }
+</script>
+{#endblock #}

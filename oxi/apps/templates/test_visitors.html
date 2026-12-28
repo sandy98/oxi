@@ -1,0 +1,82 @@
+{#extends "layout.html" #}
+
+{#block title #}OxiServer Concurrency Test{#endblock #}
+
+{#block extra_head #}
+<style>
+    #resultado {
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: var(--oxi-text);
+        margin-top: 1.1rem;
+        display: block;
+        text-align: center;
+    }
+    .visitor-pill {
+        padding: 0.45rem 1rem;
+        border: 2px solid var(--oxi-accent);
+        border-radius: 8px;
+        font-weight: 700;
+        font-size: 1.2rem;
+        display: inline-block;
+        min-width: 72px;
+        text-align: center;
+    }
+</style>
+{#endblock #}
+
+{#block contents #}
+<div class="oxi-container oxi-container-narrow">
+    <div class="oxi-card" style="text-align: center;">
+        <h1>OxiServer Stress Test</h1>
+        <p style="color: var(--oxi-muted);">Define la cantidad de peticiones concurrentes a disparar:</p>
+        <div class="oxi-field" style="max-width: 240px; margin: 0 auto 0.9rem;">
+            <input type="number" id="nreqs" value="50" min="1" max="1000" style="text-align: center;">
+        </div>
+        <div class="oxi-actions" style="justify-content: center;">
+            <button type="button" class="oxi-btn oxi-btn-accent" onclick="sendRequests()">Disparar Fetch</button>
+            <a class="oxi-btn oxi-btn-alt" href="/">{{ t.about.home }}</a>
+        </div>
+        <span id="resultado">Esperando acción...</span>
+        <div style="margin-top: 1.25rem; display: flex; align-items: center; justify-content: center; gap: 0.75rem;">
+            <label for="current" style="font-weight: 600; color: var(--oxi-muted);">Visitantes:</label>
+            <span class="visitor-pill" id="current">0</span>
+        </div>
+    </div>
+</div>
+{#endblock #}
+
+{#block extra_scripts #}
+<script>
+    async function sendRequests() {
+        const nreqs = parseInt(document.getElementById('nreqs').value, 10);
+        const resultadoSpan = document.getElementById('resultado');
+        const currentSpan = document.getElementById('current');
+        resultadoSpan.innerHTML = "🌀 Procesando ráfaga...";
+
+        const start = performance.now();
+        const promesas = [];
+        for (let i = 0; i < nreqs; i++) {
+            promesas.push(
+                fetch('/fvisitors')
+                    .then(res => res.text())
+                    .then(text => {
+                        currentSpan.textContent = text;
+                        return text;
+                    })
+                    .catch(() => "Error")
+            );
+        }
+
+        const respuestas = await Promise.all(promesas);
+        const end = performance.now();
+        const exitosas = respuestas.filter(t => t !== "Error" && t.trim() !== "").length;
+        const tiempoTotal = ((end - start) / 1000).toFixed(3);
+
+        resultadoSpan.innerHTML = `✅ ¡Ráfaga Completada!<br>
+            Recibidas: <span style="color: green;">${exitosas}/${nreqs}</span><br>
+            Tiempo: <span style="color: steelblue;">${tiempoTotal}s</span>`;
+        currentSpan.textContent = respuestas[respuestas.length - 1] || "0";
+    }
+</script>
+{#endblock #}

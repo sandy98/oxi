@@ -1,0 +1,18 @@
+{#extends "layout.html" #}
+
+{#block title #}Form Handling Result — Oxi Demo{#endblock #}
+
+{#block contents #}
+<div class="oxi-container oxi-container-narrow">
+    <div class="oxi-card">
+        <h1>Form Data Received</h1>
+        <p><strong>Content-Type:</strong> <code>{{ content_type }}</code></p>
+        <hr style="border:none;border-top:1px solid var(--oxi-border);margin:1rem 0;">
+        {{ items_html|safe }}
+        <div class="oxi-actions" style="justify-content:center;">
+            <button type="button" onclick="history.back();">Back</button>
+            <a class="oxi-btn oxi-btn-alt" href="/">{{ t.about.home }}</a>
+        </div>
+    </div>
+</div>
+{#endblock #}

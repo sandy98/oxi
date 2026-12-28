@@ -1,0 +1,96 @@
+{#extends "layout.html" #}
+
+{#block title #}{{ t.about.title }} v.{{ version }}{#endblock #}
+
+{#block contents #}
+<div class="oxi-container">
+    <section class="oxi-hero">
+        <img src="/img/oxi_logo.png" alt="Oxi Logo" class="oxi-logo">
+        <h1>{{ t.about.title }}</h1>
+        <span class="oxi-badge">Version {{ version }} &bull; Python {{ py_ver }}</span>
+    </section>
+
+    <div class="oxi-card">
+        <h2>{{ t.about.philosophy_title }}</h2>
+        <p>
+            <strong>Oxi</strong> combines a polyglot ASGI/WSGI server (<code>OxiServer</code> — available as a
+            high-throughput <strong>C++</strong> engine, a <strong>Julia</strong> engine, and a pure
+            <strong>Python</strong> engine) with a modern, lightweight ASGI framework (<code>OxiApp</code>).
+        </p>
+        <p>
+            Every core capability ships ready to use with zero external dependencies — native RFC 6455 WebSockets,
+            Server-Sent Events, SQLite WAL sessions, FIFO flash queues, multipart/JSON form &amp; file uploads,
+            <code>TemplateLight</code> templating, built-in <code>i18n</code>, salted <code>scrypt</code> auth &amp; HS256 JWT, static serving,
+            and CGI/PHP — while remaining completely pluggable (<code>jinja2</code>, <code>mako</code>,
+            <code>redis</code>, <code>wsproto</code>, <code>websockets</code>, or your own custom backends) and
+            interoperable with any ASGI or WSGI app.
+        </p>
+    </div>
+
+    <div class="oxi-card">
+        <h2>{{ t.about.snapshot_title }}</h2>
+        <div class="oxi-specs">
+            <div class="oxi-spec-item">
+                <span class="oxi-spec-label">{{ t.about.oxi_version }}</span>
+                <span class="oxi-spec-value">{{ version }}</span>
+            </div>
+            <div class="oxi-spec-item">
+                <span class="oxi-spec-label">{{ t.about.python_runtime }}</span>
+                <span class="oxi-spec-value">{{ py_ver }}</span>
+            </div>
+            <div class="oxi-spec-item">
+                <span class="oxi-spec-label">{{ t.about.active_backends }}</span>
+                <span class="oxi-spec-value">session={{ sess_name }}, template={{ tpl_name }}, auth={{ auth_name }}, i18n={{ i18n_name }}</span>
+            </div>
+            <div class="oxi-spec-item">
+                <span class="oxi-spec-label">{{ t.about.registered_routes }}</span>
+                <span class="oxi-spec-value">{{ http_count }} HTTP &bull; {{ ws_count }} WebSocket &bull; {{ sse_count }} SSE</span>
+            </div>
+            <div class="oxi-spec-item">
+                <span class="oxi-spec-label">{{ t.about.active_locale }}</span>
+                <span class="oxi-spec-value">{{ locale }} ({{ t.lang_name }})</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="oxi-card">
+        <h2>{{ t.about.credits_title }}</h2>
+        <p>
+            <strong>TinA</strong> (Oxi's predecessor) was born out of the idea of creating a pure-Python,
+            standard-library-only ASGI server. In turn, this idea was heavily influenced by the wonderful concepts
+            and remarkable implementation exposed by
+            <a href="https://github.com/eduardovra" target="_blank" rel="noopener">Eduardo Vieyra</a> in this series:
+        </p>
+        <ul>
+            <li>
+                <a href="https://eduardovra.github.io/writing-a-python-web-server-from-scratch-part-1-http/" target="_blank" rel="noopener">Writing a Python Web Server From Scratch &mdash; Part 1: HTTP</a>
+            </li>
+            <li>
+                <a href="https://eduardovra.github.io/writing-a-python-web-server-from-scratch-part-2-websocket/" target="_blank" rel="noopener">Writing a Python Web Server From Scratch &mdash; Part 2: WebSocket</a>
+            </li>
+        </ul>
+        <p>
+            Oxi's zero-dependency <code>TemplateLight</code> engine was also inspired by
+            <a href="https://nedbatchelder.com/" target="_blank" rel="noopener">Ned Batchelder</a>'s
+            <em>Templite</em> design in
+            <a href="https://aosabook.org/en/500L/a-template-engine.html" target="_blank" rel="noopener">A Template Engine (<em>500 Lines or Less</em>)</a>.
+        </p>
+    </div>
+
+    <div class="oxi-card">
+        <h2>{{ t.about.lineage_title }}</h2>
+        <p>
+            Oxi builds on the lessons of its predecessors — <strong>Bicchiere</strong> (2022, single-file WSGI +
+            WebSockets) and <strong>TinA</strong> (ASGI + SSE + TemplateLight) — distilled into a fast,
+            standards-compliant stack. It is dedicated in loving memory to <strong>Oxi</strong>, a faithful
+            companion whose name lives on in every request this server handles.
+        </p>
+        <div class="oxi-actions">
+            <a class="oxi-btn" href="https://oxi.readthedocs.io/{{ locale }}/latest/" target="_blank" rel="noopener">{{ t.about.read_docs }}</a>
+            <a class="oxi-btn oxi-btn-accent" href="https://github.com/sandy98/oxi" target="_blank" rel="noopener">{{ t.about.github_repo }}</a>
+            <a class="oxi-btn oxi-btn-accent" href="https://pypi.org/project/oxi/" target="_blank" rel="noopener">{{ t.about.pypi_pkg }}</a>
+            <a class="oxi-btn oxi-btn-alt" href="/">{{ t.about.home }}</a>
+        </div>
+    </div>
+</div>
+{#endblock #}

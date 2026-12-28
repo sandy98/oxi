@@ -1,0 +1,90 @@
+{#extends "layout.html" #}
+
+{#block title #}Oxi WebSocket Echo Server{#endblock #}
+
+{#block extra_head #}
+<style>
+    #messages {
+        list-style: disc;
+        padding-left: 1.25rem;
+        margin: 0 0 1rem;
+        min-height: 180px;
+        max-height: 44vh;
+        overflow-y: auto;
+        background: #f8fafc;
+        border: 1px solid var(--oxi-border);
+        border-radius: 8px;
+        padding: 0.75rem 1.25rem 0.75rem 2rem;
+        font-family: monospace;
+        font-size: 0.92rem;
+        color: var(--oxi-text);
+    }
+    #messages li {
+        margin-bottom: 0.45rem;
+        word-break: break-word;
+    }
+    .echo-form {
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+    }
+    @media (min-width: 640px) {
+        .echo-form {
+            flex-direction: row;
+        }
+        .echo-form input[type="text"] {
+            flex: 1;
+            min-width: 0;
+        }
+    }
+</style>
+{#endblock #}
+
+{#block contents #}
+<div class="oxi-container oxi-container-narrow">
+    <div class="oxi-card">
+        <h1 style="text-align: center;">Oxi WebSocket Echo Server</h1>
+        <ul id="messages"></ul>
+        <form class="echo-form" action="" onsubmit="sendMessage(event)">
+            <input type="text" id="messageText" autocomplete="off" placeholder="Type a message to echo...">
+            <button type="submit" class="oxi-btn oxi-btn-accent">Send</button>
+        </form>
+        <div class="oxi-actions" style="justify-content: center;">
+            <a class="oxi-btn oxi-btn-alt" href="/">{{ t.about.home }}</a>
+        </div>
+    </div>
+</div>
+{#endblock #}
+
+{#block extra_scripts #}
+<script>
+    var ws = new WebSocket(location.origin.replace('http', 'ws') + '/echo');
+    ws.onopen = () => ws.send("Hello, I'm the new WS client!");
+    ws.onmessage = function(event) {
+        try {
+            if (!event.data.length) return;
+            var messages = document.getElementById('messages');
+            var message = document.createElement('li');
+            message.innerHTML = event.data.replace(/\'(.+)\'/, '<span style="color: #c62828; font-weight: bold;">$1</span>');
+            messages.appendChild(message);
+            messages.scrollTop = messages.scrollHeight;
+        } catch(e) {
+            console.error(e);
+        }
+    };
+    function sendMessage(event) {
+        try {
+            event.preventDefault();
+            var input = document.getElementById("messageText");
+            if (input.value.length) {
+                const d = new Date();
+                const ftime = `${d.getHours()}:${d.getMinutes()}:${d.getSeconds()}`;
+                ws.send(`Sent at [${ftime}] - <strong style="color: green;">${input.value}</strong>`);
+                input.value = '';
+            }
+        } catch(e) {
+            console.error(e);
+        }
+    }
+</script>
+{#endblock #}

@@ -1,0 +1,56 @@
+{#extends "layout.html" #}
+
+{#block title #}{{ app_name }}{#endblock #}
+
+{#block contents #}
+<div class="oxi-container">
+    <div class="oxi-card" style="text-align: center;">
+        <img src="/img/oxi_logo.png" alt="Oxi Logo" class="oxi-logo">
+        <h1>Hello from {{ app_name }} / v.{{ version }}!</h1>
+        <p style="font-size: 1.25rem; font-weight: 700; color: var(--oxi-text);">
+            You're visitor # {{ visitors }}!
+        </p>
+        <div class="oxi-actions" style="justify-content: center;">
+            <a class="oxi-btn" href="/">Main Menu</a>
+            <a class="oxi-btn oxi-btn-accent" href="/about">{{ t.cards.about_oxi }}</a>
+        </div>
+    </div>
+    {{ formstr|safe }}
+    <div class="oxi-grid">
+        <div class="oxi-feature-card">
+            <h3>Demo Goodies</h3>
+            <div class="oxi-actions">
+                <a class="oxi-btn" href="/auth">{{ t.cards.auth_test }}</a>
+                <a class="oxi-btn oxi-btn-accent" href="/notes">Model CRUD</a>
+                <a class="oxi-btn oxi-btn-accent" href="/test_visitors">Stress Test</a>
+                <a class="oxi-btn oxi-btn-alt" href="/nada">Nothing...</a>
+            </div>
+        </div>
+        <div class="oxi-feature-card">
+            <h3>Real-Time</h3>
+            <div class="oxi-actions">
+                <a class="oxi-btn" href="/chatroom">Chat (WS)</a>
+                <a class="oxi-btn oxi-btn-accent" href="/echoroom">Echo (WS)</a>
+                <a class="oxi-btn oxi-btn-alt" href="/showtime">Clock (SSE)</a>
+            </div>
+        </div>
+        <div class="oxi-feature-card">
+            <h3>Static &amp; Media</h3>
+            <div class="oxi-actions">
+                <a class="oxi-btn oxi-btn-alt" href="/img">Images</a>
+                <a class="oxi-btn oxi-btn-alt" href="/videos">Videos</a>
+                <a class="oxi-btn oxi-btn-alt" href="/muzik">Music</a>
+                <a class="oxi-btn oxi-btn-alt" href="/documents">Documents</a>
+            </div>
+        </div>
+        <div class="oxi-feature-card">
+            <h3>CGI, PHP &amp; Forms</h3>
+            <div class="oxi-actions">
+                <a class="oxi-btn oxi-btn-accent" href="/ext/php_info">PHP Info</a>
+                <a class="oxi-btn" href="/login_test">Form &amp; Upload Test</a>
+                <a class="oxi-btn oxi-btn-alt" href="/test_error">Error Test</a>
+            </div>
+        </div>
+    </div>
+</div>
+{#endblock #}

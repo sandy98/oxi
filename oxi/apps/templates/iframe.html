@@ -1,0 +1,13 @@
+{#extends "layout.html" #}
+
+{#block title #}{{ ext_title }} — Oxi Demo{#endblock #}
+
+{#block contents #}
+<div class="oxi-iframe-shell">
+    <div class="oxi-iframe-bar">
+        <strong>{{ ext_title }}</strong>
+        <a href="{{ iframe_src }}" target="_blank" rel="noopener">Open directly &nearr;</a>
+    </div>
+    <iframe class="oxi-iframe-frame" src="{{ iframe_src }}" title="{{ ext_title }}"></iframe>
+</div>
+{#endblock #}

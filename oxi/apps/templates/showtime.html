@@ -1,0 +1,64 @@
+{#extends "layout.html" #}
+
+{#block title #}Oxi SSE Time Example{#endblock #}
+
+{#block extra_head #}
+<style>
+    .clock {
+        padding: 1.15rem 1.25rem;
+        border-radius: 10px;
+        color: #fff;
+        background: #546e7a;
+        margin: 0 0 1rem;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+        font-size: clamp(1.3rem, 5vw, 1.9rem);
+    }
+    .clock-server {
+        background: var(--oxi-primary);
+    }
+</style>
+{#endblock #}
+
+{#block contents #}
+<div class="oxi-container oxi-container-narrow">
+    <div class="oxi-card">
+        <h1 style="text-align: center;">Server-Sent Events Clock</h1>
+        <p style="color: var(--oxi-muted); text-align: center;">
+            Live 1-second ticks pushed over <code>GET /ssetime</code> via <code>EventSource</code>.
+        </p>
+        <div id="clock" class="clock clock-server">Server time: --:--:--</div>
+        <div id="lclock" class="clock">Browser time: --:--:--</div>
+        <div class="oxi-actions" style="justify-content: center;">
+            <a class="oxi-btn oxi-btn-alt" href="/">{{ t.about.home }}</a>
+        </div>
+    </div>
+</div>
+{#endblock #}
+
+{#block extra_scripts #}
+<script>
+    const pad = (str, len) => {
+        str = str.toString();
+        const dif = len - str.length;
+        if (dif <= 0) return str;
+        return "0".repeat(dif) + str;
+    };
+    const getltime = () => {
+        const d = new Date();
+        return `${pad(d.getHours(), 2)}:${pad(d.getMinutes(), 2)}:${pad(d.getSeconds(), 2)}`;
+    };
+    const serverclock = document.getElementById('clock');
+    const localclock = document.getElementById('lclock');
+    let eSrc;
+    const start_sse = () => {
+        eSrc = new EventSource("/ssetime");
+        eSrc.addEventListener('timeinfo', e => {
+            serverclock.textContent = 'Server time: ' + e.data;
+            localclock.textContent = 'Browser time: ' + getltime();
+        });
+    };
+    start_sse();
+    window.onbeforeunload = () => { if (eSrc) eSrc.close(); };
+</script>
+{#endblock #}

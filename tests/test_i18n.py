@@ -237,8 +237,88 @@ class TestOxiAppI18nIntegration(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertIn("Informazioni su Oxi", body)
             self.assertIn("it (Italiano)", body)
+            self.assertIn('<nav class="oxi-nav">', body)
+            self.assertIn('menu-title="🌐 IT"', body)
+            self.assertIn('/lang/es?next=/about', body)
 
         asyncio.run(run_checks())
+
+    def test_demo_app_layout_inheritance_and_iframes(self):
+        import oxi.apps.demo as demo_mod
+        from oxi import OxiDB
+
+        demo_app = demo_mod.app
+        old_db = demo_mod.demo_notes_db
+        old_ready = demo_mod._demo_notes_ready
+
+        pages = [
+            "/",
+            "/home",
+            "/about",
+            "/nada",
+            "/test_visitors",
+            "/test_error",
+            "/showtime",
+            "/auth",
+            "/notes",
+            "/login_test",
+            "/chatroom",
+            "/echoroom",
+            "/links_list",
+        ]
+        ext_routes = {
+            "/ext/admin": "/admin",
+            "/ext/visualform": "/visualform",
+            "/ext/metrics": "/metrics",
+            "/ext/wsgi": "/wsgi",
+            "/ext/flask": "/flask",
+            "/ext/simple_asgi": "/simple_asgi",
+            "/ext/fast_app": "/fast_app",
+            "/ext/tina": "/tina",
+            "/ext/php_info": "/oxi_info.php",
+            "/ext/cgi_hello_c": "/cgi-bin/hello",
+            "/ext/cgi_hello_py": "/cgi-bin/hello.py",
+            "/ext/cgi_hello_rb": "/cgi-bin/hello.rb",
+            "/ext/cgi_hello_sh": "/cgi-bin/hello.sh",
+            "/ext/cgi_hello_java": "/cgi-bin/hello.java",
+            "/ext/cgi_printenv_pl": "/cgi-bin/printenv.pl",
+            "/ext/cgi_printenv_py": "/cgi-bin/printenv.py",
+        }
+
+        async def run_checks():
+            for path in pages:
+                status, _, body = await _asgi_get(demo_app, path)
+                self.assertEqual(status, 200, f"Route {path} returned {status}")
+                self.assertIn('<nav class="oxi-nav">', body, path)
+                self.assertIn('<main class="oxi-main">', body, path)
+                self.assertIn('<footer class="oxi-footer">', body, path)
+                self.assertIn(f'/lang/en?next={path}', body, path)
+                self.assertIn(f'/lang/es?next={path}', body, path)
+                self.assertIn(f'/lang/it?next={path}', body, path)
+
+            for path, expected_src in ext_routes.items():
+                status, _, body = await _asgi_get(demo_app, path)
+                self.assertEqual(status, 200, f"External route {path} returned {status}")
+                self.assertIn('<nav class="oxi-nav">', body, path)
+                self.assertIn(f'<iframe class="oxi-iframe-frame" src="{expected_src}"', body, path)
+                self.assertIn(f'/lang/es?next={path}', body, path)
+
+            status, _, _ = await _asgi_get(demo_app, "/ext/does_not_exist")
+            self.assertEqual(status, 404)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_db = OxiDB(os.path.join(tmpdir, "notes.sqlite"))
+            demo_mod.demo_notes_db = tmp_db
+            demo_mod.DemoNote.__db__ = tmp_db
+            demo_mod.DemoContact.__db__ = tmp_db
+            demo_mod._demo_notes_ready = False
+            try:
+                asyncio.run(run_checks())
+            finally:
+                demo_mod.demo_notes_db = old_db
+                demo_mod.DemoNote.__db__ = old_db
+                demo_mod.DemoContact.__db__ = old_db
+                demo_mod._demo_notes_ready = old_ready
 
 
 if __name__ == "__main__":

@@ -1,0 +1,29 @@
+{#extends "layout.html" #}
+
+{#block title #}Error Test — Oxi Demo{#endblock #}
+
+{#block contents #}
+<div class="oxi-container oxi-container-narrow">
+    <div class="oxi-card">
+        <h1 style="text-align: center;">HTTP Error Test</h1>
+        <p style="color: var(--oxi-muted); text-align: center;">
+            Pick any HTTP 4xx/5xx status code and custom message to preview Oxi's unified error page.
+        </p>
+        <form method="POST">
+            <div class="oxi-field">
+                <label for="err-code">Status Code</label>
+                <select id="err-code" name="code">{{ options_html|safe }}</select>
+            </div>
+            <div class="oxi-field">
+                <label for="err-msg">Message</label>
+                <input id="err-msg" type="text" name="err_msg" value="Something went veeery wrong!">
+            </div>
+            <div class="oxi-actions">
+                <input type="submit" value="Trigger Error">
+                <input type="reset" value="Reset">
+                <a class="oxi-btn oxi-btn-alt" href="/">{{ t.about.home }}</a>
+            </div>
+        </form>
+    </div>
+</div>
+{#endblock #}

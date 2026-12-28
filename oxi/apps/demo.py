@@ -62,6 +62,34 @@ app = OxiApp(
 )
 app.next = static_app
 
+EXTERNAL_APPS: dict[str, tuple[str, str]] = {
+    "admin": ("Oxi Demo Admin UI", "/admin"),
+    "visualform": ("VisualOxi Form Designer", "/visualform"),
+    "metrics": ("Prometheus Metrics", "/metrics"),
+    "wsgi": ("Simple WSGI App", "/wsgi"),
+    "flask": ("Flask WSGI App", "/flask"),
+    "simple_asgi": ("Simple ASGI App", "/simple_asgi"),
+    "fast_app": ("FastAPI ASGI App", "/fast_app"),
+    "tina": ("Tina Demo Site (Proxy)", "/tina"),
+    "php_info": ("PHP Info", "/oxi_info.php"),
+    "cgi_hello_c": ("CGI: Hello C", "/cgi-bin/hello"),
+    "cgi_hello_py": ("CGI: Hello Python", "/cgi-bin/hello.py"),
+    "cgi_hello_rb": ("CGI: Hello Ruby", "/cgi-bin/hello.rb"),
+    "cgi_hello_sh": ("CGI: Hello Bash", "/cgi-bin/hello.sh"),
+    "cgi_hello_java": ("CGI: Hello Java", "/cgi-bin/hello.java"),
+    "cgi_printenv_pl": ("CGI: Print Env (Perl)", "/cgi-bin/printenv.pl"),
+    "cgi_printenv_py": ("CGI: Print Env (Python)", "/cgi-bin/printenv.py"),
+}
+
+
+async def _render_page(template_name: str, **context):
+    cur_path = str((app.scope or {}).get("path", "/") or "/")
+    context.setdefault("version", app.version)
+    context.setdefault("current_path", cur_path)
+    context.setdefault("locale_upper", app.locale.upper())
+    return await app.render(template_name, **context)
+
+
 @app.get("/lang/<code:str>")
 async def switch_language(code: str):
     app.set_locale(code)
@@ -72,7 +100,16 @@ async def switch_language(code: str):
 
 @app.get("/")
 async def demo_root():
-    return await app.render("index.html", version=app.version)
+    return await _render_page("index.html")
+
+@app.get("/ext/<app_key:str>")
+async def external_app_frame(app_key: str):
+    entry = EXTERNAL_APPS.get(app_key)
+    if entry is None:
+        await app.error(404, f"Unknown external app: {html.escape(app_key)}")
+        return b""
+    ext_title, iframe_src = entry
+    return await _render_page("iframe.html", ext_title=ext_title, iframe_src=iframe_src)
 
 # _DEMO_INDEX_HTML = parentpath / "static" / "index.html"
 
@@ -110,68 +147,12 @@ async def index():
             for k in form.keys()
         )
         formstr = f"<div class='oxi-card'><h3>Form Data Received</h3><ul>{items}</ul></div>"
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{html.escape(app.name)}</title>
-    <link rel="stylesheet" href="/css/index.css">
-</head>
-<body>
-    <main class="oxi-container">
-        <div class="oxi-card" style="text-align: center;">
-            <img src="/img/oxi_logo.png" alt="Oxi Logo" class="oxi-logo">
-            <h1>Hello from {html.escape(app.name)} / v.{html.escape(str(app.version))}!</h1>
-            <p style="font-size: 1.25rem; font-weight: 700; color: var(--oxi-text);">
-                You're visitor # {visitors}!
-            </p>
-            <div class="oxi-actions" style="justify-content: center;">
-                <a class="oxi-btn" href="/">Main Menu</a>
-                <a class="oxi-btn oxi-btn-accent" href="/about">About Oxi</a>
-            </div>
-        </div>
-        {formstr}
-        <div class="oxi-grid">
-            <div class="oxi-feature-card">
-                <h3>Demo Goodies</h3>
-                <div class="oxi-actions">
-                    <a class="oxi-btn" href="/auth">Auth Test</a>
-                    <a class="oxi-btn oxi-btn-accent" href="/notes">Model CRUD</a>
-                    <a class="oxi-btn oxi-btn-accent" href="/test_visitors">Stress Test</a>
-                    <a class="oxi-btn oxi-btn-alt" href="/nada">Nothing...</a>
-                </div>
-            </div>
-            <div class="oxi-feature-card">
-                <h3>Real-Time</h3>
-                <div class="oxi-actions">
-                    <a class="oxi-btn" href="/chatroom.html">Chat (WS)</a>
-                    <a class="oxi-btn oxi-btn-accent" href="/echoroom.html">Echo (WS)</a>
-                    <a class="oxi-btn oxi-btn-alt" href="/showtime">Clock (SSE)</a>
-                </div>
-            </div>
-            <div class="oxi-feature-card">
-                <h3>Static &amp; Media</h3>
-                <div class="oxi-actions">
-                    <a class="oxi-btn oxi-btn-alt" href="/img">Images</a>
-                    <a class="oxi-btn oxi-btn-alt" href="/videos">Videos</a>
-                    <a class="oxi-btn oxi-btn-alt" href="/muzik">Music</a>
-                    <a class="oxi-btn oxi-btn-alt" href="/documents">Documents</a>
-                </div>
-            </div>
-            <div class="oxi-feature-card">
-                <h3>CGI, PHP &amp; Forms</h3>
-                <div class="oxi-actions">
-                    <a class="oxi-btn oxi-btn-accent" href="/oxi_info.php">PHP Info</a>
-                    <a class="oxi-btn" href="/login_test">Form &amp; Upload Test</a>
-                    <a class="oxi-btn oxi-btn-alt" href="/test_error">Error Test</a>
-                </div>
-            </div>
-        </div>
-    </main>
-    <footer class="oxi-footer">&copy; 2026 Domingo E. Savoretti &mdash; Oxi v.{html.escape(str(app.version))}</footer>
-</body>
-</html>"""
+    return await _render_page(
+        "home.html",
+        app_name=html.escape(app.name),
+        visitors=visitors,
+        formstr=formstr,
+    )
 
 tlock = threading.Lock()
 connections = []
@@ -307,7 +288,7 @@ async def echo(ws:WebSocket):
 
 @app.get("/nada", content_type="text/html; charset=utf-8")
 async def nada():
-    return """<h1 style="text-align: center; font-family: Arial, sans-serif; color: steelblue;">Ex nihilo nihil fit.</h1>"""
+    return await _render_page("nada.html")
 
 @app.get("/visitors", content_type="text/plain")
 async def get_visitors():
@@ -325,48 +306,52 @@ async def get_fvisitors():
 
 @app.get("/login_test")
 async def login_test():
-    return await app.redirect("/login.html")
+    return await _render_page("login.html")
+
+@app.get("/chatroom")
+async def chatroom_page():
+    return await _render_page("chatroom.html")
+
+@app.get("/echoroom")
+async def echoroom_page():
+    return await _render_page("echoroom.html")
 
 @app.get("/test_visitors")
 async def test_visitors():
-    lines = ""
-    path = f"{os.path.dirname(os.path.abspath(__file__))}{sep}static{sep}test_visitors.html"
-    with open(path, "r", encoding="utf-8") as fp:
-        lines = fp.read()
-    return lines
+    return await _render_page("test_visitors.html")
 
 @app.post("/handle_form")
 async def handle_form():
     global visitors
     visitors += 1
 
-    ret = """
-    <style>
-        body {
-            font-family: Arial, Helvetica, sans-serif;
-        }
-    </style>
-""" 
     content_type = to_bytes(app.scope and app.scope.get("_dict_headers", {}).get(b'content-type', 'Unknown')).decode('latin-1')
-    ret += f"<h2><strong style='color: steelblue;'>Content-Type:&nbsp;</strong>{content_type}</h2><hr>"
+    parts = []
     for form in app.forms:
         if "filename" in form:
-            ret += f"<h3><strong style='color: steelblue;'>File:&nbsp;</strong>{form.get('filename', 'NN')}</h3>"
-            ret += f"<h3><strong style='color: steelblue;'>Length:&nbsp;</strong>{bytes_to_human_readable(form.get('content-length', 0))}</h3>"
+            fname = html.escape(str(form.get('filename', 'NN')))
+            parts.append(f"<h3><strong style='color: steelblue;'>File:&nbsp;</strong>{fname}</h3>")
+            parts.append(f"<h3><strong style='color: steelblue;'>Length:&nbsp;</strong>{bytes_to_human_readable(form.get('content-length', 0))}</h3>")
             mimetype = types_map.get(os.path.splitext(form.get('filename'))[1])
             if mimetype and mimetype.startswith("image"):
                 encoded_img = encode_image(form.get('content'), mimetype)
-                ret += f'<p><img src="{encoded_img}" style="max-width: 640px;" /></p>'
+                parts.append(f'<p><img src="{encoded_img}" style="max-width: 100%; height: auto;" /></p>')
             elif mimetype and mimetype.startswith("text"):
-                ret += f"<p><textarea readonly style='width: 90%; height: 15rem; font-size: 1.4rem;'>{form.get('content').decode('latin-1')}</textarea></p>"
+                txt = html.escape(form.get('content').decode('latin-1'))
+                parts.append(f"<p><textarea readonly style='width: 100%; height: 15rem;'>{txt}</textarea></p>")
             else:
-                ret += f"<h3><strong style='color: steelblue;'>{form.get('name', 'NN')}</strong> = {form.get('content', b'Niente').decode('latin-1')}</h3>"
+                val = html.escape(form.get('content', b'Niente').decode('latin-1'))
+                parts.append(f"<h3><strong style='color: steelblue;'>{html.escape(str(form.get('name', 'NN')))}</strong> = {val}</h3>")
         else:
             for k, v in form.items():
-                ret += f"<h3><strong style='color: steelblue;'>{k}</strong> = {v.decode('latin-1') if k == 'content' else v}</h3>"
-        ret +="<hr>"
-    ret += "<br><p style='text-align: center;'><button style='font-size: 1.5rem;' onclick='history.back();'>Back</button></p>"
-    return ret
+                val = v.decode('latin-1') if k == 'content' and isinstance(v, (bytes, bytearray)) else str(v)
+                parts.append(f"<h3><strong style='color: steelblue;'>{html.escape(str(k))}</strong> = {html.escape(val)}</h3>")
+        parts.append("<hr style='border:none;border-top:1px solid var(--oxi-border);margin:0.85rem 0;'>")
+    return await _render_page(
+        "handle_form.html",
+        content_type=html.escape(content_type),
+        items_html="".join(parts),
+    )
 
 
 test_visitors.__doc__ = """
@@ -440,7 +425,7 @@ test_visitors.__doc__ = """
 
 @app.get('/links_list')
 async def ll():
-    return app.links_list()
+    return await _render_page("links_list.html", links_html=app.links_list())
 
 @app.get('/test_error')
 async def get_test_error():
@@ -449,40 +434,7 @@ async def get_test_error():
         for entry in HTTPStatus
         if entry.value > 399
     )
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Error Test — Oxi Demo</title>
-    <link rel="stylesheet" href="/css/index.css">
-</head>
-<body>
-    <main class="oxi-container oxi-container-narrow">
-        <div class="oxi-card">
-            <h1 style="text-align: center;">HTTP Error Test</h1>
-            <p style="color: var(--oxi-muted); text-align: center;">
-                Pick any HTTP 4xx/5xx status code and custom message to preview Oxi's unified error page.
-            </p>
-            <form method="POST">
-                <div class="oxi-field">
-                    <label for="err-code">Status Code</label>
-                    <select id="err-code" name="code">{options}</select>
-                </div>
-                <div class="oxi-field">
-                    <label for="err-msg">Message</label>
-                    <input id="err-msg" type="text" name="err_msg" value="Something went veeery wrong!">
-                </div>
-                <div class="oxi-actions">
-                    <input type="submit" value="Trigger Error">
-                    <input type="reset" value="Reset">
-                    <a class="oxi-btn oxi-btn-alt" href="/">Home</a>
-                </div>
-            </form>
-        </div>
-    </main>
-</body>
-</html>"""
+    return await _render_page("test_error.html", options_html=options)
 
 @app.post('/test_error')
 async def post_test_error():
@@ -500,70 +452,7 @@ async def sse_time():
 
 @app.get('/showtime')
 async def show_time():
-    return """<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Oxi SSE Time Example</title>
-    <link rel="stylesheet" href="/css/index.css">
-    <style>
-        .clock {
-            padding: 1.15rem 1.25rem;
-            border-radius: 10px;
-            color: #fff;
-            background: #546e7a;
-            margin: 0 0 1rem;
-            text-align: center;
-            font-variant-numeric: tabular-nums;
-            font-size: clamp(1.3rem, 5vw, 1.9rem);
-        }
-        .clock-server {
-            background: var(--oxi-primary);
-        }
-    </style>
-</head>
-<body>
-    <main class="oxi-container oxi-container-narrow">
-        <div class="oxi-card">
-            <h1 style="text-align: center;">Server-Sent Events Clock</h1>
-            <p style="color: var(--oxi-muted); text-align: center;">
-                Live 1-second ticks pushed over <code>GET /ssetime</code> via <code>EventSource</code>.
-            </p>
-            <div id="clock" class="clock clock-server">Server time: --:--:--</div>
-            <div id="lclock" class="clock">Browser time: --:--:--</div>
-            <div class="oxi-actions" style="justify-content: center;">
-                <a class="oxi-btn oxi-btn-alt" href="/">Home</a>
-            </div>
-        </div>
-    </main>
-    <script>
-        const pad = (str, len) => {
-            str = str.toString();
-            const dif = len - str.length;
-            if (dif <= 0) return str;
-            return "0".repeat(dif) + str;
-        };
-        const getltime = () => {
-            const d = new Date();
-            return `${pad(d.getHours(), 2)}:${pad(d.getMinutes(), 2)}:${pad(d.getSeconds(), 2)}`;
-        };
-        const serverclock = document.getElementById('clock');
-        const localclock = document.getElementById('lclock');
-        let eSrc;
-        const start_sse = () => {
-            eSrc = new EventSource("/ssetime");
-            eSrc.addEventListener('timeinfo', e => {
-                serverclock.textContent = 'Server time: ' + e.data;
-                localclock.textContent = 'Browser time: ' + getltime();
-            });
-        };
-        start_sse();
-        window.onbeforeunload = () => { if (eSrc) eSrc.close(); };
-    </script>
-</body>
-</html>
-"""
+    return await _render_page("showtime.html")
 
 
 @app.get("/about")
@@ -576,122 +465,17 @@ async def about_oxi():
     tpl_name = getattr(app.template_backend, "name", "tina")
     auth_name = getattr(app.auth_backend, "name", "session")
     i18n_name = getattr(app.i18n, "name", "none") if app.i18n else "none"
-    cur_loc = app.locale
-    lang_links = []
-    for code, label in (("en", "EN"), ("es", "ES"), ("it", "IT")):
-        active_cls = "oxi-btn" if cur_loc == code else "oxi-btn oxi-btn-alt"
-        lang_links.append(
-            f'<a class="{active_cls}" style="padding:0.25rem 0.65rem;font-size:0.82rem;" '
-            f'href="/lang/{code}?next=/about">{label}</a>'
-        )
-    lang_bar = " ".join(lang_links)
-    return f"""<!DOCTYPE html>
-<html lang="{html.escape(cur_loc)}">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{html.escape(app.t("about.title"))} v.{html.escape(str(app.version))}</title>
-    <link rel="stylesheet" href="/css/index.css">
-</head>
-<body>
-    <main class="oxi-container">
-        <section class="oxi-hero">
-            <img src="/img/oxi_logo.png" alt="Oxi Logo" class="oxi-logo">
-            <h1>{html.escape(app.t("about.title"))}</h1>
-            <span class="oxi-badge">Version {html.escape(str(app.version))} &bull; Python {html.escape(py_ver)}</span>
-            <div class="oxi-actions" style="justify-content:center;margin-top:0.75rem;">
-                {lang_bar}
-            </div>
-        </section>
-
-        <div class="oxi-card">
-            <h2>{html.escape(app.t("about.philosophy_title"))}</h2>
-            <p>
-                <strong>Oxi</strong> combines a polyglot ASGI/WSGI server (<code>OxiServer</code> — available as a
-                high-throughput <strong>C++</strong> engine, a <strong>Julia</strong> engine, and a pure
-                <strong>Python</strong> engine) with a modern, lightweight ASGI framework (<code>OxiApp</code>).
-            </p>
-            <p>
-                Every core capability ships ready to use with zero external dependencies — native RFC 6455 WebSockets,
-                Server-Sent Events, SQLite WAL sessions, FIFO flash queues, multipart/JSON form &amp; file uploads,
-                <code>TemplateLight</code> templating, built-in <code>i18n</code>, salted <code>scrypt</code> auth &amp; HS256 JWT, static serving,
-                and CGI/PHP — while remaining completely pluggable (<code>jinja2</code>, <code>mako</code>,
-                <code>redis</code>, <code>wsproto</code>, <code>websockets</code>, or your own custom backends) and
-                interoperable with any ASGI or WSGI app.
-            </p>
-        </div>
-
-        <div class="oxi-card">
-            <h2>{html.escape(app.t("about.snapshot_title"))}</h2>
-            <div class="oxi-specs">
-                <div class="oxi-spec-item">
-                    <span class="oxi-spec-label">{html.escape(app.t("about.oxi_version"))}</span>
-                    <span class="oxi-spec-value">{html.escape(str(app.version))}</span>
-                </div>
-                <div class="oxi-spec-item">
-                    <span class="oxi-spec-label">{html.escape(app.t("about.python_runtime"))}</span>
-                    <span class="oxi-spec-value">{html.escape(py_ver)}</span>
-                </div>
-                <div class="oxi-spec-item">
-                    <span class="oxi-spec-label">{html.escape(app.t("about.active_backends"))}</span>
-                    <span class="oxi-spec-value">session={html.escape(sess_name)}, template={html.escape(tpl_name)}, auth={html.escape(auth_name)}, i18n={html.escape(i18n_name)}</span>
-                </div>
-                <div class="oxi-spec-item">
-                    <span class="oxi-spec-label">{html.escape(app.t("about.registered_routes"))}</span>
-                    <span class="oxi-spec-value">{http_count} HTTP &bull; {ws_count} WebSocket &bull; {sse_count} SSE</span>
-                </div>
-                <div class="oxi-spec-item">
-                    <span class="oxi-spec-label">{html.escape(app.t("about.active_locale"))}</span>
-                    <span class="oxi-spec-value">{html.escape(cur_loc)} ({html.escape(app.t("lang_name"))})</span>
-                </div>
-            </div>
-        </div>
-
-        <div class="oxi-card">
-            <h2>{html.escape(app.t("about.credits_title"))}</h2>
-            <p>
-                <strong>TinA</strong> (Oxi's predecessor) was born out of the idea of creating a pure-Python,
-                standard-library-only ASGI server. In turn, this idea was heavily influenced by the wonderful concepts
-                and remarkable implementation exposed by
-                <a href="https://github.com/eduardovra" target="_blank" rel="noopener">Eduardo Vieyra</a> in this series:
-            </p>
-            <ul>
-                <li>
-                    <a href="https://eduardovra.github.io/writing-a-python-web-server-from-scratch-part-1-http/" target="_blank" rel="noopener">Writing a Python Web Server From Scratch &mdash; Part 1: HTTP</a>
-                </li>
-                <li>
-                    <a href="https://eduardovra.github.io/writing-a-python-web-server-from-scratch-part-2-websocket/" target="_blank" rel="noopener">Writing a Python Web Server From Scratch &mdash; Part 2: WebSocket</a>
-                </li>
-            </ul>
-            <p>
-                Oxi's zero-dependency <code>TemplateLight</code> engine was also inspired by
-                <a href="https://nedbatchelder.com/" target="_blank" rel="noopener">Ned Batchelder</a>'s
-                <em>Templite</em> design in
-                <a href="https://aosabook.org/en/500L/a-template-engine.html" target="_blank" rel="noopener">A Template Engine (<em>500 Lines or Less</em>)</a>.
-            </p>
-        </div>
-
-        <div class="oxi-card">
-            <h2>{html.escape(app.t("about.lineage_title"))}</h2>
-            <p>
-                Oxi builds on the lessons of its predecessors — <strong>Bicchiere</strong> (2022, single-file WSGI +
-                WebSockets) and <strong>TinA</strong> (ASGI + SSE + TemplateLight) — distilled into a fast,
-                standards-compliant stack. It is dedicated in loving memory to <strong>Oxi</strong>, a faithful
-                companion whose name lives on in every request this server handles.
-            </p>
-            <div class="oxi-actions">
-                <a class="oxi-btn" href="https://oxi.readthedocs.io/{html.escape(cur_loc)}/latest/" target="_blank" rel="noopener">{html.escape(app.t("about.read_docs"))}</a>
-                <a class="oxi-btn oxi-btn-accent" href="https://github.com/sandy98/oxi" target="_blank" rel="noopener">{html.escape(app.t("about.github_repo"))}</a>
-                <a class="oxi-btn oxi-btn-accent" href="https://pypi.org/project/oxi/" target="_blank" rel="noopener">{html.escape(app.t("about.pypi_pkg"))}</a>
-                <a class="oxi-btn oxi-btn-alt" href="/">{html.escape(app.t("about.home"))}</a>
-            </div>
-        </div>
-    </main>
-    <footer class="oxi-footer">
-        &copy; 2026 Domingo E. Savoretti &mdash; Oxi v.{html.escape(str(app.version))}
-    </footer>
-</body>
-</html>"""
+    return await _render_page(
+        "about.html",
+        py_ver=py_ver,
+        http_count=http_count,
+        ws_count=ws_count,
+        sse_count=sse_count,
+        sess_name=sess_name,
+        tpl_name=tpl_name,
+        auth_name=auth_name,
+        i18n_name=i18n_name,
+    )
 
 # ---------------------------------------------------------------------------
 # Auth Demo: Session Auth + scrypt passwords + CSRF + Roles + HS256 Bearer JWT
@@ -737,40 +521,6 @@ async def _render_auth_flashes() -> str:
     return "".join(parts)
 
 
-def _auth_page(title: str, body_html: str) -> str:
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{html.escape(title)} — Oxi Auth Demo</title>
-    <link rel="stylesheet" href="/css/index.css">
-    <style>
-        .card {{ background: var(--oxi-card); border: 1px solid var(--oxi-border); border-radius: var(--oxi-radius); box-shadow: var(--oxi-shadow); padding: 1.25rem; margin-bottom: 1rem; }}
-        .nav {{ display: flex; flex-direction: column; gap: 0.6rem; margin-top: 1rem; }}
-        .nav > * {{ width: 100%; }}
-        .btn {{ display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0.55rem 1.05rem; border-radius: 6px; background: var(--oxi-primary); color: #fff; font-weight: 600; text-decoration: none; }}
-        .btn:hover {{ background: var(--oxi-primary-dark); text-decoration: none; }}
-        .btn-alt {{ background: #546e7a; }}
-        .btn-alt:hover {{ background: #3e525c; }}
-        .btn-danger {{ background: var(--oxi-danger); }}
-        .btn-danger:hover {{ background: #a31f1f; }}
-        label {{ display: block; margin-top: 0.75rem; font-weight: 600; }}
-        @media (min-width: 640px) {{
-            .card {{ padding: 1.6rem 2rem; }}
-            .nav {{ flex-direction: row; flex-wrap: wrap; }}
-            .nav > * {{ width: auto; }}
-        }}
-    </style>
-</head>
-<body>
-    <main class="oxi-container oxi-container-narrow">
-        {body_html}
-    </main>
-</body>
-</html>"""
-
-
 @app.get("/auth")
 async def auth_home():
     user = await app.current_user()
@@ -785,87 +535,13 @@ async def auth_home():
         if user
         else "<p>Not signed in yet.</p>"
     )
-    body = f"""
-    <div class="card">
-        <h1>Oxi Auth Demo</h1>
-        {flashes_html}
-        {status_html}
-        <p style="font-size:0.92rem;color:#555;">
-            Demo accounts (salted <code>scrypt</code> hashes):<br>
-            &bull; <code>alice</code> / <code>secret</code> (role: <code>admin</code>)<br>
-            &bull; <code>bob</code> / <code>secret</code> (role: <code>viewer</code>)
-        </p>
-        <form method="POST" action="/auth/login">
-            <input type="hidden" name="csrf_token" value="{html.escape(csrf)}">
-            <input type="hidden" name="next" value="{html.escape(next_url)}">
-            <div class="oxi-field">
-                <label for="username">Username</label>
-                <input id="username" name="username" type="text" value="alice" required>
-            </div>
-            <div class="oxi-field">
-                <label for="password">Password</label>
-                <div class="oxi-pw-wrap">
-                    <input id="password" name="password" type="password" value="secret" required>
-                    <button type="button" class="oxi-pw-toggle" aria-label="Show password" title="Show/hide password" onclick="togglePassword('password', this)">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                    </button>
-                </div>
-            </div>
-            <div class="oxi-actions" style="margin-top: 0.75rem;">
-                <button type="submit">Sign In (CSRF-Protected)</button>
-            </div>
-        </form>
-        <div class="nav">
-            <a class="btn" href="/auth/dashboard">Dashboard (@login_required)</a>
-            <a class="btn btn-alt" href="/auth/admin">Admin (@roles_required)</a>
-            <a class="btn btn-danger" href="/auth/logout">Logout</a>
-            <a class="btn btn-alt" href="/">Home</a>
-        </div>
-    </div>
-    <div class="card">
-        <h2>Bearer JWT API Test (HS256)</h2>
-        <p style="font-size:0.92rem;color:#555;">
-            Sign in above, then mint an HS256 token via <code>POST /auth/token</code> and call <code>GET /auth/api/me</code>.
-        </p>
-        <button type="button" onclick="mintAndCall()">Mint JWT &amp; Call /auth/api/me</button>
-        <button type="button" class="btn-alt" onclick="callWithoutToken()">Call /auth/api/me (No Token → 401)</button>
-        <pre id="jwt-out">Click a button to test Bearer JWT...</pre>
-    </div>
-    <script>
-        const EYE_OPEN = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
-        const EYE_OFF = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
-        function togglePassword(inputId, btn) {{
-            const inp = document.getElementById(inputId);
-            const show = inp.type === 'password';
-            inp.type = show ? 'text' : 'password';
-            btn.innerHTML = show ? EYE_OFF : EYE_OPEN;
-            btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-        }}
-        async function mintAndCall() {{
-            const out = document.getElementById('jwt-out');
-            const tokRes = await fetch('/auth/token', {{ method: 'POST' }});
-            const tokData = await tokRes.json();
-            if (!tokRes.ok) {{
-                out.textContent = 'POST /auth/token -> ' + tokRes.status + '\\n' + JSON.stringify(tokData, null, 2);
-                return;
-            }}
-            const meRes = await fetch('/auth/api/me', {{
-                headers: {{ 'Authorization': 'Bearer ' + tokData.access_token }}
-            }});
-            const meData = await meRes.json();
-            out.textContent = 'Token: ' + tokData.access_token.slice(0, 48) + '...\\n\\n'
-                + 'GET /auth/api/me -> ' + meRes.status + '\\n'
-                + JSON.stringify(meData, null, 2);
-        }}
-        async function callWithoutToken() {{
-            const out = document.getElementById('jwt-out');
-            const res = await fetch('/auth/api/me');
-            out.textContent = 'GET /auth/api/me (no token) -> ' + res.status + '\\n'
-                + JSON.stringify(await res.json(), null, 2);
-        }}
-    </script>
-    """
-    return _auth_page("Sign In", body)
+    return await _render_page(
+        "auth.html",
+        flashes_html=flashes_html,
+        status_html=status_html,
+        csrf=html.escape(str(csrf)),
+        next_url=html.escape(next_url),
+    )
 
 
 @app.post("/auth/login")
@@ -899,23 +575,15 @@ async def auth_login():
 async def auth_dashboard():
     user = (await app.current_user()) or {}
     flashes_html = await _render_auth_flashes()
-    body = f"""
-    <div class="card">
-        <h1>Dashboard</h1>
-        {flashes_html}
-        <p><strong>User:</strong> {html.escape(user['fullname'])} (<code>{html.escape(user['username'])}</code>)</p>
-        <p><strong>Email:</strong> {html.escape(user['email'])}</p>
-        <p><strong>Role:</strong> <code>{html.escape(user['role'])}</code></p>
-        <p><strong>Active Session ID:</strong> <code>{html.escape(str(app.session_id)[:20])}...</code></p>
-        <div class="nav">
-            <a class="btn" href="/auth/admin">Admin Panel (@roles_required)</a>
-            <a class="btn btn-alt" href="/auth">Back to Auth Demo</a>
-            <a class="btn btn-danger" href="/auth/logout">Logout</a>
-            <a class="btn btn-alt" href="/">Home</a>
-        </div>
-    </div>
-    """
-    return _auth_page("Dashboard", body)
+    return await _render_page(
+        "auth_dashboard.html",
+        flashes_html=flashes_html,
+        fullname=html.escape(user['fullname']),
+        username=html.escape(user['username']),
+        email=html.escape(user['email']),
+        role=html.escape(user['role']),
+        session_preview=html.escape(str(app.session_id)[:20]),
+    )
 
 
 @app.get("/auth/admin")
@@ -928,19 +596,12 @@ async def auth_dashboard():
 async def auth_admin():
     user = (await app.current_user()) or {}
     flashes_html = await _render_auth_flashes()
-    body = f"""
-    <div class="card">
-        <h1>Admin Panel</h1>
-        {flashes_html}
-        <p>Access granted to <strong>{html.escape(user['fullname'])}</strong> (role: <code>{html.escape(user['role'])}</code>).</p>
-        <div class="nav">
-            <a class="btn" href="/auth/dashboard">Dashboard</a>
-            <a class="btn btn-alt" href="/auth">Auth Demo</a>
-            <a class="btn btn-danger" href="/auth/logout">Logout</a>
-        </div>
-    </div>
-    """
-    return _auth_page("Admin Panel", body)
+    return await _render_page(
+        "auth_admin.html",
+        flashes_html=flashes_html,
+        fullname=html.escape(user['fullname']),
+        role=html.escape(user['role']),
+    )
 
 
 @app.get("/auth/logout")
@@ -1077,73 +738,17 @@ async def notes_list():
         else '<p style="color:var(--oxi-muted);text-align:center;">No notes match your filter.</p>'
     )
 
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OxiModel Notes CRUD — Oxi Demo</title>
-    <link rel="stylesheet" href="/css/index.css">
-</head>
-<body>
-    <main class="oxi-container oxi-container-narrow">
-        <div class="oxi-card">
-            <h1 style="text-align:center;">OxiModel CRUD Demo</h1>
-            <p style="color:var(--oxi-muted);text-align:center;">
-                Zero-dependency async SQLite WAL via <code>DemoNote(OxiModel)</code> &bull; Total notes: <strong>{total}</strong>
-            </p>
-            {flashes_html}
-            <form method="POST" action="/notes/create">
-                <input type="hidden" name="csrf_token" value="{html.escape(csrf)}">
-                <div class="oxi-field">
-                    <label for="note-title">New Note</label>
-                    <input id="note-title" name="title" type="text" placeholder="e.g. Build Oxi Admin UI" required maxlength="120">
-                </div>
-                <div class="oxi-field">
-                    <label for="note-cat">Category</label>
-                    <select id="note-cat" name="category">
-                        <option value="general">General</option>
-                        <option value="work">Work</option>
-                        <option value="idea">Idea</option>
-                    </select>
-                </div>
-                <div class="oxi-actions">
-                    <button type="submit">Add Note</button>
-                    <a class="oxi-btn oxi-btn-accent" href="/admin">Admin UI</a>
-                    <a class="oxi-btn oxi-btn-accent" href="/notes/json">JSON API</a>
-                    <a class="oxi-btn oxi-btn-alt" href="/">Home</a>
-                </div>
-            </form>
-        </div>
-
-        <div class="oxi-card">
-            <form method="GET" action="/notes" style="margin-bottom:1rem;">
-                <div class="oxi-grid">
-                    <div class="oxi-field" style="margin:0;">
-                        <label for="note-q">Search</label>
-                        <input id="note-q" name="q" type="text" value="{html.escape(q)}" placeholder="Filter by title or category...">
-                    </div>
-                    <div class="oxi-field" style="margin:0;">
-                        <label for="note-status">Status</label>
-                        <select id="note-status" name="status">
-                            <option value="all" {"selected" if status_filter == "all" else ""}>All</option>
-                            <option value="open" {"selected" if status_filter == "open" else ""}>Open</option>
-                            <option value="done" {"selected" if status_filter == "done" else ""}>Done</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="oxi-actions">
-                    <button type="submit" class="oxi-btn oxi-btn-accent">Filter</button>
-                    <a class="oxi-btn oxi-btn-alt" href="/notes">Reset</a>
-                </div>
-            </form>
-            <div style="display:flex;flex-direction:column;gap:0.65rem;">
-                {list_block}
-            </div>
-        </div>
-    </main>
-</body>
-</html>"""
+    return await _render_page(
+        "notes.html",
+        total=total,
+        flashes_html=flashes_html,
+        csrf=html.escape(str(csrf)),
+        q=html.escape(q),
+        sel_all="selected" if status_filter == "all" else "",
+        sel_open="selected" if status_filter == "open" else "",
+        sel_done="selected" if status_filter == "done" else "",
+        list_block=list_block,
+    )
 
 
 @app.post("/notes/create")

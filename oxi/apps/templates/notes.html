@@ -1,0 +1,62 @@
+{#extends "layout.html" #}
+
+{#block title #}OxiModel Notes CRUD — Oxi Demo{#endblock #}
+
+{#block contents #}
+<div class="oxi-container oxi-container-narrow">
+    <div class="oxi-card">
+        <h1 style="text-align:center;">OxiModel CRUD Demo</h1>
+        <p style="color:var(--oxi-muted);text-align:center;">
+            Zero-dependency async SQLite WAL via <code>DemoNote(OxiModel)</code> &bull; Total notes: <strong>{{ total }}</strong>
+        </p>
+        {{ flashes_html|safe }}
+        <form method="POST" action="/notes/create">
+            <input type="hidden" name="csrf_token" value="{{ csrf }}">
+            <div class="oxi-field">
+                <label for="note-title">New Note</label>
+                <input id="note-title" name="title" type="text" placeholder="e.g. Build Oxi Admin UI" required maxlength="120">
+            </div>
+            <div class="oxi-field">
+                <label for="note-cat">Category</label>
+                <select id="note-cat" name="category">
+                    <option value="general">General</option>
+                    <option value="work">Work</option>
+                    <option value="idea">Idea</option>
+                </select>
+            </div>
+            <div class="oxi-actions">
+                <button type="submit">Add Note</button>
+                <a class="oxi-btn oxi-btn-accent" href="/ext/admin">Admin UI</a>
+                <a class="oxi-btn oxi-btn-accent" href="/notes/json">JSON API</a>
+                <a class="oxi-btn oxi-btn-alt" href="/">{{ t.about.home }}</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="oxi-card">
+        <form method="GET" action="/notes" style="margin-bottom:1rem;">
+            <div class="oxi-grid">
+                <div class="oxi-field" style="margin:0;">
+                    <label for="note-q">Search</label>
+                    <input id="note-q" name="q" type="text" value="{{ q }}" placeholder="Filter by title or category...">
+                </div>
+                <div class="oxi-field" style="margin:0;">
+                    <label for="note-status">Status</label>
+                    <select id="note-status" name="status">
+                        <option value="all" {{ sel_all }}>All</option>
+                        <option value="open" {{ sel_open }}>Open</option>
+                        <option value="done" {{ sel_done }}>Done</option>
+                    </select>
+                </div>
+            </div>
+            <div class="oxi-actions">
+                <button type="submit" class="oxi-btn oxi-btn-accent">Filter</button>
+                <a class="oxi-btn oxi-btn-alt" href="/notes">Reset</a>
+            </div>
+        </form>
+        <div style="display:flex;flex-direction:column;gap:0.65rem;">
+            {{ list_block|safe }}
+        </div>
+    </div>
+</div>
+{#endblock #}

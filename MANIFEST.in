@@ -24,8 +24,11 @@ global-exclude *.sqlite-shm
 global-exclude *.db
 global-exclude oxi_sysimage.*
 
-# Exclude non-portable compiled CGI binary and internal scratch/test folders
+# Exclude non-portable compiled CGI binary, virtualenvs, and internal scratch/test folders
 exclude oxi/apps/static/cgi-bin/hello
+prune .venv
+prune docs/.venv
+prune oxi/apps/.venv
 prune oxi/tina/test
 prune oxi/tina/testing
 prune oxi/tina/code_examples_from_ai
