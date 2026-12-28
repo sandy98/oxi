@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.9.6] - 2026-12-28 — `makeapp` Far-Right Navbar Auth Alignment & Dismissible Flashes
+
+### Fixed
+- **Navbar auth widget alignment & sizing (`oxi/scaffolding.py`)**: Pinned `.oxi-nav-auth` flush to the far right of `<flex-menu>` in landscape (`@media (min-width: 960px)`, `position: fixed; top: 0; right: 0.6rem; height: 26px; z-index: 10001;`) with compact `20px` inputs/buttons to prevent vertical protrusion, and stacked it cleanly at full width inside the hamburger drawer on portrait viewports (`< 960px`).
+
+### Added
+- **Dismissible flash messages (`oxi/scaffolding.py`)**: Added a right-aligned `×` close button (`.flash-close`) to `.flash` banners in `templates/layout.html` so users can dismiss notifications with a click.
+
+---
+
 ## [2.9.5] - 2026-12-28 — `makeapp` Auth/Users Scaffolding, C++ SVG MIME Types & Pylance Cleanup
 
 ### Added

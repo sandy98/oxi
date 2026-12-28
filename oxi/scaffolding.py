@@ -70,8 +70,10 @@ flex-menu:not(:defined) {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 0.4rem;
-    padding: 0.35rem 0.5rem;
+    gap: 0.35rem;
+    padding: 0.4rem 0.5rem;
+    width: 100%;
+    background: var(--oxi-primary);
     color: #ffffff;
 }
 
@@ -86,12 +88,12 @@ flex-menu:not(:defined) {
 .oxi-nav-login input[type="text"],
 .oxi-nav-login input[type="password"] {
     width: 100%;
-    min-height: 28px;
-    height: 28px;
-    padding: 0.15rem 0.5rem;
+    min-height: 26px;
+    height: 26px;
+    padding: 0.1rem 0.45rem;
     border: 1px solid rgba(255, 255, 255, 0.35);
-    border-radius: 5px;
-    font-size: 0.84rem;
+    border-radius: 4px;
+    font-size: 0.8rem;
     background: #ffffff;
     color: var(--oxi-text);
 }
@@ -103,7 +105,7 @@ flex-menu:not(:defined) {
 }
 
 .oxi-nav-pw input {
-    padding-right: 1.9rem !important;
+    padding-right: 1.7rem !important;
 }
 
 .oxi-nav-eye {
@@ -111,9 +113,9 @@ flex-menu:not(:defined) {
     right: 2px;
     top: 50%;
     transform: translateY(-50%);
-    width: 24px;
-    height: 24px;
-    min-height: 24px;
+    width: 20px;
+    height: 20px;
+    min-height: 20px;
     padding: 0;
     border: none;
     background: transparent;
@@ -128,14 +130,14 @@ flex-menu:not(:defined) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 28px;
-    height: 28px;
-    padding: 0 0.75rem;
-    border-radius: 5px;
+    min-height: 24px;
+    height: 24px;
+    padding: 0 0.65rem;
+    border-radius: 4px;
     border: 1px solid rgba(255, 255, 255, 0.45);
     background: rgba(0, 0, 0, 0.22);
     color: #ffffff;
-    font-size: 0.84rem;
+    font-size: 0.78rem;
     font-weight: 600;
     cursor: pointer;
     text-decoration: none;
@@ -149,7 +151,7 @@ flex-menu:not(:defined) {
 }
 
 .oxi-nav-user {
-    font-size: 0.88rem;
+    font-size: 0.82rem;
     font-weight: 600;
     color: #ffffff;
     white-space: nowrap;
@@ -330,13 +332,39 @@ table.oxi-table th {
 }
 
 .flash {
-    padding: 0.7rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.65rem 0.9rem;
     margin-bottom: 0.85rem;
     border-radius: 6px;
     font-weight: 600;
     border-left: 4px solid var(--oxi-primary);
     background: #e0f2f1;
     color: var(--oxi-primary-dark);
+}
+
+.flash-close {
+    flex: 0 0 auto;
+    width: 26px;
+    height: 26px;
+    min-height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.08);
+    color: inherit;
+    font-size: 1.05rem;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.flash-close:hover {
+    background: rgba(0, 0, 0, 0.18);
 }
 
 .flash-success { background: #e8f5e9; color: #2e7d32; border-left-color: #2e7d32; }
@@ -402,29 +430,42 @@ footer.oxi-footer {
     }
 }
 
-@media (min-width: 820px) {
+@media (min-width: 960px) {
     .oxi-nav-auth {
-        margin-left: auto;
+        position: fixed;
+        top: 0;
+        right: 0.6rem;
+        width: auto;
+        height: 26px;
         flex-direction: row;
         align-items: center;
-        gap: 0.55rem;
-        padding: 0 0.5rem 0 1rem;
+        gap: 0.45rem;
+        padding: 0;
+        background: transparent;
+        z-index: 10001;
     }
 
     .oxi-nav-login {
         flex-direction: row;
         align-items: center;
-        gap: 0.4rem;
+        gap: 0.35rem;
     }
 
     .oxi-nav-login input[type="text"],
     .oxi-nav-login input[type="password"] {
-        width: 145px;
+        width: 132px;
+        min-height: 20px;
+        height: 20px;
+        font-size: 0.76rem;
     }
-}
 
-/* Desktop enhancements */
-@media (min-width: 960px) {
+    .oxi-nav-btn {
+        min-height: 20px;
+        height: 20px;
+        padding: 0 0.55rem;
+        font-size: 0.75rem;
+    }
+
     .grid {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
@@ -946,7 +987,12 @@ async def _render_flashes() -> str:
     for f in flashes:
         lvl = html.escape(str(f.level))
         msg = html.escape(str(f.msg))
-        items.append(f'<div class="flash flash-{{lvl}}">{{msg}}</div>')
+        items.append(
+            f'<div class="flash flash-{{lvl}}" role="status">'
+            f'<span>{{msg}}</span>'
+            f'<button type="button" class="flash-close" aria-label="Dismiss" onclick="this.parentElement.remove()">&times;</button>'
+            f'</div>'
+        )
     return '<div class="oxi-container" style="flex:0 0 auto;padding-bottom:0;">' + "".join(items) + "</div>"
 
 
