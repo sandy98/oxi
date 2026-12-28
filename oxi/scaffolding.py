@@ -530,12 +530,14 @@ def build_manifest_json(project_name: str) -> str:
 
 
 def build_service_worker_js(project_name: str) -> str:
-    """Return a lightweight network-first PWA Service Worker."""
+    """Return a lightweight network-first PWA Service Worker with offline fallback."""
     slug = re.sub(r"[^a-z0-9]+", "-", project_name.lower()).strip("-") or "oxi-app"
     return f"""// Lightweight PWA Service Worker for {project_name}
 const CACHE_NAME = '{slug}-v1';
+const OFFLINE_URL = '/offline.html';
 const SHELL_ASSETS = [
   '/',
+  OFFLINE_URL,
   '/css/styles.css',
   '/js/index.js',
   '/manifest.json',
@@ -562,19 +564,153 @@ self.addEventListener('activate', (event) => {{
 }});
 
 self.addEventListener('fetch', (event) => {{
-  if (event.request.method !== 'GET') return;
+  const req = event.request;
+  if (req.method !== 'GET') return;
   event.respondWith(
-    fetch(event.request)
+    fetch(req)
       .then((response) => {{
         if (response && response.status === 200 && response.type === 'basic') {{
           const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
         }}
         return response;
       }})
-      .catch(() => caches.match(event.request))
+      .catch(() =>
+        caches.match(req).then((cached) => {{
+          if (cached) return cached;
+          if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {{
+            return caches.match(OFFLINE_URL);
+          }}
+          return cached;
+        }})
+      )
   );
 }});
+"""
+
+
+def build_offline_html(project_name: str) -> str:
+    """Return a self-contained mobile-first ``static/offline.html`` PWA fallback page."""
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#008080">
+    <title>Offline — {project_name}</title>
+    <link rel="icon" type="image/svg+xml" href="/img/app-icon.svg">
+    <style>
+        :root {{
+            --oxi-primary: #008080;
+            --oxi-primary-dark: #006666;
+            --oxi-accent: #4682b4;
+            --oxi-bg: #f4f6f8;
+            --oxi-card: #ffffff;
+            --oxi-text: #1f2933;
+            --oxi-muted: #52606d;
+            --oxi-border: #d9e2ec;
+        }}
+        *, *::before, *::after {{ box-sizing: border-box; }}
+        html, body {{
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            min-height: 100dvh;
+            background: var(--oxi-bg);
+            color: var(--oxi-text);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }}
+        .offline-card {{
+            width: min(92vw, 440px);
+            background: var(--oxi-card);
+            border: 1px solid var(--oxi-border);
+            border-radius: 12px;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+            padding: 2rem 1.5rem;
+            text-align: center;
+        }}
+        .offline-logo {{
+            width: 72px;
+            height: 72px;
+            border-radius: 16px;
+            object-fit: cover;
+            margin-bottom: 1rem;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+        }}
+        .offline-badge {{
+            display: inline-block;
+            padding: 0.2rem 0.7rem;
+            border-radius: 999px;
+            background: #e0f2f1;
+            color: var(--oxi-primary-dark);
+            font-size: 0.8rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+            margin-bottom: 0.65rem;
+        }}
+        h1 {{
+            margin: 0 0 0.5rem;
+            font-size: 1.5rem;
+            color: var(--oxi-accent);
+        }}
+        p {{
+            margin: 0 0 1.4rem;
+            color: var(--oxi-muted);
+            line-height: 1.55;
+            font-size: 0.96rem;
+        }}
+        .offline-actions {{
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.65rem;
+            justify-content: center;
+        }}
+        .btn {{
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 42px;
+            padding: 0.55rem 1.2rem;
+            border-radius: 8px;
+            border: none;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            background: var(--oxi-primary);
+            color: #ffffff;
+        }}
+        .btn:hover {{ background: var(--oxi-primary-dark); }}
+        .btn-secondary {{
+            background: #ffffff;
+            color: var(--oxi-accent);
+            border: 1px solid var(--oxi-border);
+        }}
+        .btn-secondary:hover {{ background: #f0f4f8; }}
+    </style>
+</head>
+<body>
+    <main class="offline-card">
+        <img class="offline-logo" src="/img/app-icon.svg" alt="{project_name} Logo" onerror="this.style.display='none'">
+        <div class="offline-badge">Offline</div>
+        <h1>No internet connection</h1>
+        <p>
+            This page is not available offline yet. Check your network connection and try again — {project_name} will reload automatically once you're back online.
+        </p>
+        <div class="offline-actions">
+            <button type="button" class="btn" onclick="window.location.reload()">Try Again</button>
+            <a class="btn btn-secondary" href="/">Back to Home</a>
+        </div>
+    </main>
+    <script>
+        window.addEventListener("online", () => window.location.reload());
+    </script>
+</body>
+</html>
 """
 
 
@@ -1264,11 +1400,12 @@ def scaffold_project(target_dir: Path, *, include_demo: bool = False, app_name: 
     (target_dir / "static" / "css").mkdir(parents=True, exist_ok=True)
     (target_dir / "templates").mkdir(parents=True, exist_ok=True)
 
-    # Static assets (mobile-first sticky shell CSS, JS + PWA manifest & service worker)
+    # Static assets (mobile-first sticky shell CSS, JS + PWA manifest, service worker & offline fallback)
     write_file(target_dir / "static" / "js" / "index.js", INDEX_JS)
     write_file(target_dir / "static" / "css" / "styles.css", MOBILE_FIRST_CSS)
     write_file(target_dir / "static" / "manifest.json", build_manifest_json(project_name))
     write_file(target_dir / "static" / "sw.js", build_service_worker_js(project_name))
+    write_file(target_dir / "static" / "offline.html", build_offline_html(project_name))
     write_file(target_dir / "static" / "img" / "app-icon.svg", build_stock_icon_svg(project_name))
 
     # Copy bundled Oxi Web Components (e.g. <oxi-password>) into static/js/

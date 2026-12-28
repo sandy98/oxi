@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [2.9.7] - 2026-12-28 — PWA `offline.html` Fallback for Demo App & `makeapp` Scaffolding
+
+### Added
+- **PWA `offline.html` fallback (`oxi/apps/static/offline.html`, `oxi/scaffolding.py`)**: Added a self-contained, mobile-first `offline.html` fallback page (with **Try Again**, **Back to Home**, and automatic reload when the browser regains connectivity) to both `oxi/apps/static/` (Demo App & `makeapp --demo`) and default `makeapp` scaffolded projects (`build_offline_html()`).
+- **Service Worker offline navigation fallback (`oxi/apps/static/sw.js`, `oxi/scaffolding.py`)**: Precached `/offline.html` during `install` (bumping Demo App cache to `oxi-demo-v3`) and served `/offline.html` for uncached HTML/navigation requests when offline.
+- **Tests (`tests/test_scaffolding.py`)**: Added assertions verifying `static/offline.html` and `/offline.html` service worker wiring in both plain and `--demo` scaffolded projects.
+
+---
+
 ## [2.9.6] - 2026-12-28 — `makeapp` Far-Right Navbar Auth Alignment & Dismissible Flashes
 
 ### Fixed

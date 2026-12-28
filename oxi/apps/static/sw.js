@@ -3,9 +3,10 @@
  * Network-first strategy with static shell fallback.
  * Bypasses non-GET requests, SSE streams, and dynamic API endpoints.
  */
-const CACHE_NAME = "oxi-demo-v2";
+const CACHE_NAME = "oxi-demo-v3";
 const PRECACHE_URLS = [
     "/",
+    "/offline.html",
     "/manifest.json",
     "/css/index.css",
     "/js/index.js",
@@ -62,6 +63,14 @@ self.addEventListener("fetch", (event) => {
                 }
                 return resp;
             })
-            .catch(() => caches.match(req))
+            .catch(() =>
+                caches.match(req).then((cached) => {
+                    if (cached) return cached;
+                    if (req.mode === "navigate" || (req.headers.get("accept") || "").includes("text/html")) {
+                        return caches.match("/offline.html");
+                    }
+                    return cached;
+                })
+            )
     );
 });
