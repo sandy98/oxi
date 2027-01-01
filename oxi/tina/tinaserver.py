@@ -625,29 +625,42 @@ class TinaHandler():
         return hashlib.sha256(os.urandom(64)).hexdigest()
 
     @staticmethod
-    async def get_content_type(scope: dict):
-        boundary = None
-        content_type = None
-        content_type = TinaHandler.get_request_header(scope, b'content-type')
-        if not content_type:
-            content_type = TinaHandler.get_request_header(scope, b'content-type'.upper())
-        if not content_type:
-            content_type = TinaHandler.get_request_header(scope, 'content-type')
-        if not content_type:
-            content_type = TinaHandler.get_request_header(scope, 'content-type'.upper())
+    def _parse_content_type_header(raw_ct: bytes | str | None) -> tuple[bytes | None, dict[bytes, bytes]]:
+        if not raw_ct:
+            return None, {}
+        raw_bytes = raw_ct.encode('latin-1') if isinstance(raw_ct, str) else bytes(raw_ct)
+        parts = [p.strip() for p in raw_bytes.split(b';') if p.strip()]
+        if not parts:
+            return None, {}
+        media_type = parts[0].lower()
+        params: dict[bytes, bytes] = {}
+        for part in parts[1:]:
+            if b'=' in part:
+                k, v = part.split(b'=', 1)
+                params[k.strip().lower()] = v.strip().strip(b'"')
+        return media_type, params
 
-        if not content_type:
+    @staticmethod
+    async def get_content_type(scope: dict):
+        raw_ct = TinaHandler.get_request_header(scope, b'content-type')
+        if not raw_ct:
+            raw_ct = TinaHandler.get_request_header(scope, b'content-type'.upper())
+        if not raw_ct:
+            raw_ct = TinaHandler.get_request_header(scope, 'content-type')
+        if not raw_ct:
+            raw_ct = TinaHandler.get_request_header(scope, 'content-type'.upper())
+
+        media_type, params = TinaHandler._parse_content_type_header(raw_ct)
+        if not media_type:
             return None, None
-        if (content_type.startswith(b'application/x-www-form-urlencoded') 
-            or content_type.startswith(b'application/json')):
-            return content_type, None
-        if content_type.startswith(b"multipart/form-data"):
-            try:
-                content_type, boundary = content_type.split(b"; ")
-                boundary = boundary.split(b"=")[1]
-                return content_type, boundary
-            except:
-                return None, None
+        if media_type in (b'application/x-www-form-urlencoded', b'application/json'):
+            return media_type, None
+        if media_type == b'multipart/form-data':
+            boundary = params.get(b'boundary')
+            if boundary:
+                return media_type, boundary
+            return None, None
+        return None, None
 
     @staticmethod
     async def form_list(scope, body: bytes) -> list:
@@ -673,21 +686,25 @@ class TinaHandler():
         response = []
         if query_string and len(query_string):
             try:
-                # print(f"Parsing query string: {query_string.decode('latin-1')}")
+                query_dict = _qsl_to_dict(query_string.decode('utf-8'))
+            except UnicodeDecodeError:
                 query_dict = _qsl_to_dict(query_string.decode('latin-1'))
-            except:
-                # print(f"Parsing query string: {query_string}")
+            except Exception:
                 query_dict = _qsl_to_dict(query_string)
 
         if not len(body):
             return [query_dict]
         
         if isinstance(scope, bytes):
-            scope = {b'headers': [(b'content-type', scope)]}
+            scope = {'headers': [(b'content-type', scope)]}
         elif isinstance(scope, str):
-            scope = {b'headers': [(b'content-type', scope.encode('utf-8'))]}
+            scope = {'headers': [(b'content-type', scope.encode('utf-8'))]}
 
         try:
+            raw_ct = TinaHandler.get_request_header(scope, b'content-type')
+            _, ct_params = TinaHandler._parse_content_type_header(raw_ct)
+            charset_name = ct_params.get(b'charset', b'utf-8').decode('ascii', errors='ignore') or 'utf-8'
+
             ct_res = await TinaHandler.get_content_type(scope)
             if not ct_res:
                 return []
@@ -697,13 +714,17 @@ class TinaHandler():
                 form_logger.debug("%s is not a valid form encoding", content_type)
                 return []
             if content_type == enctypes[0]:
-                response = [query_dict, _qsl_to_dict(body.decode('latin-1'))]
+                try:
+                    decoded = body.decode(charset_name)
+                except (LookupError, UnicodeDecodeError):
+                    decoded = body.decode('latin-1')
+                response = [query_dict, _qsl_to_dict(decoded)]
             elif content_type == b'application/json':
-                charset = b'utf-8'
-                if b'charset' in content_type:
-                    index = content_type.index('charset') ## pyright: ignore[reportArgumentType] 
-                    _, charset = content_type[index:].split(b"=") 
-                response = [query_dict, json.loads(body.decode(charset.decode()))]
+                try:
+                    decoded = body.decode(charset_name)
+                except LookupError:
+                    decoded = body.decode('utf-8')
+                response = [query_dict, json.loads(decoded)]
             else:
                 response = [query_dict]
                 start_boundary = b"--" + boundary  ## pyright: ignore[reportOperatorIssue]

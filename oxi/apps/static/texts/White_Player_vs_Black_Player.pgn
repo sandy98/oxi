@@ -1,0 +1,11 @@
+[Event "Internet Game"]
+[Site "?"]
+[Date "2026.12.31"]
+[Round "?"]
+[White "White Player"]
+[Black "Black Player"]
+[Result "0-1"]
+[PlyCount "56"]
+[ECO "B78"]
+
+1.e4 c5 2.Nf3 d6 3.d4 cxd4 4.Nxd4 Nf6 5.Nc3 g6 6.Be3 Bg7 7.f3 O-O 8.Qd2 Nc6 9.Bc4 Bd7 10.O-O-O Rc8 11.Bb3 Ne5 12.h4 h5 13.Kb1 Nc4 14.Bxc4 Rxc4 15.g4 hxg4 16.h5 Nxh5 17.Qe2 Rxc3 18.bxc3 Qa5 19.fxg4 Nf6 20.Nb3 Nxe4 21.Nxa5 Nxc3+ 22.Kc1 Nxa2+ 23.Kd2 Bc3+ 24.Kd3 Bb5+ 25.Nc4 d5 26.Rh8+ Bxh8 27.Qh2 Bxc4+ 28.Kd2 Bc3#  0-1
